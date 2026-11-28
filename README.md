@@ -106,3 +106,20 @@ the `--json` shape (`schema_version` 1) on one plain-text page.
 ```bash
 uv sync && uv run ruff check . && uv run ruff format --check . && uv run pytest && uv run dossier check
 ```
+
+## Needs
+
+What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ convention `needs-by-context`).
+`uv run --script scripts/needs.py check --context develop` checks a machine; the table below is generated.
+
+<!-- needs:begin -->
+| Need | Contexts | Level | Why |
+| --- | --- | --- | --- |
+| `git` (tool) | develop, ci, release | required | version control and worktrees |
+| `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dependencies, runs the gate and scripts/needs.py |
+| `just` (tool) | develop | optional | the gate is `just q-check` |
+| `gh` (tool) | develop | optional | issues and pull requests |
+| `bulwark` (tool) | develop | optional | public-preset security scan (`just q-bulwark`) |
+| `BULWARK_RULES` (env) | develop | optional | the bulwark rules directory for `just q-bulwark` |
+| `pypi.org,files.pythonhosted.org` (network) | develop, ci, release | required | uv sync fetches the dependencies; release publishes to PyPI |
+<!-- needs:end -->

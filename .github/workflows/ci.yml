@@ -16,6 +16,8 @@ jobs:
       - run: uv sync
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - run: uv run --script scripts/needs.py lint
+      - run: uv run --script scripts/needs.py render --check
       - run: uv run basedpyright
       - run: uv run pytest
       # Self-check from the tree until v0.1.0 exists (docs/decisions/D-261126-self-check-bootstrap.md).

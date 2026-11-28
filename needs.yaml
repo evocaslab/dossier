@@ -1,0 +1,20 @@
+# needs.yaml: what this repo needs, by context. Convention: HQ practices/needs-by-context.md (v1).
+# contexts: run | develop | test | ci | release.  level: required | optional.  Never a secret value.
+# Python 3.12+ comes through uv (requires-python in pyproject.toml); package dependencies stay in pyproject.toml.
+version: 1
+needs:
+  - {kind: tool, name: git, contexts: [develop, ci, release], level: required, why: "version control and worktrees",
+     check: command, fix: install git}
+  - {kind: tool, name: uv, contexts: [run, develop, test, ci, release], level: required,
+     why: "installs Python and the dependencies, runs the gate and scripts/needs.py", check: command,
+     fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # bulwark:ignore agent-pipe-to-shell install hint text, never run by a script
+  - {kind: tool, name: just, contexts: [develop], level: optional, fallback: "run the uv commands from just/quality.just",
+     why: "the gate is `just q-check`", check: command}
+  - {kind: tool, name: gh, contexts: [develop], level: optional, fallback: "use the GitHub web UI",
+     why: "issues and pull requests", check: command, fix: "install GitHub CLI, then: gh auth login"}
+  - {kind: tool, name: bulwark, contexts: [develop], level: optional, fallback: "skip `just q-bulwark`; CI does not run it",
+     why: "public-preset security scan (`just q-bulwark`)", check: command}
+  - {kind: env, names: [BULWARK_RULES], contexts: [develop], level: optional, fallback: "skip `just q-bulwark`",
+     why: "the bulwark rules directory for `just q-bulwark`", check: env}
+  - {kind: network, hosts: [pypi.org, files.pythonhosted.org], contexts: [develop, ci, release], level: required,
+     why: "uv sync fetches the dependencies; release publishes to PyPI", check: none}

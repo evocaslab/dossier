@@ -26,16 +26,23 @@ q-test:
 q-dossier:
     uv run dossier check
 
+# needs.yaml is valid and the README needs table is current (scripts/needs.py, vendored from HQ).
+[group('quality')]
+q-needs:
+    uv run --script scripts/needs.py lint
+    uv run --script scripts/needs.py render --check
+
 # Bulwark public-preset scan; needs `bulwark` on PATH and BULWARK_RULES (fix findings or record them)
 [group('quality')]
 q-bulwark:
     bulwark scan static . --rules "${BULWARK_RULES:?set BULWARK_RULES to the bulwark rules directory}" --preset public --format result
 
-# The gate: sync, lint, types, tests, own dossier.
+# The gate: sync, lint, needs, types, tests, own dossier.
 [group('quality')]
 q-check:
     uv sync --quiet
     just q-lint
+    just q-needs
     just q-types
     just q-test
     just q-dossier
