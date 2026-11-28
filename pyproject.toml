@@ -25,6 +25,8 @@ packages = ["src/dossier"]
 [tool.ruff]
 line-length = 110
 src = ["src", "tests"]
+# scripts/needs.py is vendored from HQ (`just practices-vendor`) and must stay byte-identical to HQ's copy.
+extend-exclude = ["scripts/needs.py"]
 
 [tool.ruff.lint]
 select = ["ALL"]
