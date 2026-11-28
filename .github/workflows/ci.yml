@@ -1,24 +1,29 @@
+# The gate on every push to main and every pull request: `just q-check`, the same recipe as the local gate (it ends
+# with the repo's own `dossier check` from the tree, docs/decisions/D-261126-self-check-bootstrap.md).
+# The job name `gate` is the required status check of the ruleset on `main`. GitHub-hosted runner only; actions are
+# pinned by full commit SHA (Dependabot updates the pin and the version comment together).
 name: ci
 on:
   push:
     branches: [main]
   pull_request:
-permissions:
-  contents: read
+permissions: {}
+# A newer push to a pull request cancels its older run; runs on `main` always finish.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - run: uv sync
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run --script scripts/needs.py lint
-      - run: uv run --script scripts/needs.py render --check
-      - run: uv run basedpyright
-      - run: uv run pytest
-      # Self-check from the tree until v0.1.0 exists (docs/decisions/D-261126-self-check-bootstrap.md).
-      - run: uv run dossier check
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: "1.59.0"
+      - run: just q-check

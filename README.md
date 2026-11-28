@@ -104,8 +104,11 @@ the `--json` shape (`schema_version` 1) on one plain-text page.
 ## Develop
 
 ```bash
-uv sync && uv run ruff check . && uv run ruff format --check . && uv run pytest && uv run dossier check
+just q-check   # uv sync, ruff, needs.yaml, zizmor, basedpyright, pytest, dossier check
 ```
+
+CI runs the same recipe on every pull request:
+[![ci](https://github.com/evocaslab/dossier/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evocaslab/dossier/actions/workflows/ci.yml).
 
 ## Needs
 
@@ -117,7 +120,7 @@ What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ co
 | --- | --- | --- | --- |
 | `git` (tool) | develop, ci, release | required | version control and worktrees |
 | `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dependencies, runs the gate and scripts/needs.py |
-| `just` (tool) | develop | optional | the gate is `just q-check` |
+| `just` (tool) | develop, ci | required | the gate is `just q-check` (CI runs it too) |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `bulwark` (tool) | develop | optional | public-preset security scan (`just q-bulwark`) |
 | `BULWARK_RULES` (env) | develop | optional | the bulwark rules directory for `just q-bulwark` |

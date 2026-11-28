@@ -1,4 +1,4 @@
-# Quality: format, lint, types, tests. `q-check` is the gate, the same steps as .github/workflows/ci.yml.
+# Quality: format, lint, types, tests. `q-check` is the gate; .github/workflows/ci.yml runs this recipe.
 
 # Format the code.
 [group('quality')]
@@ -37,12 +37,18 @@ q-needs:
 q-bulwark:
     bulwark scan static . --rules "${BULWARK_RULES:?set BULWARK_RULES to the bulwark rules directory}" --preset public --format result
 
-# The gate: sync, lint, needs, types, tests, own dossier.
+# Audit the GitHub workflows, action.yml and dependabot.yml with zizmor (pinned; offline unless GH_TOKEN is set).
+[group('quality')]
+q-actions:
+    uvx zizmor@1.32.0 .github action.yml
+
+# The gate: sync, lint, needs, actions, types, tests, own dossier.
 [group('quality')]
 q-check:
     uv sync --quiet
     just q-lint
     just q-needs
+    just q-actions
     just q-types
     just q-test
     just q-dossier
