@@ -8,8 +8,9 @@ Python 3.12+ uv project, Typer CLI, package `evocaslab-dossier`, commands `dossi
 just q-check
 ```
 
-It runs `uv sync`, ruff (format and lint), basedpyright, pytest and `dossier check`, the same steps as
-`.github/workflows/ci.yml`.
+It runs `uv sync`, ruff (format and lint), needs.yaml, zizmor (workflows), basedpyright, pytest and `dossier check`.
+The `gate` job in `.github/workflows/ci.yml` runs the same recipe on every pull request and is the required check on
+`main`: land through a pull request once it is green.
 
 Ruff selects `ALL`; fix findings instead of adding ignores. The repo checks itself: `dossier check` must exit 0.
 
