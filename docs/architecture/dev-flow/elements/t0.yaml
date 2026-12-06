@@ -1,0 +1,7 @@
+id: t0
+kind: container
+name: "T0 commit: machine commit hooks (none in this repo)"
+parent: dossier
+tech: "git hooks"
+sources:
+  - {kind: file, ref: .pre-commit-hooks.yaml}
