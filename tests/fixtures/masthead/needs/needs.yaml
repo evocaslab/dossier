@@ -1,0 +1,7 @@
+version: 1
+needs:
+  - {kind: tool, name: git, contexts: [develop, ci], level: required, why: vcs, check: command}
+  - {kind: tool, name: uv, contexts: [run, develop], level: required, why: runs, check: command}
+  - {kind: tool, name: gh, contexts: [develop], level: optional, why: issues, check: command}
+  - {kind: tool, name: docker, contexts: [release], level: required, why: image, check: command}
+  - {kind: env, names: [TOKEN], contexts: [develop], level: required, why: auth, check: env}

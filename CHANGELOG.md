@@ -4,6 +4,11 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- `dossier masthead` (HQ B-261203-dossier-masthead-improvements): a generated README top block from a `masthead:`
+  section of `dossier.yaml`: theme-aware `<picture>` (`logo_dark`, optional `logo_animated` with a static fallback),
+  tagline, ci/version/license badges, links row and a `needs.yaml` line. Plain run checks drift (exit 1), `--write`
+  rewrites. The Action gets `mode: check | masthead-check | masthead-update`. The repo's own README uses it.
+
 - Brand kit rebuilt with brandforge (hq#218): the mark is an open amber folder with a sheet and a check; masters hold
   light colours and `brand/generated/` holds the dark variants, the adaptive favicon, PNG and ICO icons, avatars,
   tokens, the manifest and the brand book; `brand/images/` holds the social card, hero and banner. `brandforge check

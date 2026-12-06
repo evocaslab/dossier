@@ -14,6 +14,7 @@ and command that prove it. Status: `built` (every line names a test that exists)
 | US-3 | start the missing files | maintainer of a new repo | built |
 | US-4 | know the version and schemas | consumer pinning the tool | built |
 | US-5 | run it as a hook or an Action | consumer repo | partial |
+| US-6 | keep the README masthead in step with dossier.yaml | maintainer | built |
 
 ## US-1: see which dossier parts fail
 
@@ -101,6 +102,24 @@ accept:
   - gwt: Given a workflow that uses the Action at a tag's SHA, when it runs, then it fails the job on a fail or an unknown.
 proof:
   cmd: prek run dossier --all-files
+```
+
+## US-6: keep the README masthead in step with dossier.yaml
+
+```yaml
+schema: 1
+id: US-6
+actor: maintainer
+goal: keep the README masthead in step with dossier.yaml
+why: so that the logo, badges and links are written once and never drift
+status: built
+accept:
+  - gwt: Given a masthead with logo and logo_dark, when it is written, then the README has a picture with a dark source and the light img.
+    test: test_dark_logo_is_a_picture_with_a_dark_source
+  - gwt: Given a README that differs from its masthead, when `dossier masthead` runs, then it exits 1 and `--write` fixes it.
+    test: test_cli_check_and_write_exit_codes
+proof:
+  cmd: uv run dossier masthead
 ```
 
 ## Retired

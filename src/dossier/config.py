@@ -36,6 +36,31 @@ class Generated:
 
 
 @dataclass(frozen=True)
+class Link:
+    """One entry of the masthead links row."""
+
+    text: str
+    url: str
+
+
+@dataclass(frozen=True)
+class Masthead:
+    """The optional `masthead:` section: what the README top block shows."""
+
+    logo: str
+    logo_dark: str = ""
+    logo_animated: str = ""
+    alt: str = ""
+    height: int = 64
+    tagline: str = ""
+    repo: str = ""
+    registry: str = ""
+    badges: tuple[str, ...] = ()
+    links: tuple[Link, ...] = ()
+    needs: bool = False
+
+
+@dataclass(frozen=True)
 class Dossier:
     """The parsed file."""
 
@@ -43,6 +68,7 @@ class Dossier:
     parts: dict[str, Part] = field(default_factory=dict)
     generated: tuple[Generated, ...] = ()
     boundaries: tuple[str, ...] = ()
+    masthead: Masthead | None = None
 
 
 def _argv(raw: object, where: str) -> tuple[str, ...]:
@@ -95,6 +121,76 @@ def _parse_part(name: str, raw: object) -> Part:
     return Part(name, exempt=exempt.strip())
 
 
+BADGES = ("ci", "version", "license")
+REGISTRIES = ("pypi", "crates", "npm")
+
+
+def _str(raw: dict[str, object], key: str) -> str:
+    value = raw.get(key, "")
+    if not isinstance(value, str):
+        msg = f"masthead `{key}` must be a string"
+        raise ConfigError(msg)
+    return value
+
+
+def _parse_links(raw: object) -> tuple[Link, ...]:
+    links: list[Link] = []
+    for item in raw or []:  # type: ignore[attr-defined]
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("text"), str)
+            or not isinstance(item.get("url"), str)
+        ):
+            msg = "masthead `links` entries need `text` and `url`"
+            raise ConfigError(msg)
+        links.append(Link(item["text"], item["url"]))
+    return tuple(links)
+
+
+def _parse_masthead(raw: object) -> Masthead | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        msg = "`masthead` must be a mapping"
+        raise ConfigError(msg)
+    logo = _str(raw, "logo")
+    if not logo:
+        msg = "masthead needs `logo` (a path to an image)"
+        raise ConfigError(msg)
+    height = raw.get("height", 64)
+    if not isinstance(height, int) or isinstance(height, bool) or height <= 0:
+        msg = "masthead `height` must be a positive integer"
+        raise ConfigError(msg)
+    badges = raw.get("badges", [])
+    if not isinstance(badges, list) or not set(badges) <= set(BADGES):
+        msg = f"masthead `badges` must be a list from: {', '.join(BADGES)}"
+        raise ConfigError(msg)
+    registry = _str(raw, "registry")
+    if registry and registry.split(":", 1)[0] not in REGISTRIES:
+        msg = f"masthead `registry` must look like `pypi:<name>` ({', '.join(REGISTRIES)})"
+        raise ConfigError(msg)
+    repo = _str(raw, "repo")
+    if ("ci" in badges or "license" in badges) and "/" not in repo:
+        msg = "masthead badges ci and license need `repo: <owner>/<name>`"
+        raise ConfigError(msg)
+    if "version" in badges and not registry:
+        msg = "masthead badge version needs `registry: <pypi|crates|npm>:<name>`"
+        raise ConfigError(msg)
+    return Masthead(
+        logo=logo,
+        logo_dark=_str(raw, "logo_dark"),
+        logo_animated=_str(raw, "logo_animated"),
+        alt=_str(raw, "alt"),
+        height=height,
+        tagline=_str(raw, "tagline"),
+        repo=repo,
+        registry=registry,
+        badges=tuple(badges),
+        links=_parse_links(raw.get("links")),
+        needs=bool(raw.get("needs", False)),
+    )
+
+
 def load(root: Path) -> Dossier:
     """Read and validate `<root>/dossier.yaml`."""
     path = root / FILE_NAME
@@ -129,4 +225,5 @@ def load(root: Path) -> Dossier:
         parts={n: _parse_part(n, r) for n, r in raw_parts.items()},
         generated=_parse_generated(data.get("generated")),
         boundaries=_parse_boundaries(data.get("boundaries")),
+        masthead=_parse_masthead(data.get("masthead")),
     )

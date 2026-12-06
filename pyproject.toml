@@ -47,7 +47,7 @@ layers = [
   "__main__",
   "cli",
   "checks | scaffold",
-  "boundaries | contracts | decisions | freshness | stories",
+  "boundaries | masthead | contracts | decisions | freshness | stories",
   "config | util",
   "model",
 ]
