@@ -6,7 +6,7 @@ from typing import Annotated
 
 import typer
 
-from dossier import NAME, PACKAGE, __version__, config, scaffold
+from dossier import NAME, PACKAGE, __version__, config, masthead, scaffold
 from dossier.checks import CHECKS
 from dossier.model import Result, exit_code
 
@@ -123,6 +123,29 @@ def new(  # noqa: PLR0913 (one keyword per CLI option)
     raise typer.Exit(code)
 
 
+@app.command("masthead")
+def masthead_cmd(
+    *,
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+    write: Annotated[
+        bool, typer.Option("--write", help="Rewrite the README block instead of checking.")
+    ] = False,
+) -> None:
+    """Check (default) or rewrite the README masthead block. Exit 0 ok, 1 drift, 2 cannot tell."""
+    root = root.resolve()
+    if write:
+        try:
+            changed = masthead.write(root)
+        except masthead.MastheadError as exc:
+            typer.echo(f"unknown masthead: {exc}")
+            raise typer.Exit(2) from exc
+        typer.echo("wrote README.md" if changed else "unchanged README.md")
+        raise typer.Exit(0)
+    result = masthead.check(root)
+    typer.echo(result.line())
+    raise typer.Exit(exit_code([result]))
+
+
 AGENT_HELP = """\
 dossier {version}: check that a repo carries the documents that explain it. No LLM, no network.
 
@@ -133,6 +156,11 @@ COMMANDS
   dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
       Write the templates of a part: {parts}.
       Keeps an existing file unless --force. --dry-run writes nothing. --slug names a decision record.
+  dossier masthead [--root DIR] [--write]
+      Check that the README block between the `dossier:masthead` markers matches the `masthead:` section
+      of dossier.yaml (exit 1 on drift); --write rewrites it. Fields: logo, logo_dark, logo_animated, alt,
+      height, tagline, repo, registry (pypi|crates|npm:<name>), badges (ci, version, license),
+      links [{{text, url}}], needs.
   dossier agent-help
       This page.
   dossier --version

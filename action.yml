@@ -1,8 +1,14 @@
 name: dossier
 description: Check that a repo carries its dossier; one line per check, fails on a fail or an unknown.
 inputs:
+  mode:
+    description: >-
+      check (the dossier checks), masthead-check (fail when the README masthead drifts from dossier.yaml) or
+      masthead-update (rewrite the README masthead in the workspace; a later step opens the pull request).
+    required: false
+    default: check
   check:
-    description: One check name, or empty for all.
+    description: One check name, or empty for all (mode check only).
     required: false
     default: ""
   root:
@@ -13,14 +19,22 @@ runs:
   using: composite
   steps:
     - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-    - name: dossier check
+    - name: dossier
       shell: bash
       env:
+        DOSSIER_MODE: ${{ inputs.mode }}
         DOSSIER_CHECK: ${{ inputs.check }}
         DOSSIER_ROOT: ${{ inputs.root }}
         ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
-        args=(check --root "$DOSSIER_ROOT")
-        if [ -n "$DOSSIER_CHECK" ]; then args+=("$DOSSIER_CHECK"); fi
+        case "$DOSSIER_MODE" in
+          check)
+            args=(check --root "$DOSSIER_ROOT")
+            if [ -n "$DOSSIER_CHECK" ]; then args+=("$DOSSIER_CHECK"); fi
+            ;;
+          masthead-check) args=(masthead --root "$DOSSIER_ROOT") ;;
+          masthead-update) args=(masthead --write --root "$DOSSIER_ROOT") ;;
+          *) echo "unknown mode '$DOSSIER_MODE' (check, masthead-check, masthead-update)" >&2; exit 2 ;;
+        esac
         uvx --from "$ACTION_PATH" dossier "${args[@]}"

@@ -1,0 +1,10 @@
+schema: 1
+kind: library
+parts: {}
+masthead:
+  logo: brand/logo.svg
+  logo_dark: brand/logo-dark.svg
+  tagline: A Rust library.
+  repo: example/rustlib
+  registry: crates:rustlib
+  badges: [version, license]

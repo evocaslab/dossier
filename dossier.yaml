@@ -22,3 +22,15 @@ parts:
 # `dossier` install has no lint-imports on PATH).
 boundaries:
   cmd: [uv, run, --frozen, lint-imports]
+# The README masthead block, written by `dossier masthead --write`, checked by `dossier masthead`.
+masthead:
+  logo: brand/logo-full-en.svg
+  logo_dark: brand/generated/lockup-en-dark.svg
+  alt: "dossier: an amber folder with a sheet and a check mark"
+  tagline: Check that a repo carries the documents that explain it.
+  repo: evocaslab/dossier
+  badges: [ci, license]
+  links:
+    - {text: Changelog, url: CHANGELOG.md}
+    - {text: Why, url: WHY.md}
+  needs: true

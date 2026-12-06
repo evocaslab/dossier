@@ -1,0 +1,15 @@
+schema: 1
+kind: web
+parts: {}
+masthead:
+  logo: brand/logo.svg
+  logo_dark: brand/logo-dark.svg
+  alt: ui logo
+  height: 48
+  tagline: Shared UI components.
+  repo: example/ui
+  registry: npm:@example/ui
+  badges: [ci, version, license]
+  links:
+    - {text: Docs, url: docs/}
+    - {text: Changelog, url: CHANGELOG.md}

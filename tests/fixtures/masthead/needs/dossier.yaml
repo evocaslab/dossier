@@ -1,0 +1,12 @@
+schema: 1
+kind: cli
+parts: {}
+masthead:
+  logo: brand/logo.svg
+  logo_animated: brand/logo.webp
+  alt: needs logo
+  tagline: What a repo needs, by context.
+  repo: example/needs
+  registry: pypi:example-needs
+  badges: [ci, version]
+  needs: true
