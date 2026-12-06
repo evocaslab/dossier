@@ -46,7 +46,7 @@ containers = ["dossier"]
 layers = [
   "__main__",
   "cli",
-  "checks | scaffold",
+  "checks | scaffold | masthead",
   "boundaries | contracts | decisions | freshness | stories",
   "config | util",
   "model",

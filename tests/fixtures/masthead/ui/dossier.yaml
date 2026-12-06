@@ -1,0 +1,19 @@
+schema: 1
+kind: web
+parts:
+  identity:
+    exempt: fixture
+masthead:
+  logo: brand/logo-full.svg
+  logo_dark: brand/generated/logo-full-dark.svg
+  logo_animated: brand/generated/animated-mark.svg
+  alt: ui, a shared component library
+  height: 72
+  tagline: Shared components, one look.
+  repo: evocaslab/ui
+  package: "@evocaslab/ui"
+  license: MIT
+  badges: [ci, version, license, npm]
+  links:
+    - {label: Docs, url: docs/}
+    - {label: Changelog, url: CHANGELOG.md}

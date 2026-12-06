@@ -35,6 +35,48 @@ class Generated:
     cmd: tuple[str, ...]
 
 
+BADGES = ("ci", "version", "license", "pypi", "crates", "npm")
+_MASTHEAD_TEXT = (
+    "logo",
+    "logo_dark",
+    "logo_animated",
+    "logo_animated_dark",
+    "alt",
+    "tagline",
+    "repo",
+    "ci_workflow",
+    "package",
+    "license",
+    "needs",
+    "needs_context",
+    "readme",
+)
+_MASTHEAD_KEYS = (*_MASTHEAD_TEXT, "height", "badges", "links")
+_BADGE_NEEDS = {"ci": "repo", "license": "license", "pypi": "package", "crates": "package", "npm": "package"}
+
+
+@dataclass(frozen=True)
+class Masthead:
+    """The `masthead:` section: what `dossier masthead` writes between the README markers."""
+
+    logo: str = ""
+    logo_dark: str = ""
+    logo_animated: str = ""
+    logo_animated_dark: str = ""
+    alt: str = ""
+    tagline: str = ""
+    repo: str = ""
+    ci_workflow: str = "ci.yml"
+    package: str = ""
+    license: str = ""
+    needs: str = ""
+    needs_context: str = "run"
+    readme: str = "README.md"
+    height: int = 64
+    badges: tuple[str, ...] = ()
+    links: tuple[tuple[str, str], ...] = ()
+
+
 @dataclass(frozen=True)
 class Dossier:
     """The parsed file."""
@@ -43,6 +85,67 @@ class Dossier:
     parts: dict[str, Part] = field(default_factory=dict)
     generated: tuple[Generated, ...] = ()
     boundaries: tuple[str, ...] = ()
+    masthead: Masthead | None = None
+
+
+def _parse_links(raw: object) -> tuple[tuple[str, str], ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        msg = "masthead `links` must be a list of {label, url}"
+        raise ConfigError(msg)
+    out: list[tuple[str, str]] = []
+    for i, item in enumerate(raw, start=1):
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("label"), str)
+            or not isinstance(item.get("url"), str)
+        ):
+            msg = f"masthead link {i} needs `label` and `url` (strings)"
+            raise ConfigError(msg)
+        out.append((item["label"], item["url"]))
+    return tuple(out)
+
+
+def _parse_masthead(raw: object) -> Masthead | None:  # noqa: C901 (one flat validation of a small mapping)
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        msg = "`masthead` must be a mapping"
+        raise ConfigError(msg)
+    unknown = sorted(set(raw) - set(_MASTHEAD_KEYS))
+    if unknown:
+        msg = f"masthead: unknown key(s): {', '.join(map(str, unknown))} (known: {', '.join(_MASTHEAD_KEYS)})"
+        raise ConfigError(msg)
+    text: dict[str, str] = {}
+    for key in _MASTHEAD_TEXT:
+        value = raw.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str) or not value.strip():
+            msg = f"masthead `{key}` must be a non-empty string"
+            raise ConfigError(msg)
+        text[key] = value.strip()
+    height = raw.get("height", Masthead.height)
+    if not isinstance(height, int) or isinstance(height, bool) or height <= 0:
+        msg = "masthead `height` must be a positive integer"
+        raise ConfigError(msg)
+    badges = raw.get("badges") or []
+    if not isinstance(badges, list) or not all(b in BADGES for b in badges):
+        msg = f"masthead `badges` must be a list drawn from {', '.join(BADGES)}"
+        raise ConfigError(msg)
+    for badge in badges:
+        need = _BADGE_NEEDS.get(badge)
+        if need and need not in text:
+            msg = f"masthead badge '{badge}' needs `{need}`"
+            raise ConfigError(msg)
+    if "logo_dark" in text and "logo" not in text:
+        msg = "masthead `logo_dark` needs `logo`"
+        raise ConfigError(msg)
+    if ("logo_animated" in text or "logo_animated_dark" in text) and "logo" not in text:
+        msg = "masthead animated logos need the static `logo` as the fallback"
+        raise ConfigError(msg)
+    return Masthead(height=height, badges=tuple(badges), links=_parse_links(raw.get("links")), **text)
 
 
 def _argv(raw: object, where: str) -> tuple[str, ...]:
@@ -129,4 +232,5 @@ def load(root: Path) -> Dossier:
         parts={n: _parse_part(n, r) for n, r in raw_parts.items()},
         generated=_parse_generated(data.get("generated")),
         boundaries=_parse_boundaries(data.get("boundaries")),
+        masthead=_parse_masthead(data.get("masthead")),
     )

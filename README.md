@@ -71,6 +71,40 @@ Checks:
 - `contracts`: CHANGELOG.md names the declared version; `generated:` files equal a fresh render.
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 
+## The masthead
+
+`dossier masthead update` writes the top block of the README from a `masthead:` section in `dossier.yaml`, between
+`<!-- masthead:start -->` and `<!-- masthead:end -->` (inserted after the `# ` title when the markers are missing).
+`dossier masthead check` exits 1 with a diff when the block differs (drift), 2 when the section or README is unusable.
+
+```yaml
+masthead:
+  logo: brand/logo-full.svg                  # static logo; also the fallback for the animated one
+  logo_dark: brand/generated/logo-full-dark.svg   # shown on dark GitHub themes (prefers-color-scheme)
+  logo_animated: brand/generated/animated-mark.svg  # optional; reduced-motion visitors get the static logo
+  logo_animated_dark: ...                    # optional animated variant for dark themes
+  alt: dossier, an amber folder              # default "<title> logo"
+  height: 64                                 # px, default 64
+  tagline: A repo that can explain itself.
+  badges: [ci, version, license, pypi]       # ci | version | license | pypi | crates | npm
+  repo: evocaslab/dossier                    # for the ci badge
+  ci_workflow: ci.yml                        # default
+  package: evocaslab-dossier                 # for pypi, crates, npm
+  license: MIT                               # for the license badge; `version` reads the manifest
+  links:
+    - {label: Changelog, url: CHANGELOG.md}
+  needs: needs.yaml                          # lists the required tools and hosts of one context
+  needs_context: run                         # default
+  readme: README.md                          # default
+```
+
+A badge whose input is missing is a config error. Every field is optional. Goldens for three repo shapes (a web
+library with an animated logo, a CLI with a needs block, a Rust library) are in `tests/fixtures/masthead/`.
+
+In CI, as the Action (same pin as above): `with: {masthead: check}` fails the job on drift. `with: {masthead: update,
+pr: "true", token: ${{ secrets.GITHUB_TOKEN }}}` opens a pull request when the README changed (the job needs
+`contents: write` and `pull-requests: write`); the output `changed` says whether it did.
+
 ## Start the files
 
 ```bash

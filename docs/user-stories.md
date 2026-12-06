@@ -14,6 +14,7 @@ and command that prove it. Status: `built` (every line names a test that exists)
 | US-3 | start the missing files | maintainer of a new repo | built |
 | US-4 | know the version and schemas | consumer pinning the tool | built |
 | US-5 | run it as a hook or an Action | consumer repo | partial |
+| US-6 | keep the README masthead in step with dossier.yaml | maintainer or CI job | built |
 
 ## US-1: see which dossier parts fail
 
@@ -101,6 +102,30 @@ accept:
   - gwt: Given a workflow that uses the Action at a tag's SHA, when it runs, then it fails the job on a fail or an unknown.
 proof:
   cmd: prek run dossier --all-files
+```
+
+## US-6: keep the README masthead in step with dossier.yaml
+
+```yaml
+schema: 1
+id: US-6
+actor: maintainer or CI job
+goal: keep the README masthead in step with dossier.yaml
+why: so that the logo (light and dark), badges, links and needs line are written once and never drift
+status: built
+accept:
+  - gwt: Given a repo with a masthead section, when dossier masthead update runs, then the README holds the rendered block between the markers (after the title when there are none).
+    test: test_update_matches_golden
+  - gwt: Given logo and logo_dark, when the block is rendered, then a picture source for the dark colour scheme names the dark logo.
+    test: test_dark_logo_is_a_picture_source
+  - gwt: Given a README whose block differs from the render, when dossier masthead check runs, then it prints a diff and exits 1.
+    test: test_check_fails_on_drift_with_a_diff
+  - gwt: Given a current block, when dossier masthead check runs, then it exits 0, and update changes nothing.
+    test: test_check_passes_on_golden_and_update_is_idempotent
+  - gwt: Given no masthead section or a bad one, when dossier masthead runs, then it exits 2.
+    test: test_no_masthead_section_is_unknown
+proof:
+  cmd: uv run pytest -q tests/test_masthead.py
 ```
 
 ## Retired

@@ -1,0 +1,15 @@
+schema: 1
+kind: cli
+parts:
+  identity:
+    exempt: fixture
+masthead:
+  logo: logo.svg
+  logo_dark: logo-dark.svg
+  tagline: What a repo needs, by context.
+  repo: evocaslab/needs
+  package: evocaslab-needs
+  license: MIT
+  badges: [ci, pypi]
+  needs: needs.yaml
+  needs_context: ci

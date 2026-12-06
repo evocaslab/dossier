@@ -1,0 +1,6 @@
+version: 1
+needs:
+  - {kind: tool, name: git, contexts: [develop, ci], level: required, why: vcs, check: command}
+  - {kind: tool, name: gh, contexts: [develop], level: optional, why: issues, check: command}
+  - {kind: tool, name: uv, contexts: [run, ci], level: required, why: runs it, check: command}
+  - {kind: network, hosts: [pypi.org], contexts: [ci], level: required, why: install, check: none}

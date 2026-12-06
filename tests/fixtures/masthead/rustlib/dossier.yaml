@@ -1,0 +1,13 @@
+schema: 1
+kind: library
+parts:
+  identity:
+    exempt: fixture
+masthead:
+  logo: assets/logo.png
+  tagline: A small Rust library.
+  repo: evocaslab/rustlib
+  package: evocaslab-rustlib
+  badges: [ci, version, crates]
+  links:
+    - {label: API docs, url: "https://docs.rs/evocaslab-rustlib"}
