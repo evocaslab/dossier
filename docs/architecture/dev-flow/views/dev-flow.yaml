@@ -1,0 +1,4 @@
+id: dev-flow
+title: "dossier: commit to release"
+direction: LR
+include: ["parent = dossier", "neighbours(parent = dossier)"]

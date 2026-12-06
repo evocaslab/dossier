@@ -1,0 +1,7 @@
+id: t3
+kind: container
+name: "T3 main: push to main runs the same gate"
+parent: dossier
+tech: "GitHub Actions"
+sources:
+  - {kind: file, ref: .github/workflows/ci.yml}

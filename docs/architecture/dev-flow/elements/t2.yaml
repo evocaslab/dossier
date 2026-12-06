@@ -1,0 +1,7 @@
+id: t2
+kind: container
+name: "T2 landing: PR check, required check gate (just q-check)"
+parent: dossier
+tech: "GitHub Actions"
+sources:
+  - {kind: file, ref: .github/workflows/ci.yml}
