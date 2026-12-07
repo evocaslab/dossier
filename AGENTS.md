@@ -46,6 +46,10 @@ Conformance: dev-flow
 - Changelog: a user-visible change adds its line under `## Unreleased` in `CHANGELOG.md` in the same commit; the release
   renames that section to `## X.Y.Z - date`, and the `contracts` check fails when the version has no heading. Internal-only
   changes are not listed.
+- A refusal at commit or landing is fixed at its cause on the branch, then run again. Never `--no-verify` or `SKIP=`,
+  never a hand-written push to main; a weakened gate needs a `Gate-change:` line.
+- WIP is committed and pushed to the work branch too. An unlanded or WIP branch merges `origin/main` first, then
+  continues, and lands only by the dev flow.
 
 ## Using the tool in other repos
 
