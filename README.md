@@ -166,7 +166,8 @@ What this repo needs, by context, is declared in [needs.yaml](needs.yaml) (HQ co
 | `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dependencies, runs the gate and scripts/needs.py |
 | `just` (tool) | develop, ci, release | required | the gate is `just q-check` (CI runs it too); `just release` tags a version |
 | `prek` (tool) | develop, ci | required | runs the commit hooks; the nightly runs them and the history secret scan |
-| `gh` (tool) | develop, release | required | pull requests; `just release` reads the latest nightly run |
+| `gh` (tool) | develop | optional | issues and pull requests |
+| `gh` (tool) | release | required | `just release` reads the latest nightly run |
 | `bulwark` (tool) | develop | optional | public-preset security scan (`just q-bulwark`) |
 | `BULWARK_RULES` (env) | develop | optional | the bulwark rules directory for `just q-bulwark` |
 | `pypi.org,files.pythonhosted.org` (network) | develop, ci, release | required | uv sync fetches the dependencies; release publishes to PyPI |
