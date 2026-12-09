@@ -5,6 +5,7 @@ set positional-arguments
 set quiet
 
 import 'just/quality.just'
+import 'just/release.just'
 
 # List all recipes
 [private]

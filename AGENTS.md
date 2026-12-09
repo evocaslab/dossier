@@ -22,24 +22,29 @@ Ruff selects `ALL`; fix findings instead of adding ignores. The repo checks itse
 - Keep the import layers in `pyproject.toml` (`[tool.importlinter]`); see [ARCHITECTURE.md](ARCHITECTURE.md).
 - A new check: follow [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-check).
 - A `built` user story names tests that exist; update `docs/user-stories.md` when behaviour changes.
-- Every release: bump `version` in `pyproject.toml`, add the `## X.Y.Z - date` heading in `CHANGELOG.md`, tag `vX.Y.Z`.
+- Every release: bump `version` in `pyproject.toml`, add the `## X.Y.Z - date` heading in `CHANGELOG.md`, land, then
+  `just release X.Y.Z` on `main`.
 - Work in a worktree under `.worktrees/`; the backlog for this repo lives in HQ (`evocaslab/hq`, `docs/backlog/`).
 
 ## Dev flow
 
 Repo kind: **library / uv tool** (a PyPI package, a prek hook and a GitHub Action, one tag `vX.Y.Z` for all three).
 Flow: [HQ dev-flow](https://github.com/evocaslab/hq/blob/main/practices/dev-flow.md); the model is
-`docs/architecture/dev-flow` (Atlas). The gate is light (no browser, no e2e), so every tier that runs uses the one
-recipe. T0 (commit hooks) and T4 (nightly) do not run in this repo.
+`docs/architecture/dev-flow` (Atlas). The gate is light (no browser, no e2e), so the tiers from T1 on use the one
+recipe. Run `prek install` once per clone.
 Conformance: dev-flow
 
 | Tier | Where | What runs |
 | --- | --- | --- |
+| T0 commit | prek hooks (`.pre-commit-config.yaml`) | file checks, gitleaks on the staged changes, ruff |
 | T1 push | `just q-check`, by hand before hand-back | `uv sync`, ruff, needs.yaml, zizmor, basedpyright, pytest, `dossier check` |
 | T2 landing | `ci.yml` on a pull request, required check `gate` | `just q-check` |
 | T3 main | `ci.yml` on push to main | `just q-check` again; a release tag needs it green |
+| T4 nightly | `nightly.yml`, daily at 02:34 UTC and by hand | `just q-check`, the hooks, `gitleaks-history` over the whole git history |
 
-- Releases: tag `vX.Y.Z` by hand after the gate passed on main (no release recipe: a gap, follow-up item in HQ).
+- A red T4 blocks the next release tag, never a landing.
+- Releases: `just release X.Y.Z` on a clean `main` equal to `origin/main`. It runs the gate, then `scripts/release.sh`
+  refuses without the version, its changelog heading and a green latest nightly, and pushes the tag `vX.Y.Z`.
   `release.yml` checks tag = `pyproject.toml` version, lint, types, tests and `dossier check`, builds, creates the GitHub
   release and publishes to PyPI when `PUBLISH_PYPI` is `true`. That run is the smoke; there is no deployed
   environment and no stage. Rollback = yank plus a patch release.
