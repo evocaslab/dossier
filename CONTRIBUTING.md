@@ -6,6 +6,7 @@ come within a week, and a closed issue is not a verdict on you. Forks are welcom
 ## Set up and check
 
 ```bash
+prek install   # once per clone: the commit hooks (file checks, secret scan, ruff)
 just q-check   # uv sync, ruff, needs.yaml, zizmor, basedpyright, pytest, dossier check
 ```
 

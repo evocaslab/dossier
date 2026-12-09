@@ -1,0 +1,7 @@
+id: t4
+kind: container
+name: "T4 nightly: the gate, the hooks, a secret scan of the whole history"
+parent: dossier
+tech: "GitHub Actions"
+sources:
+  - {kind: file, ref: .github/workflows/nightly.yml}

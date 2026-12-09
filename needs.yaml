@@ -8,10 +8,16 @@ needs:
   - {kind: tool, name: uv, contexts: [run, develop, test, ci, release], level: required,
      why: "installs Python and the dependencies, runs the gate and scripts/needs.py", check: command,
      fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # bulwark:ignore agent-pipe-to-shell install hint text, never run by a script
-  - {kind: tool, name: just, min: "1.40", contexts: [develop, ci], level: required,
-     why: "the gate is `just q-check` (CI runs it too)", check: command}
+  - {kind: tool, name: just, min: "1.40", contexts: [develop, ci, release], level: required,
+     why: "the gate is `just q-check` (CI runs it too); `just release` tags a version", check: command}
+  - {kind: tool, name: prek, min: "0.5.10", contexts: [develop, ci], level: required,
+     why: "runs the commit hooks; the nightly runs them and the history secret scan", check: command,
+     fix: uv tool install prek}
   - {kind: tool, name: gh, contexts: [develop], level: optional, fallback: "use the GitHub web UI",
      why: "issues and pull requests", check: command, fix: "install GitHub CLI, then: gh auth login"}
+  - {kind: tool, name: gh, contexts: [release], level: required,
+     why: "`just release` reads the latest nightly run", check: command,
+     fix: "install GitHub CLI, then: gh auth login"}
   - {kind: tool, name: bulwark, contexts: [develop], level: optional, fallback: "skip `just q-bulwark`; CI does not run it",
      why: "public-preset security scan (`just q-bulwark`)", check: command}
   - {kind: env, names: [BULWARK_RULES], contexts: [develop], level: optional, fallback: "skip `just q-bulwark`",

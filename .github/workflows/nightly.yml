@@ -1,0 +1,38 @@
+# T4, once a day on `main`: what can turn red with no commit. The gate (`just q-check`), the prek hooks, and a secret
+# scan of the whole git history. A red run blocks the next release tag (`just release` reads it), never a landing.
+# GitHub-hosted runner only (public repo); actions are pinned by full commit SHA; the token can only read.
+name: nightly
+
+on:
+  schedule:
+    - cron: "34 2 * * *" # 02:34 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The history scan needs every commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: "1.59.0"
+      - name: Gate
+        run: just q-check
+      - name: Hooks
+        run: uvx prek@0.5.10 run --all-files --show-diff-on-failure
+      - name: Scan the whole history for secrets
+        run: uvx prek@0.5.10 run gitleaks-history --hook-stage manual --all-files
