@@ -14,9 +14,9 @@ One Python package, `src/dossier/`, in layers (import-linter enforces them, `[to
 
 | Layer | Modules | Role |
 | --- | --- | --- |
-| entry | `cli.py`, `__main__.py` | Typer commands `check` and `new`, text and `--json` output, exit codes |
+| entry | `cli.py`, `__main__.py` | Typer commands `check`, `new`, `registry`, text and `--json` output, exit codes |
 | registry | `checks.py`, `scaffold.py` | `CHECKS` maps a name to a check; `scaffold` writes templates from `templates/` |
-| checks | `decisions.py`, `stories.py`, `freshness.py`, `contracts.py`, `boundaries.py` | one check each, `check(root) -> Result` |
+| checks | `decisions.py`, `stories.py`, `freshness.py`, `contracts.py`, `boundaries.py`, `registry.py` | one check each, `check(root) -> Result` |
 | base | `config.py`, `util.py` | `dossier.yaml` reader; result helpers, fences, headings, front matter, dates |
 | model | `model.py` | `Result`, `Status`, the exit code rule |
 

@@ -4,6 +4,12 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- New check `registry` and command `dossier registry`: a README that crates.io or PyPI shows (the `readme` of a
+  publishable `Cargo.toml` or `pyproject.toml`) must hold no relative link or image. Name `README.registry.md` as the
+  `readme` and `dossier registry --write` generates it from `README.md`, with URLs of the release tag; the check fails
+  when it is out of date, so a version bump rewrites it. `--live` (network, opt-in) fails on a dead URL of this
+  repository. This repo's PyPI page uses it.
+
 - `dossier masthead` (HQ B-261203-dossier-masthead-improvements): a generated README top block from a `masthead:`
   section of `dossier.yaml`: theme-aware `<picture>` (`logo_dark`, optional `logo_animated` with a static fallback),
   tagline, ci/version/license badges, links row and a `needs.yaml` line. Plain run checks drift (exit 1), `--write`
