@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
-from dossier import boundaries, config, contracts, decisions, freshness, stories
+from dossier import boundaries, config, contracts, decisions, freshness, registry, stories
 from dossier.model import Result, Status
 from dossier.util import HEADING as _HEADING
 from dossier.util import fail as _fail
@@ -122,4 +122,5 @@ CHECKS: dict[str, Callable[[Path], Result]] = {
     "freshness": freshness.check,
     "contracts": contracts.check,
     "boundaries": boundaries.check,
+    "registry": registry.check,
 }

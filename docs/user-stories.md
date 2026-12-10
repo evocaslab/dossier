@@ -15,6 +15,7 @@ and command that prove it. Status: `built` (every line names a test that exists)
 | US-4 | know the version and schemas | consumer pinning the tool | built |
 | US-5 | run it as a hook or an Action | consumer repo | partial |
 | US-6 | keep the README masthead in step with dossier.yaml | maintainer | built |
+| US-7 | publish a README with no dead link on a package registry | maintainer | built |
 
 ## US-1: see which dossier parts fail
 
@@ -120,6 +121,26 @@ accept:
     test: test_cli_check_and_write_exit_codes
 proof:
   cmd: uv run dossier masthead
+```
+
+## US-7: publish a README with no dead link on a package registry
+
+```yaml
+schema: 1
+id: US-7
+actor: maintainer
+goal: publish a README with no dead link on a package registry
+why: so that the logo and links on crates.io and PyPI resolve
+status: built
+accept:
+  - gwt: Given a published README with a relative target, when the check runs, then it fails and names file and line.
+    test: test_fail_names_file_and_line
+  - gwt: Given a generated copy that differs from its source, when the check runs, then it fails and `--write` fixes it.
+    test: test_stale_copy_fails_and_write_repairs_it
+  - gwt: Given a dead URL of the repository, when `--live` asks it, then the line fails; an unanswered one is unknown.
+    test: test_probe_reports_dead_and_unasked
+proof:
+  cmd: uv run dossier registry
 ```
 
 ## Retired

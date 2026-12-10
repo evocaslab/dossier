@@ -1,0 +1,7 @@
+[project]
+name = "demo"
+version = "1.0.0"
+readme = "README.registry.md"
+
+[project.urls]
+Repository = "https://github.com/acme/demo"

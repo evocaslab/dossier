@@ -88,6 +88,15 @@ Checks:
 - `freshness`: "Reviewed against the code on DATE" at most 90 days old; WHY.md `Checked on` dates at most 180.
 - `contracts`: CHANGELOG.md names the declared version; `generated:` files equal a fresh render.
 - `boundaries`: the declared boundary tool (or import-linter) passes.
+- `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
+
+## The registry README
+
+Package registries resolve relative links against the wrong folder, or not at all. Name `README.registry.md` as the
+`readme` in `Cargo.toml` or `pyproject.toml` and run `dossier registry --write`: it copies the `README.md` beside it with
+every relative target made a URL of the release tag `v<version>` (images from the raw host). The repository comes from
+`masthead.repo` or the manifest's `repository`. `dossier check` fails when the copy is out of date, so a version bump
+rewrites it. `dossier registry --live` also asks those URLs (network) and fails on a dead one; run it after the tag.
 
 ## The masthead
 
