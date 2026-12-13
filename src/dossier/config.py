@@ -194,11 +194,14 @@ def _parse_masthead(raw: object) -> Masthead | None:
 def load(root: Path) -> Dossier:
     """Read and validate `<root>/dossier.yaml`."""
     path = root / FILE_NAME
-    if not path.is_file():
-        msg = f"{FILE_NAME} not found"
-        raise ConfigError(msg)
     try:
+        if not path.is_file():
+            msg = f"{FILE_NAME} not found"
+            raise ConfigError(msg)
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError) as exc:
+        msg = f"{FILE_NAME} could not be read: {exc}"
+        raise ConfigError(msg) from exc
     except yaml.YAMLError as exc:
         msg = f"{FILE_NAME} is not valid YAML: {exc}"
         raise ConfigError(msg) from exc

@@ -49,6 +49,10 @@ status: built
 accept:
   - gwt: Given any repo, when dossier check --json runs, then it prints the schema version, the tool, the exit code and one result per check.
     test: test_cli_json
+  - gwt: Given a repo, when dossier check --format check-result runs, then stdout has one check-result/1 JSON record per check and the exit code is unchanged.
+    test: test_cli_check_result
+  - gwt: Given both --format check-result and --json, when dossier check runs, then it exits 2 with a usage error.
+    test: test_cli_check_result_with_json_is_usage_error
 proof:
   cmd: uv run dossier check --json
 ```

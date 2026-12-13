@@ -34,10 +34,14 @@ Status: `0.1.1`, private until it goes public (see [CHANGELOG.md](CHANGELOG.md))
 ```bash
 uvx --from . dossier check            # all checks, one line each: ok / fail / unknown
 uvx --from . dossier check links --json
+uvx --from . dossier check --format check-result
 dossier --version                     # name, version, package and schemas
 ```
 
 Exit 0 all ok, 1 a check failed, 2 a check could not tell (`unknown` is never a pass) or bad usage.
+
+`--format check-result` writes one check-result/1 JSON record per line with the same exit codes.
+Combining `--format` with `--json` is a usage error.
 
 As one self-contained file: copy [standalone/dossier.py](standalone/dossier.py) (pinned to this release's tag) into
 any repo and run `uv run --script dossier.py check`.
@@ -137,7 +141,7 @@ Writes templates that pass their own checks; keeps an existing file unless `--fo
 The skill [skills/dossier/SKILL.md](skills/dossier/SKILL.md) tells an agent how to run the checks and fill the parts
 (minimum tool version 0.1.0). Install it with `npx skills add evocaslab/dossier` once the repo is public; until then,
 copy the folder into your agent's skills directory. `dossier agent-help` prints the commands, flags, exit codes and
-the `--json` shape (`schema_version` 1) on one plain-text page.
+the machine-readable formats on one plain-text page.
 
 ## Docs map
 

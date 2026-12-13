@@ -1,8 +1,10 @@
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 from typer.testing import CliRunner
 
 from dossier import PACKAGE, __version__, freshness, scaffold
@@ -98,6 +100,54 @@ def test_cli_json() -> None:
         "message": data["results"][0]["message"],
     }
     assert data["exit_code"] == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "fixture", "subject", "code"),
+    [
+        ("dossier", "dossier/pass", "pass", 0),
+        ("dossier", "masthead/ui", "example/ui", 1),
+        ("links", None, None, 2),
+        (None, None, None, 1),
+    ],
+)
+def test_cli_check_result(
+    name: str | None, fixture: str | None, subject: str | None, code: int, tmp_path: Path
+) -> None:
+    root = FIXTURES / fixture if fixture else tmp_path
+    if name is None:
+        (root / "dossier.yaml").write_bytes(b"\xff")
+    args = ["check", "--root", str(root)]
+    if name is not None:
+        args.append(name)
+    legacy = runner.invoke(app, [*args, "--json"])
+    result = runner.invoke(app, [*args, "--format", "check-result"])
+
+    assert result.exit_code == legacy.exit_code == code
+    assert result.stderr == ""
+    lines = result.stdout.splitlines()
+    expected = json.loads(legacy.stdout)["results"]
+    schema = FIXTURES / "schema" / "check-result-1.schema.json"
+    validator = Draft202012Validator(json.loads(schema.read_text(encoding="utf-8")))
+    for line, previous in zip(lines, expected, strict=True):
+        record = json.loads(line)
+        validator.validate(record)
+        assert record == {
+            "subject": subject if subject is not None else root.name,
+            "check": previous["check"],
+            "checker": f"dossier {__version__}",
+            "outcome": {"ok": "pass", "fail": "fail", "unknown": "unknown"}[previous["status"]],
+            "evidence": previous["message"],
+            "confidence": 0 if previous["status"] == "unknown" else 100,
+            "weight": 50,
+        }
+
+
+def test_cli_check_result_with_json_is_usage_error() -> None:
+    result = runner.invoke(app, ["check", "--format", "check-result", "--json"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "cannot be used with --json" in re.sub(r"\x1b\[[0-9;]*m", "", result.stderr)
 
 
 def test_check_all_runs_every_check(tmp_path: Path) -> None:
