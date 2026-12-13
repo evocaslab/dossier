@@ -93,6 +93,7 @@ Checks:
 - `contracts`: CHANGELOG.md names the declared version; `generated:` files equal a fresh render.
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 - `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
+- `claims`: every `uses` badge of the masthead names a checker the repo really runs, and the README block is current.
 
 ## The registry README
 
@@ -112,19 +113,32 @@ markers in the README (`<!-- dossier:masthead:start -->` and `<!-- dossier:masth
 masthead:
   logo: brand/logo.svg            # required
   logo_dark: brand/logo-dark.svg  # optional: a prefers-color-scheme: dark source
-  logo_animated: brand/logo.webp  # optional: shown unless the reader prefers reduced motion; `logo` is the fallback
+  logo_animated: brand/logo.webp  # optional <source>, shown unless the reader prefers reduced motion (see below)
   alt: "my logo"
   height: 64
   tagline: One sentence.
   repo: owner/name                # for the ci and license badges
   registry: pypi:name             # pypi | crates | npm, for the version badge
   badges: [ci, version, license]
+  uses: [tierline, dossier]       # static "uses X" badges, only for checkers the repo runs (see below)
   links: [{text: Changelog, url: CHANGELOG.md}]
   needs: true                     # a "Needs:" line of the required run/develop tools in needs.yaml
 ```
 
 Badge URLs are built from `repo` and `registry`, never fetched. Per-platform variants (PyPI, crates.io, npm) and SVG
 conversion are not built yet.
+
+**An animated logo on package pages.** PyPI drops `<source>` elements, so `logo_animated` and `logo_dark` show only
+where `<picture>` works. To animate everywhere, make `logo` an SVG that animates with CSS inside
+`@media (prefers-reduced-motion: no-preference)` and whose unanimated state is the full logo
+([brandforge](https://github.com/evocaslab/brandforge) writes such files), and leave `logo_animated` unset.
+
+**`uses` badges** name a checker, not a result: the badge says `uses tierline`, never "passing". Names:
+`brandforge`, `dossier`, `needs`, `ommascore`, `public-ready`, `svgward`, `tierline`. Each needs evidence in the repo,
+or `dossier masthead` and the `claims` check fail: a pre-commit hook (not a manual one), a step of a workflow that a
+push, pull request or schedule starts, or a just recipe one of these calls, running the tool's check (`tierline check`,
+`ommascore verdict`, ...). A line that swallows the failure (`|| true`, `--warn`, `continue-on-error`) does not count,
+and a script file that a recipe calls is not read.
 
 ## Start the files
 

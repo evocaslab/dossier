@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from dossier.wiring import TOOLS
+
 SCHEMA = 1
 KINDS = ("cli", "library", "web", "service")
 PARTS = ("identity", "purpose", "reasoning", "design", "contract", "trust", "help", "agents")
@@ -56,6 +58,7 @@ class Masthead:
     repo: str = ""
     registry: str = ""
     badges: tuple[str, ...] = ()
+    uses: tuple[str, ...] = ()
     links: tuple[Link, ...] = ()
     needs: bool = False
 
@@ -176,7 +179,12 @@ def _parse_masthead(raw: object) -> Masthead | None:
     if "version" in badges and not registry:
         msg = "masthead badge version needs `registry: <pypi|crates|npm>:<name>`"
         raise ConfigError(msg)
+    uses = raw.get("uses", [])
+    if not isinstance(uses, list) or not all(isinstance(u, str) and u in TOOLS for u in uses):
+        msg = f"masthead `uses` must be a list from: {', '.join(TOOLS)}"
+        raise ConfigError(msg)
     return Masthead(
+        uses=tuple(uses),
         logo=logo,
         logo_dark=_str(raw, "logo_dark"),
         logo_animated=_str(raw, "logo_animated"),

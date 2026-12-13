@@ -9,8 +9,8 @@ from pathlib import Path
 
 import yaml
 
-from dossier import config
-from dossier.model import Result
+from dossier import config, wiring
+from dossier.model import Result, Status
 from dossier.util import fail, ok, unknown
 
 NAME = "masthead"
@@ -23,6 +23,10 @@ _START_PREFIX = "<!-- dossier:masthead:start"
 
 class MastheadError(Exception):
     """The masthead cannot be built or placed; the message says what to fix."""
+
+
+class UnearnedError(MastheadError):
+    """A `uses` badge names a checker that nothing in the repo runs."""
 
 
 def _picture(m: config.Masthead) -> str:
@@ -52,6 +56,30 @@ def _badge(kind: str, m: config.Masthead) -> str:
         "npm": f"https://www.npmjs.com/package/{package}",
     }[registry]
     return f"[![{registry}](https://img.shields.io/{shields}/{package})]({page})"
+
+
+def _uses_badge(tool: str) -> str:
+    """Build a static `uses <tool>` badge: it names the checker the repo runs and claims no result."""
+    repo = f"https://github.com/{wiring.OWNER}/{tool}"
+    if tool == "ommascore":
+        # OmmaScore publishes its own badge for projects that use it.
+        image = (
+            f"https://raw.githubusercontent.com/{wiring.OWNER}/{tool}/main/brand/badges/uses-ommascore.svg"
+        )
+        return f"[![uses OmmaScore]({image})]({repo})"
+    label = tool.replace("-", "--")
+    return f"[![uses {tool}](https://img.shields.io/badge/uses-{label}-2b5b84)]({repo})"
+
+
+def _verify_uses(root: Path, m: config.Masthead) -> str:
+    """Empty when every `uses` tool is wired into a hook or a workflow, else what is missing."""
+    missing = [tool for tool in m.uses if tool not in wiring.wired(root)] if m.uses else []
+    if not missing:
+        return ""
+    return (
+        f"masthead `uses` names {', '.join(missing)}, but no hook, workflow step or recipe they call "
+        "runs its check; wire it or remove the badge"
+    )
 
 
 def _needs_line(root: Path) -> str:
@@ -85,8 +113,9 @@ def render(root: Path, m: config.Masthead) -> str:
     parts = [f'<p align="center">\n{_picture(m)}\n</p>']
     if m.tagline:
         parts.append(f"**{m.tagline}**")
-    if m.badges:
-        parts.append(" ".join(_badge(b, m) for b in m.badges))
+    badges = [_badge(b, m) for b in m.badges] + [_uses_badge(tool) for tool in m.uses]
+    if badges:
+        parts.append(" ".join(badges))
     if m.links:
         parts.append(" · ".join(f"[{link.text}]({link.url})" for link in m.links))
     if m.needs:
@@ -115,6 +144,9 @@ def _expected(root: Path) -> tuple[str, str]:
     if cfg is None:
         msg = f"{config.FILE_NAME} has no `masthead:` section"
         raise MastheadError(msg)
+    unearned = _verify_uses(root, cfg)
+    if unearned:
+        raise UnearnedError(unearned)
     readme = root / README
     if not readme.is_file():
         msg = f"{README} not found"
@@ -127,11 +159,30 @@ def check(root: Path) -> Result:
     """`ok` when the README block matches `dossier.yaml`; `fail` on drift; `unknown` when it cannot tell."""
     try:
         current, expected = _expected(root)
+    except UnearnedError as exc:
+        return fail(NAME, str(exc))
     except MastheadError as exc:
         return unknown(NAME, str(exc))
     if current == expected:
         return ok(NAME, "README masthead matches dossier.yaml")
     return fail(NAME, "README masthead differs from dossier.yaml; run `dossier masthead --write`")
+
+
+def claims(root: Path) -> Result:
+    """Run the `claims` check: a repo with `uses` badges runs every named checker and shows the block."""
+    name = "claims"
+    if not (root / config.FILE_NAME).is_file():
+        return ok(name, "no tool badges claimed")
+    try:
+        cfg = config.load(root).masthead
+    except config.ConfigError as exc:
+        return unknown(name, str(exc))
+    if cfg is None or not cfg.uses:
+        return ok(name, "no tool badges claimed")
+    result = check(root)
+    if result.status is Status.OK:
+        return ok(name, f"every `uses` badge has its wiring: {', '.join(cfg.uses)}")
+    return Result(name, result.status, result.message)
 
 
 def write(root: Path) -> bool:

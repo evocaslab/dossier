@@ -1,0 +1,6 @@
+schema: 1
+kind: cli
+parts: {}
+masthead:
+  logo: logo.svg
+  uses: [tierline]

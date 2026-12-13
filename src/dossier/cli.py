@@ -239,7 +239,7 @@ COMMANDS
       Check that the README block between the `dossier:masthead` markers matches the `masthead:` section
       of dossier.yaml (exit 1 on drift); --write rewrites it. Fields: logo, logo_dark, logo_animated, alt,
       height, tagline, repo, registry (pypi|crates|npm:<name>), badges (ci, version, license),
-      links [{{text, url}}], needs.
+      uses (static "uses X" badges, only for checkers the repo runs), links [{{text, url}}], needs.
   dossier registry [--root DIR] [--write] [--live]
       Check that no README a package registry shows (the `readme` of a publishable Cargo.toml or
       pyproject.toml) has a relative link or image, and that each README.registry.md matches the README.md
