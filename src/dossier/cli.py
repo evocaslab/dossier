@@ -1,17 +1,25 @@
-"""Typer entry point: `dossier check [NAME] [--root DIR] [--json]`."""
+"""Typer entry point for dossier."""
 
 import json
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
 import typer
+import yaml
 
 from dossier import NAME, PACKAGE, __version__, config, masthead, registry, scaffold
 from dossier.checks import CHECKS
-from dossier.model import Result, exit_code
+from dossier.model import Result, Status, exit_code
 
 JSON_SCHEMA_VERSION = 1
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Check that a repo carries its dossier.")
+
+
+class CheckFormat(StrEnum):
+    """Alternate output formats for check."""
+
+    CHECK_RESULT = "check-result"
 
 
 def _version(value: bool) -> None:  # noqa: FBT001
@@ -51,6 +59,38 @@ def _render_json(root: Path, results: list[Result], code: int) -> str:
     )
 
 
+def _check_subject(root: Path) -> str:
+    fallback = root.name or str(root)
+    path = root / config.FILE_NAME
+    try:
+        if not path.is_file():
+            return fallback
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, yaml.YAMLError):
+        return fallback
+    section = data.get("masthead") if isinstance(data, dict) else None
+    repo = section.get("repo") if isinstance(section, dict) else None
+    return repo if isinstance(repo, str) and repo.strip() else fallback
+
+
+def _write_check_results(root: Path, results: list[Result]) -> None:
+    subject = _check_subject(root)
+    for result in results:
+        typer.echo(
+            json.dumps(
+                {
+                    "subject": subject,
+                    "check": result.check,
+                    "checker": f"{NAME} {__version__}",
+                    "outcome": "pass" if result.status is Status.OK else result.status.value,
+                    "evidence": result.message,
+                    "confidence": 0 if result.status is Status.UNKNOWN else 100,
+                    "weight": 50,
+                }
+            )
+        )
+
+
 @app.command()
 def check(
     name: Annotated[
@@ -59,8 +99,14 @@ def check(
     *,
     root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
     as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output.")] = False,
+    output_format: Annotated[
+        CheckFormat | None, typer.Option("--format", help="Write check-result/1 JSON Lines.")
+    ] = None,
 ) -> None:
     """Run the checks: one line each (ok, fail, unknown). Exit 0 all ok, 1 a fail, 2 an unknown."""
+    if as_json and output_format is not None:
+        msg = "--format cannot be used with --json"
+        raise typer.BadParameter(msg, param_hint="--format")
     if name is not None and name not in CHECKS:
         msg = f"unknown check '{name}'; choose from {', '.join(CHECKS)}"
         raise typer.BadParameter(msg, param_hint="NAME")
@@ -70,6 +116,8 @@ def check(
     code = exit_code(results)
     if as_json:
         typer.echo(_render_json(root, results, code))
+    elif output_format is CheckFormat.CHECK_RESULT:
+        _write_check_results(root, results)
     else:
         for r in results:
             typer.echo(r.line())
@@ -180,9 +228,10 @@ AGENT_HELP = """\
 dossier {version}: check that a repo carries the documents that explain it. No LLM, no network.
 
 COMMANDS
-  dossier check [NAME] [--root DIR] [--json]
+  dossier check [NAME] [--root DIR] [--json | --format check-result]
       Run all checks, or one: {checks}.
-      One line per check: "<status> <check>: <message>", status ok | fail | unknown.
+      Default: "<status> <check>: <message>" per check, status ok | fail | unknown.
+      --format check-result emits one check-result/1 JSON record per line with the same exit codes.
   dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
       Write the templates of a part: {parts}.
       Keeps an existing file unless --force. --dry-run writes nothing. --slug names a decision record.

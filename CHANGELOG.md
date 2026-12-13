@@ -4,6 +4,7 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- Added `dossier check --format check-result` for check-result/1 JSON Lines output with the usual exit codes.
 - New check `registry` and command `dossier registry`: a README that crates.io or PyPI shows (the `readme` of a
   publishable `Cargo.toml` or `pyproject.toml`) must hold no relative link or image. Name `README.registry.md` as the
   `readme` and `dossier registry --write` generates it from `README.md`, with URLs of the release tag; the check fails
