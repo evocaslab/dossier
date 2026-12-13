@@ -25,6 +25,8 @@ jobs:
       - run: uv run ruff check . && uv run ruff format --check . && uv run basedpyright && uv run pytest
       - name: The candidate checks its own repo (required on the tag)
         run: uv run dossier check
+      - name: The links in README.registry.md answer (they name this tag)
+        run: uv run dossier registry --live
       - run: uv build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
