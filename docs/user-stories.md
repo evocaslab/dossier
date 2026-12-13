@@ -123,6 +123,10 @@ accept:
     test: test_dark_logo_is_a_picture_with_a_dark_source
   - gwt: Given a README that differs from its masthead, when `dossier masthead` runs, then it exits 1 and `--write` fixes it.
     test: test_cli_check_and_write_exit_codes
+  - gwt: Given a `uses` tool that a hook or workflow runs, when the block is written, then it has a "uses X" badge.
+    test: test_a_wired_uses_badge_is_written_and_passes
+  - gwt: Given a `uses` tool that nothing in the repo runs, when checked or written, then it fails and nothing is written.
+    test: test_an_unwired_uses_badge_is_refused
 proof:
   cmd: uv run dossier masthead
 ```

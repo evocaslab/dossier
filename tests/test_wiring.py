@@ -1,0 +1,119 @@
+from pathlib import Path
+
+import pytest
+
+from dossier import masthead, wiring
+from dossier.model import Status
+
+HOOK = """repos:
+- repo: https://github.com/evocaslab/dossier
+  rev: abc
+  hooks:
+  - id: dossier
+- repo: local
+  hooks:
+  - id: dev-flow
+    entry: tierline check
+"""
+
+
+def _files(root: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return root
+
+
+def _workflow(run: str, on: str = "[push]", extra: str = "") -> str:
+    return f"on: {on}\njobs:\n  a:\n    steps:\n    - run: {run}\n{extra}"
+
+
+def test_published_and_local_hooks_are_wiring(tmp_path: Path) -> None:
+    root = _files(tmp_path, {".pre-commit-config.yaml": HOOK})
+    assert wiring.wired(root) == {"dossier", "tierline"}
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        "tierline check .",
+        "pipx run --spec evocaslab-tierline==1.0 tierline check .",
+        "cargo run --locked -p evocaslab-tierline -- check .",
+        "uvx --from x dossier check . | ommascore verdict",
+    ],
+)
+def test_workflow_commands_are_wiring(tmp_path: Path, run: str) -> None:
+    root = _files(tmp_path, {".github/workflows/ci.yml": _workflow(run)})
+    assert wiring.wired(root)
+
+
+def test_recipes_called_by_a_workflow_are_followed(tmp_path: Path) -> None:
+    files = {
+        ".github/workflows/ci.yml": _workflow("just q-check"),
+        "justfile": "import 'just/q.just'\n",
+        "just/q.just": (
+            "q-check: q-a\n    just q-b\n\nq-a:\n    uv run dossier check\n\nq-b:\n    svgward check x.svg\n"
+        ),
+    }
+    assert wiring.wired(_files(tmp_path, files)) == {"dossier", "svgward"}
+
+
+def _local_hook(fields: str) -> str:
+    return f"repos:\n- repo: local\n  hooks:\n  - {{id: t, {fields}}}\n"
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {".github/workflows/ci.yml": _workflow("tierline check || true")},
+        {".github/workflows/ci.yml": _workflow("tierline check --warn")},
+        {".github/workflows/ci.yml": _workflow("tierline init")},
+        {".github/workflows/ci.yml": _workflow("echo tierline check")},
+        {".github/workflows/ci.yml": _workflow("tierline check", on="[workflow_dispatch]")},
+        {".github/workflows/ci.yml": _workflow("tierline check", extra="      continue-on-error: true\n")},
+        {"justfile": "q-manual:\n    ommascore verdict\n"},
+        {".pre-commit-config.yaml": _local_hook("entry: tierline backlog-files")},
+        {".pre-commit-config.yaml": _local_hook("entry: tierline check, stages: [manual]")},
+    ],
+)
+def test_what_does_not_run_a_check_is_no_wiring(tmp_path: Path, files: dict[str, str]) -> None:
+    assert wiring.wired(_files(tmp_path, files)) == frozenset()
+
+
+def _repo(root: Path, uses: str, extra: dict[str, str] | None = None) -> Path:
+    files = {
+        "dossier.yaml": f"schema: 1\nkind: cli\nparts: {{}}\nmasthead:\n  logo: x.svg\n  uses: {uses}\n",
+        "README.md": f"# x\n\n{masthead.START}\n{masthead.END}\n",
+        ".pre-commit-config.yaml": HOOK,
+    }
+    return _files(root, files | (extra or {}))
+
+
+def test_a_wired_uses_badge_is_written_and_passes(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "[dossier, tierline]")
+    assert masthead.claims(root).status is Status.FAIL
+    assert masthead.write(root) is True
+    text = (root / "README.md").read_text(encoding="utf-8")
+    assert "![uses tierline](https://img.shields.io/badge/uses-tierline-2b5b84)" in text
+    assert masthead.claims(root).status is Status.OK
+
+
+def test_an_unwired_uses_badge_is_refused(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "[ommascore]")
+    result = masthead.claims(root)
+    assert result.status is Status.FAIL
+    assert "ommascore" in result.message
+    with pytest.raises(masthead.UnearnedError):
+        masthead.write(root)
+
+
+def test_the_ommascore_badge_is_its_own_image(tmp_path: Path) -> None:
+    ci = {".github/workflows/ci.yml": _workflow("dossier check | ommascore verdict")}
+    root = _repo(tmp_path, "[ommascore]", ci)
+    masthead.write(root)
+    assert "brand/badges/uses-ommascore.svg" in (root / "README.md").read_text(encoding="utf-8")
+
+
+def test_a_repo_without_uses_claims_nothing(tmp_path: Path) -> None:
+    assert masthead.claims(tmp_path).status is Status.OK

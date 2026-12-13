@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- Masthead `uses:` adds static "uses X" badges for ecosystem checkers (tierline, dossier, OmmaScore and others); a new
+  `claims` check fails when nothing in the repo's hooks, workflows or recipes runs a named one.
 - Added `dossier check --format check-result` for check-result/1 JSON Lines output with the usual exit codes.
 - New check `registry` and command `dossier registry`: a README that crates.io or PyPI shows (the `readme` of a
   publishable `Cargo.toml` or `pyproject.toml`) must hold no relative link or image. Name `README.registry.md` as the

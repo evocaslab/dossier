@@ -55,6 +55,7 @@ layers = [
   "checks | scaffold",
   "boundaries | masthead | contracts | decisions | freshness | registry | stories",
   "config | util",
+  "wiring",
   "model",
 ]
 
