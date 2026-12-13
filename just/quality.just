@@ -26,11 +26,11 @@ q-test:
 q-dossier:
     uv run dossier check
 
-# needs.yaml is valid and the README needs table is current (scripts/needs.py, vendored from HQ).
+# needs.yaml is valid and the README needs table is current (evocaslab-needs==0.1.2).
 [group('quality')]
 q-needs:
-    uv run --script scripts/needs.py lint
-    uv run --script scripts/needs.py render --check
+    uvx --from evocaslab-needs==0.1.2 needs lint
+    uvx --from evocaslab-needs==0.1.2 needs render --check
 
 # Bulwark public-preset scan; needs `bulwark` on PATH and BULWARK_RULES (fix findings or record them)
 [group('quality')]

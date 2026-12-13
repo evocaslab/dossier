@@ -167,13 +167,13 @@ CI runs the same recipe on every pull request:
 ## Needs
 
 What this repo needs, by context, is declared in [needs.yaml](https://github.com/evocaslab/dossier/blob/v0.1.1/needs.yaml) (HQ convention `needs-by-context`).
-`uv run --script scripts/needs.py check --context develop` checks a machine; the table below is generated.
+`uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
 
 <!-- needs:begin -->
 | Need | Contexts | Level | Why |
 | --- | --- | --- | --- |
 | `git` (tool) | develop, ci, release | required | version control and worktrees |
-| `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dependencies, runs the gate and scripts/needs.py |
+| `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dependencies, runs the gate and needs |
 | `just` (tool) | develop, ci, release | required | the gate is `just q-check` (CI runs it too); `just release` tags a version |
 | `prek` (tool) | develop, ci | required | runs the commit hooks; the nightly runs them and the history secret scan |
 | `gh` (tool) | develop | optional | issues and pull requests |
