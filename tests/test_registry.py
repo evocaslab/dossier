@@ -1,6 +1,10 @@
 import shutil
+import urllib.error
+import urllib.request
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from dossier import registry
@@ -79,6 +83,163 @@ def test_probe_reports_dead_and_unasked(tmp_path: Path) -> None:
 def test_cli_write_then_check(tmp_path: Path) -> None:
     root = _repo(tmp_path, "pass")
     (root / "README.registry.md").unlink()
+    result = registry.check(root)
+    assert "README.registry.md: out of date" in result.message
+    assert "not found" not in result.message
     assert runner.invoke(app, ["registry", "--root", str(root)]).exit_code == 1
     assert runner.invoke(app, ["registry", "--root", str(root), "--write"]).exit_code == 0
     assert runner.invoke(app, ["registry", "--root", str(root)]).exit_code == 0
+
+
+@pytest.mark.parametrize("readme", ["", "readme = false\n"])
+def test_cargo_without_readme_is_skipped(tmp_path: Path, readme: str) -> None:
+    (tmp_path / "Cargo.toml").write_text(f'[package]\nname = "a"\n{readme}', encoding="utf-8")
+    if readme:
+        (tmp_path / "README.md").write_text("[x](x.md)\n", encoding="utf-8")
+    assert registry.check(tmp_path).message == "no publishable package with a README"
+
+
+def test_explicit_missing_cargo_readme_is_reported(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").write_text('[package]\nname = "a"\nreadme = "missing.md"\n', encoding="utf-8")
+    assert "missing.md: named as `readme` but not found" in registry.check(tmp_path).message
+
+
+@pytest.mark.parametrize(
+    "project",
+    [
+        "[tool.demo]\n",
+        '[project]\nname = "a"\nreadme = {text = "inline"}\n',
+        '[project]\nname = "a"\nreadme = "README.md"\nclassifiers = ["Private :: Do Not Upload"]\n',
+    ],
+)
+def test_python_projects_without_published_readme_are_skipped(tmp_path: Path, project: str) -> None:
+    (tmp_path / "pyproject.toml").write_text(project, encoding="utf-8")
+    assert registry.packages(tmp_path) == []
+
+
+def test_python_readme_file_and_masthead_repository(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "a"\nreadme = {file = "intro.md"}\n', encoding="utf-8"
+    )
+    (tmp_path / "dossier.yaml").write_text(
+        "schema: 1\nkind: cli\nparts: {}\nmasthead:\n  logo: logo.svg\n  repo: acme/demo\n",
+        encoding="utf-8",
+    )
+    (package,) = registry.packages(tmp_path)
+    assert package.readme == tmp_path / "intro.md"
+    assert package.repo == "acme/demo"
+    with pytest.raises(FrozenInstanceError):
+        delattr(package, "repo")
+
+
+def test_manifest_discovery_skips_hidden_and_build_dirs(tmp_path: Path) -> None:
+    for name in (".hidden", "build"):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "pyproject.toml").write_text(
+            '[project]\nname = "a"\nreadme = "README.md"\n', encoding="utf-8"
+        )
+    assert registry.packages(tmp_path) == []
+
+
+def test_render_preserves_code_and_non_rewritable_targets(tmp_path: Path) -> None:
+    source = tmp_path / "README.md"
+    text = (
+        "[web](https://example.com/docs) [section](#top) [outside](../other.md)\n"
+        "```md\n[fenced](example.md)\n```\n"
+        "`[inline](example.md)` [docs](guide.md)\n"
+        '<img srcset="small.svg 1x , , large.svg 2x">\n'
+    )
+    source.write_text(text, encoding="utf-8")
+    github = "https://github.com/acme/demo/blob/v1"
+    raw = "https://raw.githubusercontent.com/acme/demo/v1"
+    expected = text.replace("](guide.md)", f"]({github}/guide.md)").replace(
+        "small.svg 1x , , large.svg 2x", f"{raw}/small.svg 1x , {raw}/large.svg 2x"
+    )
+    assert registry.render(tmp_path, source, "1", "acme/demo") == registry.HEADER + expected
+
+
+def test_copy_needs_source(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "pass")
+    (root / "README.md").unlink()
+    assert registry.write(root) == ([], ["README.registry.md: no README.md beside it"])
+
+
+def test_copy_rejects_conflicting_packages(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "pass")
+    (root / "Cargo.toml").write_text(
+        '[package]\nname = "a"\nversion = "2.0.0"\nreadme = "README.registry.md"\n'
+        'repository = "https://github.com/acme/demo"\n',
+        encoding="utf-8",
+    )
+    assert registry.write(root) == ([], ["README.registry.md: its packages differ in version or repository"])
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    ['version = "1.0.0"\n', '[project.urls]\nRepository = "https://github.com/acme/demo"\n'],
+)
+def test_copy_requires_version_and_repository(tmp_path: Path, metadata: str) -> None:
+    root = _repo(tmp_path, "pass")
+    (root / "pyproject.toml").write_text(
+        f'[project]\nname = "demo"\nreadme = "README.registry.md"\n{metadata}', encoding="utf-8"
+    )
+    assert registry.write(root) == (
+        [],
+        ["README.registry.md: needs a version and a GitHub `repository` in the manifest"],
+    )
+
+
+def test_probe_skips_missing_readmes_and_unknown_repositories(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "pass")
+    folder = root / "other"
+    folder.mkdir()
+    (folder / "pyproject.toml").write_text(
+        '[project]\nname = "other"\nreadme = "README.md"\n', encoding="utf-8"
+    )
+    (folder / "README.md").write_text("[x](https://github.com//unknown)\n", encoding="utf-8")
+    (root / "README.registry.md").unlink()
+
+    def status(url: str) -> int:
+        pytest.fail(f"unexpected probe of {url}")
+
+    assert registry.probe(root, status).status is Status.UNKNOWN
+
+
+def test_probe_filters_and_deduplicates_urls(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "pass")
+    readme = root / "README.registry.md"
+    text = readme.read_text(encoding="utf-8")
+    doc = "https://github.com/acme/demo/blob/v1.0.0/WHY.md"
+    readme.write_text(
+        f"{text}\n[repeat]({doc}#b) [other](https://github.com/acme/demo-other/blob/main/WHY.md)\n",
+        encoding="utf-8",
+    )
+    asked: list[str] = []
+
+    def status(url: str) -> int:
+        asked.append(url)
+        return 399
+
+    assert registry.probe(root, status).status is Status.OK
+    assert asked == [doc, "https://raw.githubusercontent.com/acme/demo/v1.0.0/logo.svg"]
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [(199, Status.UNKNOWN), (400, Status.UNKNOWN), (403, Status.UNKNOWN), (410, Status.FAIL)],
+)
+def test_probe_classifies_http_statuses(code: int, expected: Status) -> None:
+    assert registry.probe(FIXTURES / "pass", lambda _: code).status is expected
+
+
+def test_probe_reports_transport_error_as_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unavailable(request: urllib.request.Request, **_kwargs: object) -> None:
+        assert request.get_method() == "HEAD"
+        msg = "offline"
+        raise urllib.error.URLError(msg)
+
+    monkeypatch.setattr(urllib.request, "urlopen", unavailable)
+    result = registry.probe(FIXTURES / "pass")
+    assert result.status is Status.UNKNOWN
+    assert result.message.count(" (0)") == 2
