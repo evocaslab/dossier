@@ -1,9 +1,9 @@
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 import pytest
-import typer
 from jsonschema import Draft202012Validator
 from typer.testing import CliRunner
 
@@ -147,7 +147,7 @@ def test_cli_check_result_with_json_is_usage_error() -> None:
     result = runner.invoke(app, ["check", "--format", "check-result", "--json"])
     assert result.exit_code == 2
     assert result.stdout == ""
-    assert "cannot be used with --json" in typer.unstyle(result.stderr)
+    assert "cannot be used with --json" in re.sub(r"\x1b\[[0-9;]*m", "", result.stderr)
 
 
 def test_check_all_runs_every_check(tmp_path: Path) -> None:
