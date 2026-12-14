@@ -95,6 +95,10 @@ Checks:
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 - `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
 - `claims`: every `uses` badge of the masthead names a checker the repo really runs, and the README block is current.
+- `agents`: what `AGENTS.md`, `CLAUDE.md` and nested agent files name exists: links and backticked paths, `just`
+  recipes, `scripts/` files (executable when run directly). Each finding has file and line. A nested file with another
+  gate command or `Test layers:` value is a warning. Names the text attributes to another repo (HQ, `~/`) and paths
+  `.gitignore` covers are not checked.
 
 ## The registry README
 

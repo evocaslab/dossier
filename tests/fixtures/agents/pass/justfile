@@ -1,0 +1,2 @@
+q-check mode="all":
+    echo {{ mode }}

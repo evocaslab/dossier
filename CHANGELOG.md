@@ -4,6 +4,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- New check `agents`: the paths, `just` recipes and `scripts/` files that `AGENTS.md`, `CLAUDE.md` and nested agent
+  files name must exist, each finding with file and line; a nested file with another gate command or `Test layers:` value
+  is reported as a warning. `dossier check` runs it with the others, so a repo with a stale agent file now fails.
 - Masthead `logo_animated_dark`: an animated logo for dark themes. Without it a `logo_animated` that does not follow the
   colour scheme itself (any WebP or GIF) was also shown to dark-theme readers.
 

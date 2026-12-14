@@ -4,16 +4,16 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
-from dossier import boundaries, config, contracts, decisions, freshness, masthead, registry, stories
+from dossier import agents, boundaries, config, contracts, decisions, freshness, masthead, registry, stories
 from dossier.model import Result, Status
 from dossier.util import HEADING as _HEADING
+from dossier.util import LINK
 from dossier.util import fail as _fail
 from dossier.util import ok as _ok
 from dossier.util import strip_fences as _strip_fences
 
 FIRST_SCREEN_LINES = 40
 _MIN_PROSE_WORDS = 5
-_LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _SKIP_SCHEMES = ("http://", "https://", "mailto:", "tel:", "ftp://")
 
 
@@ -81,7 +81,7 @@ def links(root: Path) -> Result:
     count = 0
     for md in files:
         for line in _strip_fences(md.read_text(encoding="utf-8")):
-            for target in _LINK.findall(line):
+            for target in LINK.findall(line):
                 if target.startswith(_SKIP_SCHEMES):
                     continue
                 count += 1
@@ -124,4 +124,5 @@ CHECKS: dict[str, Callable[[Path], Result]] = {
     "boundaries": boundaries.check,
     "registry": registry.check,
     "claims": masthead.claims,
+    "agents": agents.check,
 }

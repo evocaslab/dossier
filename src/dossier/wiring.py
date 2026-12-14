@@ -26,7 +26,7 @@ TOOLS: dict[str, frozenset[str]] = {
 }
 OWNER = "evocaslab"
 _CONFIGS = (".pre-commit-config.yaml", ".pre-commit-config.yml")
-_JUSTFILES = ("justfile", "Justfile", ".justfile")
+JUSTFILES = ("justfile", "Justfile", ".justfile")
 _CI_EVENTS = frozenset({"push", "pull_request", "merge_group", "schedule"})
 _SWALLOWS = re.compile(r"\|\|\s*(?:true|:|exit 0)\b|(?:^|\s)--warn\b")
 _SPLIT = re.compile(r"&&|\|\||\||;")
@@ -95,7 +95,7 @@ def _commands(line: str) -> Iterator[list[str]]:
 
 def _recipes(root: Path) -> dict[str, list[str]]:
     """Recipe name to its lines; a dependency becomes a `just <name>` line."""
-    files = [root / name for name in _JUSTFILES if (root / name).is_file()]
+    files = [root / name for name in JUSTFILES if (root / name).is_file()]
     if (root / "just").is_dir():
         files.extend(sorted((root / "just").glob("*.just")))
     out: dict[str, list[str]] = {}
@@ -113,6 +113,32 @@ def _recipes(root: Path) -> dict[str, list[str]]:
             elif line.strip():
                 current = None
     return out
+
+
+_IMPORT = re.compile(r"""^(?:import|mod)\??\s+(?:[\w-]+\s+)?['"](?P<path>[^'"]+)['"]""")
+_HEAD = re.compile(r"^@?(?P<name>[A-Za-z_][\w-]*)(?:\s+[^:]*)?:(?!=)")
+_ALIAS = re.compile(r"^alias\s+(?P<name>[\w-]+)\s*:=")
+_MOD = re.compile(r"^mod\??\s+(?P<name>[\w-]+)")
+
+
+def recipe_names(folder: Path) -> frozenset[str]:
+    """Names `just` accepts in `folder`: recipes, aliases and modules of its justfile and what it imports."""
+    pending = [folder / name for name in JUSTFILES]
+    if (folder / "just").is_dir():
+        pending.extend((folder / "just").glob("*.just"))
+    seen: set[Path] = set()
+    names: set[str] = set()
+    while pending:
+        path = pending.pop()
+        if path in seen or not path.is_file():
+            continue
+        seen.add(path)
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if match := _IMPORT.match(line):
+                pending.append(path.parent / match["path"])
+            if match := _ALIAS.match(line) or _MOD.match(line) or _HEAD.match(line):
+                names.add(match["name"])
+    return frozenset(names)
 
 
 def _hooks(root: Path) -> Iterator[tuple[str, str]]:

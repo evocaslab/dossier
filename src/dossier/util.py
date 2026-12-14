@@ -11,6 +11,7 @@ from dossier.model import Result, Status
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
+LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 
 
 def ok(check: str, message: str) -> Result:

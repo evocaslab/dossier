@@ -16,6 +16,7 @@ and command that prove it. Status: `built` (every line names a test that exists)
 | US-5 | run it as a hook or an Action | consumer repo | partial |
 | US-6 | keep the README masthead in step with dossier.yaml | maintainer | built |
 | US-7 | publish a README with no dead link on a package registry | maintainer | built |
+| US-8 | find stale paths and commands in agent files | maintainer | built |
 
 ## US-1: see which dossier parts fail
 
@@ -151,6 +152,23 @@ accept:
     test: test_probe_reports_dead_and_unasked
 proof:
   cmd: uv run dossier registry
+```
+
+## US-8: find stale paths and commands in agent files
+
+```yaml
+schema: 1
+id: US-8
+actor: maintainer
+goal: find stale paths and commands in agent files
+status: built
+accept:
+  - gwt: Given an agent file naming a missing path, recipe and script, when the check runs, then each has file and line.
+    test: test_fail_fixture_names_each_finding_with_file_and_line
+  - gwt: Given a nested file with another gate command, when the check runs, then it warns and does not fail.
+    test: test_another_gate_command_in_a_nested_file_is_a_warning
+proof:
+  cmd: uv run dossier check agents
 ```
 
 ## Retired

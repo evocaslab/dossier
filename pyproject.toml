@@ -53,7 +53,7 @@ layers = [
   "__main__",
   "cli",
   "checks | scaffold",
-  "boundaries | masthead | contracts | decisions | freshness | registry | stories",
+  "agents | boundaries | masthead | contracts | decisions | freshness | registry | stories",
   "config | util",
   "wiring",
   "model",
