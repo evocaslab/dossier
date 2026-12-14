@@ -18,9 +18,5 @@ needs:
   - {kind: tool, name: gh, contexts: [release], level: required,
      why: "`just release` reads the latest nightly run", check: command,
      fix: "install GitHub CLI, then: gh auth login"}
-  - {kind: tool, name: bulwark, contexts: [develop], level: optional, fallback: "skip `just q-bulwark`; CI does not run it",
-     why: "public-preset security scan (`just q-bulwark`)", check: command}
-  - {kind: env, names: [BULWARK_RULES], contexts: [develop], level: optional, fallback: "skip `just q-bulwark`",
-     why: "the bulwark rules directory for `just q-bulwark`", check: env}
   - {kind: network, hosts: [pypi.org, files.pythonhosted.org], contexts: [develop, ci, release], level: required,
      why: "uv sync fetches the dependencies; release publishes to PyPI", check: none}

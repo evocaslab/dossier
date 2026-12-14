@@ -33,7 +33,8 @@ Status: `0.3.0` (see [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0
 ## Use
 
 ```bash
-uvx --from . dossier check            # all checks, one line each: ok / fail / unknown
+uvx --from git+https://github.com/evocaslab/dossier@v0.3.0 dossier check   # from any repo
+uvx --from . dossier check            # in a clone: all checks, one line each: ok / fail / unknown
 uvx --from . dossier check links --json
 uvx --from . dossier check --format check-result
 dossier --version                     # name, version, package and schemas
@@ -97,7 +98,7 @@ Checks:
 - `claims`: every `uses` badge of the masthead names a checker the repo really runs, and the README block is current.
 - `agents`: what `AGENTS.md`, `CLAUDE.md` and nested agent files name exists: links and backticked paths, `just`
   recipes, `scripts/` files (executable when run directly). Each finding has file and line. A nested file with another
-  gate command or `Test layers:` value is a warning. Names the text attributes to another repo (HQ, `~/`) and paths
+  gate command or `Test layers:` value is a warning. Names the text attributes to another repo or to `~/`, and paths
   `.gitignore` covers are not checked.
 
 ## The registry README
@@ -163,15 +164,14 @@ Writes templates that pass their own checks; keeps an existing file unless `--fo
 ## Use with AI agents
 
 The skill [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.3.0/skills/dossier/SKILL.md) tells an agent how to run the checks and fill the parts
-(minimum tool version 0.1.0). Install it with `npx skills add evocaslab/dossier` once the repo is public; until then,
-copy the folder into your agent's skills directory. `dossier agent-help` prints the commands, flags, exit codes and
-the machine-readable formats on one plain-text page.
+(minimum tool version 0.1.0). Install it with `npx skills add evocaslab/dossier`. `dossier agent-help` prints the
+commands, flags, exit codes and the machine-readable formats on one plain-text page.
 
 ## Docs map
 
 | Part | Where |
 | --- | --- |
-| Identity | exempt: no brand kit yet |
+| Identity | [BRAND.md](https://github.com/evocaslab/dossier/blob/v0.3.0/BRAND.md), [brand/brand.yaml](https://github.com/evocaslab/dossier/blob/v0.3.0/brand/brand.yaml) |
 | Purpose | this README, [WHY.md](https://github.com/evocaslab/dossier/blob/v0.3.0/WHY.md) |
 | Reasoning | [docs/decisions/](https://github.com/evocaslab/dossier/blob/v0.3.0/docs/decisions) |
 | Design | [ARCHITECTURE.md](https://github.com/evocaslab/dossier/blob/v0.3.0/ARCHITECTURE.md), [docs/user-stories.md](https://github.com/evocaslab/dossier/blob/v0.3.0/docs/user-stories.md) |
@@ -193,7 +193,7 @@ CI runs the same recipe on every pull request:
 
 ## Needs
 
-What this repo needs, by context, is declared in [needs.yaml](https://github.com/evocaslab/dossier/blob/v0.3.0/needs.yaml) (HQ convention `needs-by-context`).
+What this repo needs, by context, is declared in [needs.yaml](https://github.com/evocaslab/dossier/blob/v0.3.0/needs.yaml).
 `uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
 
 <!-- needs:begin -->
@@ -205,7 +205,5 @@ What this repo needs, by context, is declared in [needs.yaml](https://github.com
 | `prek` (tool) | develop, ci | required | runs the commit hooks; the nightly runs them and the history secret scan |
 | `gh` (tool) | develop | optional | issues and pull requests |
 | `gh` (tool) | release | required | `just release` reads the latest nightly run |
-| `bulwark` (tool) | develop | optional | public-preset security scan (`just q-bulwark`) |
-| `BULWARK_RULES` (env) | develop | optional | the bulwark rules directory for `just q-bulwark` |
 | `pypi.org,files.pythonhosted.org` (network) | develop, ci, release | required | uv sync fetches the dependencies; release publishes to PyPI |
 <!-- needs:end -->
