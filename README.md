@@ -27,7 +27,7 @@ Needs: `git`, `uv`, `just`
   CI and in a commit hook in seconds. A check that cannot tell says `unknown`, which never passes.
 - **How.** Add `dossier.yaml`, run `dossier check`, and use `dossier new <part>` for the files you lack.
 
-Status: `0.2.0` (see [CHANGELOG.md](CHANGELOG.md)).
+Status: `0.3.0` (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Use
 
@@ -50,14 +50,14 @@ As a prek or pre-commit hook:
 
 ```yaml
 - repo: https://github.com/evocaslab/dossier
-  rev: v0.2.0
+  rev: v0.3.0
   hooks: [{id: dossier}]
 ```
 
 As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
 
 ```yaml
-- uses: evocaslab/dossier@<40-char sha> # v0.2.0
+- uses: evocaslab/dossier@<40-char sha> # v0.3.0
   with:
     mode: check # check | masthead-check | masthead-update
     check: "" # one check, or empty for all (mode check)

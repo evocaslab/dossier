@@ -8,8 +8,8 @@ dossier checks that a repo carries the documents that explain it: the README fro
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/evocaslab/dossier/v0.2.0/brand/generated/lockup-en-dark.svg">
-  <img src="https://raw.githubusercontent.com/evocaslab/dossier/v0.2.0/brand/logo-full-en.svg" alt="dossier: an amber folder with a sheet and a check mark" height="64">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/evocaslab/dossier/v0.3.0/brand/generated/lockup-en-dark.svg">
+  <img src="https://raw.githubusercontent.com/evocaslab/dossier/v0.3.0/brand/logo-full-en.svg" alt="dossier: an amber folder with a sheet and a check mark" height="64">
 </picture>
 </p>
 
@@ -17,7 +17,7 @@ dossier checks that a repo carries the documents that explain it: the README fro
 
 [![CI](https://github.com/evocaslab/dossier/actions/workflows/ci.yml/badge.svg)](https://github.com/evocaslab/dossier/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/evocaslab/dossier)](https://github.com/evocaslab/dossier/blob/HEAD/LICENSE)
 
-[Changelog](https://github.com/evocaslab/dossier/blob/v0.2.0/CHANGELOG.md) · [Why](https://github.com/evocaslab/dossier/blob/v0.2.0/WHY.md)
+[Changelog](https://github.com/evocaslab/dossier/blob/v0.3.0/CHANGELOG.md) · [Why](https://github.com/evocaslab/dossier/blob/v0.3.0/WHY.md)
 
 Needs: `git`, `uv`, `just`
 
@@ -28,7 +28,7 @@ Needs: `git`, `uv`, `just`
   CI and in a commit hook in seconds. A check that cannot tell says `unknown`, which never passes.
 - **How.** Add `dossier.yaml`, run `dossier check`, and use `dossier new <part>` for the files you lack.
 
-Status: `0.2.0` (see [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0.2.0/CHANGELOG.md)).
+Status: `0.3.0` (see [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0.3.0/CHANGELOG.md)).
 
 ## Use
 
@@ -44,21 +44,21 @@ Exit 0 all ok, 1 a check failed, 2 a check could not tell (`unknown` is never a 
 `--format check-result` writes one check-result/1 JSON record per line with the same exit codes.
 Combining `--format` with `--json` is a usage error.
 
-As one self-contained file: copy [standalone/dossier.py](https://github.com/evocaslab/dossier/blob/v0.2.0/standalone/dossier.py) (pinned to this release's tag) into
+As one self-contained file: copy [standalone/dossier.py](https://github.com/evocaslab/dossier/blob/v0.3.0/standalone/dossier.py) (pinned to this release's tag) into
 any repo and run `uv run --script dossier.py check`.
 
 As a prek or pre-commit hook:
 
 ```yaml
 - repo: https://github.com/evocaslab/dossier
-  rev: v0.2.0
+  rev: v0.3.0
   hooks: [{id: dossier}]
 ```
 
 As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
 
 ```yaml
-- uses: evocaslab/dossier@<40-char sha> # v0.2.0
+- uses: evocaslab/dossier@<40-char sha> # v0.3.0
   with:
     mode: check # check | masthead-check | masthead-update
     check: "" # one check, or empty for all (mode check)
@@ -162,7 +162,7 @@ Writes templates that pass their own checks; keeps an existing file unless `--fo
 
 ## Use with AI agents
 
-The skill [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.2.0/skills/dossier/SKILL.md) tells an agent how to run the checks and fill the parts
+The skill [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.3.0/skills/dossier/SKILL.md) tells an agent how to run the checks and fill the parts
 (minimum tool version 0.1.0). Install it with `npx skills add evocaslab/dossier` once the repo is public; until then,
 copy the folder into your agent's skills directory. `dossier agent-help` prints the commands, flags, exit codes and
 the machine-readable formats on one plain-text page.
@@ -172,13 +172,13 @@ the machine-readable formats on one plain-text page.
 | Part | Where |
 | --- | --- |
 | Identity | exempt: no brand kit yet |
-| Purpose | this README, [WHY.md](https://github.com/evocaslab/dossier/blob/v0.2.0/WHY.md) |
-| Reasoning | [docs/decisions/](https://github.com/evocaslab/dossier/blob/v0.2.0/docs/decisions) |
-| Design | [ARCHITECTURE.md](https://github.com/evocaslab/dossier/blob/v0.2.0/ARCHITECTURE.md), [docs/user-stories.md](https://github.com/evocaslab/dossier/blob/v0.2.0/docs/user-stories.md) |
-| Contract | [Use](#use), [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0.2.0/CHANGELOG.md) |
-| Trust | [SECURITY.md](https://github.com/evocaslab/dossier/blob/v0.2.0/SECURITY.md), [LICENSE](https://github.com/evocaslab/dossier/blob/v0.2.0/LICENSE) |
-| Help | [CONTRIBUTING.md](https://github.com/evocaslab/dossier/blob/v0.2.0/CONTRIBUTING.md) |
-| Agents | [AGENTS.md](https://github.com/evocaslab/dossier/blob/v0.2.0/AGENTS.md), [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.2.0/skills/dossier/SKILL.md) |
+| Purpose | this README, [WHY.md](https://github.com/evocaslab/dossier/blob/v0.3.0/WHY.md) |
+| Reasoning | [docs/decisions/](https://github.com/evocaslab/dossier/blob/v0.3.0/docs/decisions) |
+| Design | [ARCHITECTURE.md](https://github.com/evocaslab/dossier/blob/v0.3.0/ARCHITECTURE.md), [docs/user-stories.md](https://github.com/evocaslab/dossier/blob/v0.3.0/docs/user-stories.md) |
+| Contract | [Use](#use), [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0.3.0/CHANGELOG.md) |
+| Trust | [SECURITY.md](https://github.com/evocaslab/dossier/blob/v0.3.0/SECURITY.md), [LICENSE](https://github.com/evocaslab/dossier/blob/v0.3.0/LICENSE) |
+| Help | [CONTRIBUTING.md](https://github.com/evocaslab/dossier/blob/v0.3.0/CONTRIBUTING.md) |
+| Agents | [AGENTS.md](https://github.com/evocaslab/dossier/blob/v0.3.0/AGENTS.md), [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.3.0/skills/dossier/SKILL.md) |
 
 ## Develop
 
@@ -193,7 +193,7 @@ CI runs the same recipe on every pull request:
 
 ## Needs
 
-What this repo needs, by context, is declared in [needs.yaml](https://github.com/evocaslab/dossier/blob/v0.2.0/needs.yaml) (HQ convention `needs-by-context`).
+What this repo needs, by context, is declared in [needs.yaml](https://github.com/evocaslab/dossier/blob/v0.3.0/needs.yaml) (HQ convention `needs-by-context`).
 `uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
 
 <!-- needs:begin -->
