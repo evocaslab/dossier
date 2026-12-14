@@ -52,6 +52,7 @@ class Masthead:
     logo: str
     logo_dark: str = ""
     logo_animated: str = ""
+    logo_animated_dark: str = ""
     alt: str = ""
     height: int = 64
     tagline: str = ""
@@ -150,6 +151,14 @@ def _parse_links(raw: object) -> tuple[Link, ...]:
     return tuple(links)
 
 
+def _animation(raw: dict[str, object]) -> tuple[str, str]:
+    animated, dark = _str(raw, "logo_animated"), _str(raw, "logo_animated_dark")
+    if dark and not animated:
+        msg = "masthead `logo_animated_dark` needs `logo_animated`"
+        raise ConfigError(msg)
+    return animated, dark
+
+
 def _parse_masthead(raw: object) -> Masthead | None:
     if raw is None:
         return None
@@ -183,11 +192,13 @@ def _parse_masthead(raw: object) -> Masthead | None:
     if not isinstance(uses, list) or not all(isinstance(u, str) and u in TOOLS for u in uses):
         msg = f"masthead `uses` must be a list from: {', '.join(TOOLS)}"
         raise ConfigError(msg)
+    animated, animated_dark = _animation(raw)
     return Masthead(
         uses=tuple(uses),
         logo=logo,
         logo_dark=_str(raw, "logo_dark"),
-        logo_animated=_str(raw, "logo_animated"),
+        logo_animated=animated,
+        logo_animated_dark=animated_dark,
         alt=_str(raw, "alt"),
         height=height,
         tagline=_str(raw, "tagline"),

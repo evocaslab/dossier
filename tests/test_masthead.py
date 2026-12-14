@@ -48,6 +48,19 @@ def test_animated_logo_keeps_a_static_fallback() -> None:
     assert '<img src="brand/logo.svg"' in text
 
 
+def test_dark_animation_is_matched_before_the_light_one(tmp_path: Path) -> None:
+    (tmp_path / "dossier.yaml").write_text(
+        "schema: 1\nkind: cli\nparts: {}\nmasthead:\n  logo: a.svg\n  logo_dark: d.svg\n"
+        "  logo_animated: a.webp\n  logo_animated_dark: d.webp\n",
+        encoding="utf-8",
+    )
+    cfg = config.load(tmp_path).masthead
+    assert cfg is not None
+    sources = [ln for ln in masthead.render(tmp_path, cfg).splitlines() if "<source" in ln]
+    assert [ln.split('srcset="')[1].split('"')[0] for ln in sources] == ["d.webp", "a.webp", "d.svg"]
+    assert "(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" in sources[0]
+
+
 def test_needs_block_lists_required_run_and_develop_tools_only() -> None:
     text = (FIXTURES / "needs" / "README.md").read_text(encoding="utf-8")
     assert "Needs: `git`, `uv`" in text
@@ -76,6 +89,7 @@ def test_no_masthead_section_is_unknown(tmp_path: Path) -> None:
         ("logo: x.svg\nregistry: gem:x\n", "registry"),
         ("tagline: hi\n", "needs `logo`"),
         ("logo: x.svg\nbadges: [stars]\n", "badges"),
+        ("logo: x.svg\nlogo_animated_dark: y.webp\n", "needs `logo_animated`"),
     ],
 )
 def test_bad_masthead_config_names_the_fix(tmp_path: Path, body: str, needle: str) -> None:

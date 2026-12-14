@@ -4,6 +4,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- Masthead `logo_animated_dark`: an animated logo for dark themes. Without it a `logo_animated` that does not follow the
+  colour scheme itself (any WebP or GIF) was also shown to dark-theme readers.
+
 ## 0.2.0 - 2026-12-13
 
 - Masthead `uses:` adds static "uses X" badges for ecosystem checkers (tierline, dossier, OmmaScore and others); a new

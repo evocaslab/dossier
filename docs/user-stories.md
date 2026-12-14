@@ -121,6 +121,8 @@ status: built
 accept:
   - gwt: Given a masthead with logo and logo_dark, when it is written, then the README has a picture with a dark source and the light img.
     test: test_dark_logo_is_a_picture_with_a_dark_source
+  - gwt: Given a dark animated logo, when the block is written, then dark themes get it before the light one.
+    test: test_dark_animation_is_matched_before_the_light_one
   - gwt: Given a README that differs from its masthead, when `dossier masthead` runs, then it exits 1 and `--write` fixes it.
     test: test_cli_check_and_write_exit_codes
   - gwt: Given a `uses` tool that a hook or workflow runs, when the block is written, then it has a "uses X" badge.
