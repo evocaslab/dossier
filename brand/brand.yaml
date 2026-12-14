@@ -1,5 +1,5 @@
-# Brand source of truth for the repo dossier checker (name: dossier, decided 2026-11-24, hq#188).
-# Mark and colours: the amber folder with a check, built and checked with brandforge (maintainer, hq#218, 2026-11-26).
+# Brand source of truth for the repo dossier checker (name: dossier, decided 2026-11-24).
+# Mark and colours: the amber folder with a check, built and checked with brandforge (maintainer, 2026-11-26).
 # Masters hold light colours only; `brandforge build` writes the dark, mono, favicon and PNG files into generated/.
 # The name lives in brand.config.json; texts below repeat it only where a sentence needs it.
 schema: 1

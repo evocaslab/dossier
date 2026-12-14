@@ -35,4 +35,4 @@ See [docs/decisions/](docs/decisions/).
 - <https://github.com/ossf/scorecard>, read 2026-11-26
 - <https://github.com/todogroup/repolinter>, <https://codeberg.org/damian-buho/repolinter>, read 2026-11-26
 - <https://github.com/lycheeverse/lychee>, read 2026-11-26
-- HQ practices `repo-dossier.md`, `docs-checks-in-ci.md`, `tool-pins-and-toolsets.md` (evocaslab/hq)
+- HQ practices `repo-dossier.md`, `docs-checks-in-ci.md`, `tool-pins-and-toolsets.md` (the org's internal practice pages)

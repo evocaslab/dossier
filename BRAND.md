@@ -1,8 +1,8 @@
 # Brand book: dossier
 
-Status: name decided (maintainer, 2026-11-24, `evocaslab/hq#188`): `dossier`, package `evocaslab-dossier`, commands
+Status: name decided (maintainer, 2026-11-24): `dossier`, package `evocaslab-dossier`, commands
 `dossier` and `evocaslab-dossier`, domain `dossier.evocaslab.com`. Mark and colours decided 2026-11-26
-(`evocaslab/hq#218`) and built with brandforge. Source of truth for colours, fonts and assets:
+and built with brandforge. Source of truth for colours, fonts and assets:
 [brand/brand.yaml](brand/brand.yaml); the name lives in [brand/brand.config.json](brand/brand.config.json). The full
 brand book (every asset on light and dark, crops, contrast, colour vision) is `brand/generated/brand-book.html`.
 
