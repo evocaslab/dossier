@@ -36,7 +36,7 @@ Conformance: dev-flow
 
 | Tier | Where | What runs |
 | --- | --- | --- |
-| T0 commit | prek hooks (`.pre-commit-config.yaml`) | file checks, gitleaks on the staged changes, ruff |
+| T0 commit | `prek` hooks (`.pre-commit-config.yaml`) | file checks, gitleaks on the staged changes, ruff |
 | T1 push | `just q-check`, by hand before hand-back | `uv sync`, ruff, needs.yaml, zizmor, basedpyright, pytest, `dossier check` |
 | T2 landing | `ci.yml` on a pull request, required check `gate` | `just q-check` |
 | T3 main | `ci.yml` on push to main | `just q-check` again; a release tag needs it green |

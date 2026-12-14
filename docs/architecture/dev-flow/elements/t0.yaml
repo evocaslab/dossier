@@ -5,3 +5,4 @@ parent: dossier
 tech: "prek"
 sources:
   - {kind: file, ref: .pre-commit-config.yaml}
+# The `dev-flow` hook runs `tierline check` on the flow's wiring.
