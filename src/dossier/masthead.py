@@ -32,6 +32,10 @@ class UnearnedError(MastheadError):
 def _picture(m: config.Masthead) -> str:
     alt = m.alt or "logo"
     lines = ["<picture>"]
+    # The first matching source wins, so the dark animation goes before the one for every scheme.
+    if m.logo_animated_dark:
+        media = "(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)"
+        lines.append(f'  <source media="{media}" srcset="{m.logo_animated_dark}">')
     if m.logo_animated:
         lines.append(f'  <source media="(prefers-reduced-motion: no-preference)" srcset="{m.logo_animated}">')
     if m.logo_dark:

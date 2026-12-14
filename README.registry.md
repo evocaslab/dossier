@@ -115,6 +115,7 @@ masthead:
   logo: brand/logo.svg            # required
   logo_dark: brand/logo-dark.svg  # optional: a prefers-color-scheme: dark source
   logo_animated: brand/logo.webp  # optional <source>, shown unless the reader prefers reduced motion (see below)
+  logo_animated_dark: brand/logo-dark.webp  # optional: the animation for dark themes
   alt: "my logo"
   height: 64
   tagline: One sentence.
@@ -128,6 +129,10 @@ masthead:
 
 Badge URLs are built from `repo` and `registry`, never fetched. Per-platform variants (PyPI, crates.io, npm) and SVG
 conversion are not built yet.
+
+**Animation and dark themes.** `logo_animated` comes before `logo_dark`, so it is what a dark-theme reader sees
+too: use a file that follows `prefers-color-scheme` itself, or name a dark one in `logo_animated_dark` (a WebP or GIF
+cannot adapt).
 
 **An animated logo on package pages.** PyPI drops `<source>` elements, so `logo_animated` and `logo_dark` show only
 where `<picture>` works. To animate everywhere, make `logo` an SVG that animates with CSS inside
