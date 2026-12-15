@@ -14,7 +14,16 @@ from dossier.util import strip_fences as _strip_fences
 
 FIRST_SCREEN_LINES = 40
 _MIN_PROSE_WORDS = 5
-_SKIP_SCHEMES = ("http://", "https://", "mailto:", "tel:", "ftp://")
+README_MAX_LINES = 150
+_MIN_SECTIONS = 3
+_LONG_SECTION_LINES = 40
+ROOT_PAGES = ("CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "WHY.md")
+_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+_FENCE = re.compile(r"^\s*(```|~~~)")
+_IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?")
+_HTML_ATTR = re.compile(r"""\b(?:href|src)\s*=\s*["']([^"']+)["']""")
+_SRCSET = re.compile(r"""\bsrcset\s*=\s*["']([^"']+)["']""")
 
 
 def front_door(root: Path) -> Result:
@@ -52,8 +61,52 @@ def _anchors(path: Path) -> set[str]:
     return anchors
 
 
+def _targets(line: str) -> list[str]:
+    """Every link target on one line: inline and image links, reference definitions, HTML attributes."""
+    found = LINK.findall(line)
+    found.extend(_IMAGE.findall(line))
+    found.extend(_REF_DEF.findall(line))
+    found.extend(_HTML_ATTR.findall(line))
+    for srcset in _SRCSET.findall(line):
+        found.extend(item.split()[0] for item in srcset.split(",") if item.strip())
+    return found
+
+
+def _outside_fences(text: str) -> list[tuple[int, str]]:
+    """Lines of `text` outside fenced code blocks, with their 1-based line numbers."""
+    out: list[tuple[int, str]] = []
+    fenced = False
+    for number, line in enumerate(text.splitlines(), start=1):
+        if _FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            out.append((number, line))
+    return out
+
+
+def _size_warning(readme: Path) -> str:
+    """Return a hint (never a failure) when the README is long or one section dwarfs the rest."""
+    lines = readme.read_text(encoding="utf-8").splitlines()
+    if len(lines) > README_MAX_LINES:
+        return f"README.md has {len(lines)} lines (over {README_MAX_LINES}): move detail to docs/ pages"
+    sizes: list[int] = []
+    for line in _strip_fences("\n".join(lines)):
+        if line.startswith("## "):
+            sizes.append(0)
+        elif sizes:
+            sizes[-1] += 1
+    if (
+        len(sizes) >= _MIN_SECTIONS
+        and max(sizes) >= _LONG_SECTION_LINES
+        and max(sizes) > sum(sizes) - max(sizes)
+    ):
+        return f"one README.md section has {max(sizes)} lines, more than all the others together: split it"
+    return ""
+
+
 def _markdown_files(root: Path) -> list[Path]:
-    files = [p for p in (root / "README.md", root / "ARCHITECTURE.md") if p.is_file()]
+    names = ("README.md", "ARCHITECTURE.md", *ROOT_PAGES)
+    files = [p for p in (root / n for n in names) if p.is_file()]
     docs = root / "docs"
     if docs.is_dir():
         files.extend(sorted(docs.rglob("*.md")))
@@ -80,17 +133,20 @@ def links(root: Path) -> Result:
     broken: list[str] = []
     count = 0
     for md in files:
-        for line in _strip_fences(md.read_text(encoding="utf-8")):
-            for target in LINK.findall(line):
-                if target.startswith(_SKIP_SCHEMES):
+        for number, line in _outside_fences(md.read_text(encoding="utf-8")):
+            for target in _targets(line):
+                if _SCHEME.match(target) or target.startswith("//"):
                     continue
                 count += 1
                 problem = _check_target(md, target)
                 if problem:
-                    broken.append(f"{md.relative_to(root)}: {target} ({problem})")
+                    broken.append(f"{md.relative_to(root)}:{number}: {target} ({problem})")
     if broken:
         return _fail(name, f"{len(broken)} broken: " + "; ".join(broken))
-    return _ok(name, f"{count} relative link(s) in {len(files)} file(s) resolve")
+    message = f"{count} relative link(s) in {len(files)} file(s) resolve"
+    readme = root / "README.md"
+    warning = _size_warning(readme) if readme.is_file() else ""
+    return _ok(name, f"{message}; warning: {warning}" if warning else message)
 
 
 def dossier(root: Path) -> Result:

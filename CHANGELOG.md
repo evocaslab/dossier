@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- `check links` also reads image links, reference-style definitions and HTML `href`, `src` and `srcset` targets, and
+  the root pages `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` and `WHY.md`. A dead target names its file and line.
+  A README over 150 lines, or with one section longer than all the others together, adds a warning (never a failure).
+
 - `dossier check stories --format check-result` writes one record per finding: `check` is `stories.<rule>` (for
   example `stories.test-not-found`) and `part` is the file, with the story id (`docs/user-stories.md#US-3`) when the
   finding is about one story. The default and `--json` output are unchanged.

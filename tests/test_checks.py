@@ -39,6 +39,56 @@ def test_links_fail_names_both_problems() -> None:
     assert "heading not found" in msg
 
 
+@pytest.mark.parametrize(
+    ("page", "body", "line"),
+    [
+        ("README.md", "# T\n\n![logo](brand/gone.svg)\n", 3),
+        ("README.md", "# T\n\nSee [the guide][g].\n\n[g]: docs/gone.md\n", 5),
+        ("README.md", '# T\n\n<a href="docs/gone.md">guide</a>\n', 3),
+        ("README.md", '# T\n\n<img src="brand/gone.svg" alt="">\n', 3),
+        ("README.md", '# T\n\n<source srcset="brand/ok.svg 1x, brand/gone.svg 2x">\n', 3),
+        ("CONTRIBUTING.md", "# C\n\nSee [setup](docs/gone.md).\n", 3),
+        ("SECURITY.md", "# S\n\n![x](gone.png)\n", 3),
+    ],
+)
+def test_links_dead_target_in_each_form_names_file_and_line(
+    tmp_path: Path, page: str, body: str, line: int
+) -> None:
+    (tmp_path / "brand").mkdir()
+    (tmp_path / "brand" / "ok.svg").write_text("<svg/>", encoding="utf-8")
+    (tmp_path / page).write_text(body, encoding="utf-8")
+    result = CHECKS["links"](tmp_path)
+    assert result.status is Status.FAIL
+    assert f"{page}:{line}: " in result.message
+    assert "gone" in result.message
+    assert "file not found" in result.message
+
+
+def test_links_live_targets_in_each_form_pass(tmp_path: Path) -> None:
+    (tmp_path / "a.svg").write_text("<svg/>", encoding="utf-8")
+    page = (
+        "# T\n\n![a](a.svg) [r][x] <a href='a.svg'>x</a> <img src=\"a.svg\">"
+        ' <source srcset="a.svg 1x, a.svg 2x"> [web](https://example.com/gone)\n\n[x]: a.svg\n'
+    )
+    (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    assert CHECKS["links"](tmp_path).status is Status.OK
+
+
+def test_links_long_readme_warns_but_passes(tmp_path: Path) -> None:
+    (tmp_path / "README.md").write_text("# T\n" + "line\n" * 160, encoding="utf-8")
+    result = CHECKS["links"](tmp_path)
+    assert result.status is Status.OK
+    assert "warning: README.md has" in result.message
+
+
+def test_links_one_dominant_section_warns_but_passes(tmp_path: Path) -> None:
+    body = "# T\n\n## A\n\nshort\n\n## B\n\nshort\n\n## C\n\n" + "long\n" * 50
+    (tmp_path / "README.md").write_text(body, encoding="utf-8")
+    result = CHECKS["links"](tmp_path)
+    assert result.status is Status.OK
+    assert "warning: one README.md section" in result.message
+
+
 def test_dossier_fail_names_missing_part_path_and_reason() -> None:
     msg = CHECKS["dossier"](FIXTURES / "dossier" / "fail").message
     assert "WHY.md not found" in msg or "exempt" in msg
