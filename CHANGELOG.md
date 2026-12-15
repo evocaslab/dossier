@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- `dossier check stories --format check-result` writes one record per finding: `check` is `stories.<rule>` (for
+  example `stories.test-not-found`) and `part` is the file, with the story id (`docs/user-stories.md#US-3`) when the
+  finding is about one story. The default and `--json` output are unchanged.
+
 ## 0.3.0 - 2026-12-14
 
 - New check `agents`: the paths, `just` recipes and `scripts/` files that `AGENTS.md`, `CLAUDE.md` and nested agent
