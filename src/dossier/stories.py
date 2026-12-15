@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from dossier.model import Result
+from dossier.model import Finding, Result, Status
 from dossier.util import FENCE, HEADING, fail, ok, unknown
 
 NAME = "stories"
@@ -112,46 +112,56 @@ def _gwt_ok(text: str) -> bool:
     return text.startswith("Given ") and " when " in low and " then " in low
 
 
-def _check_accept(sid: str, data: dict[str, object], root: Path, corpus: str | None) -> list[str]:
-    problems: list[str] = []
+def _story(rule: str, sid: str, message: str) -> Finding:
+    """Build a finding about one story: the part is `docs/user-stories.md#<id>`."""
+    return Finding(rule, f"{PAGE}#{sid}", f"{sid}: {message}")
+
+
+def _page(rule: str, message: str) -> Finding:
+    """Build a finding about the page as a whole."""
+    return Finding(rule, str(PAGE), message)
+
+
+def _check_accept(sid: str, data: dict[str, object], root: Path, corpus: str | None) -> list[Finding]:
+    problems: list[Finding] = []
     accept = data.get("accept")
     if not isinstance(accept, list) or not accept:
-        return [f"{sid}: accept needs at least one line"]
+        return [_story("accept-empty", sid, "accept needs at least one line")]
     for i, line in enumerate(accept, start=1):
         if not isinstance(line, dict) or not isinstance(line.get("gwt"), str):
-            problems.append(f"{sid}: accept line {i} has no gwt")
+            problems.append(_story("gwt-missing", sid, f"accept line {i} has no gwt"))
             continue
         if not _gwt_ok(line["gwt"]):
-            problems.append(f"{sid}: accept line {i} is not Given / when / then")
+            problems.append(_story("gwt-form", sid, f"accept line {i} is not Given / when / then"))
         test = line.get("test")
         if data.get("status") == "built":
             if not isinstance(test, str) or not test:
-                problems.append(f"{sid}: built, but accept line {i} names no test")
+                problems.append(_story("test-unnamed", sid, f"built, but accept line {i} names no test"))
             elif corpus is not None and not _test_exists(test, corpus):
-                problems.append(f"{sid}: test {test} not found in the test files")
+                problems.append(_story("test-not-found", sid, f"test {test} not found in the test files"))
     proof = data.get("proof")
     if isinstance(proof, dict) and isinstance(proof.get("screen"), str):
         screen = proof["screen"]
         if "/" in screen and not (root / screen.split("#")[0]).exists():
-            problems.append(f"{sid}: proof.screen {screen} not found")
+            problems.append(_story("proof-screen", sid, f"proof.screen {screen} not found"))
     return problems
 
 
-def _check_entry(sid: str, lines: list[str], root: Path, corpus: str | None) -> list[str]:
+def _check_entry(sid: str, lines: list[str], root: Path, corpus: str | None) -> list[Finding]:
     blocks = _blocks(lines)
     if len(blocks) != 1:
-        return [f"{sid}: {len(blocks)} yaml blocks, want 1"]
+        return [_story("yaml-blocks", sid, f"{len(blocks)} yaml blocks, want 1")]
     try:
         data = yaml.safe_load(blocks[0])
     except yaml.YAMLError:
-        return [f"{sid}: yaml block does not parse"]
+        return [_story("yaml-parse", sid, "yaml block does not parse")]
     if not isinstance(data, dict):
-        return [f"{sid}: yaml block is not a mapping"]
-    problems = [f"{sid}: no {k}" for k in REQUIRED if k not in data]
+        return [_story("yaml-mapping", sid, "yaml block is not a mapping")]
+    problems = [_story("key-missing", sid, f"no {k}") for k in REQUIRED if k not in data]
     if data.get("id") != sid:
-        problems.append(f"{sid}: block id {data.get('id')!r} differs from the heading")
+        problems.append(_story("id-mismatch", sid, f"block id {data.get('id')!r} differs from the heading"))
     if data.get("status") not in STATUSES:
-        problems.append(f"{sid}: status {data.get('status')!r} not in {', '.join(STATUSES)}")
+        problems.append(_story("status", sid, f"status {data.get('status')!r} not in {', '.join(STATUSES)}"))
     return problems + _check_accept(sid, data, root, corpus)
 
 
@@ -172,7 +182,7 @@ def check(root: Path) -> Result:
     entries, index, retired, bad = _split(page.read_text(encoding="utf-8"))
     if not entries:
         return fail(NAME, f"{PAGE} has no `## US-n: <goal>` entries")
-    problems = [f"heading '{t}' is not `<ID>: <goal>`, Index or Retired" for t in bad]
+    problems = [_page("heading", f"heading '{t}' is not `<ID>: <goal>`, Index or Retired") for t in bad]
     built = any("status: built" in "\n".join(lines) for lines in entries.values())
     corpus = _test_names(root) if built else None
     for sid, lines in entries.items():
@@ -180,11 +190,12 @@ def check(root: Path) -> Result:
     listed = _index_ids(index)
     if listed != set(entries):
         missing, extra = sorted(set(entries) - listed), sorted(listed - set(entries))
-        problems.append(f"Index differs from the entries (missing {missing}, extra {extra})")
+        problems.append(_page("index", f"Index differs from the entries (missing {missing}, extra {extra})"))
     # The first id on a Retired line is the retired one; later ids are the reason ("merged into US-1").
     retired_ids = {m.group(0) for line in retired if (m := re.search(r"[A-Z]{2,4}-[0-9]+", line))}
     reused = sorted(set(entries) & retired_ids)
-    problems.extend(f"{r} is retired but used again" for r in reused)
+    problems.extend(_story("retired-reused", r, f"{r} is retired but used again") for r in reused)
     if problems:
-        return fail(NAME, f"{len(problems)} problem(s): " + "; ".join(problems))
+        message = f"{len(problems)} problem(s): " + "; ".join(p.message for p in problems)
+        return Result(NAME, Status.FAIL, message, tuple(problems))
     return ok(NAME, f"{len(entries)} stor(y/ies) valid, Index matches")

@@ -76,19 +76,26 @@ def _check_subject(root: Path) -> str:
 def _write_check_results(root: Path, results: list[Result]) -> None:
     subject = _check_subject(root)
     for result in results:
-        typer.echo(
-            json.dumps(
-                {
-                    "subject": subject,
-                    "check": result.check,
-                    "checker": f"{NAME} {__version__}",
-                    "outcome": "pass" if result.status is Status.OK else result.status.value,
-                    "evidence": result.message,
-                    "confidence": 0 if result.status is Status.UNKNOWN else 100,
-                    "weight": 50,
-                }
-            )
-        )
+        base = {
+            "subject": subject,
+            "check": result.check,
+            "checker": f"{NAME} {__version__}",
+            "outcome": "pass" if result.status is Status.OK else result.status.value,
+            "evidence": result.message,
+            "confidence": 0 if result.status is Status.UNKNOWN else 100,
+            "weight": 50,
+        }
+        if result.status is not Status.FAIL or not result.findings:
+            typer.echo(json.dumps(base))
+            continue
+        for finding in result.findings:
+            record = {
+                **base,
+                "check": f"{result.check}.{finding.rule}",
+                "evidence": finding.message,
+                "part": {"kind": "file", "id": finding.part},
+            }
+            typer.echo(json.dumps(record))
 
 
 @app.command()

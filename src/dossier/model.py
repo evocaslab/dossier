@@ -13,12 +13,22 @@ class Status(StrEnum):
 
 
 @dataclass(frozen=True)
+class Finding:
+    """One problem found by a check: the rule it broke, the file part it is about and a short reason."""
+
+    rule: str
+    part: str
+    message: str
+
+
+@dataclass(frozen=True)
 class Result:
-    """One line of output: a check name, its status and a short reason."""
+    """One line of output: a check name, its status and a short reason, with the findings behind a fail."""
 
     check: str
     status: Status
     message: str
+    findings: tuple[Finding, ...] = ()
 
     def line(self) -> str:
         """Render as `status check: message`."""

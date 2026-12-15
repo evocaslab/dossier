@@ -52,6 +52,8 @@ accept:
     test: test_cli_json
   - gwt: Given a repo, when dossier check --format check-result runs, then stdout has one check-result/1 JSON record per check and the exit code is unchanged.
     test: test_cli_check_result
+  - gwt: Given a stories page with problems, when dossier check stories --format check-result runs, then each finding is its own record with check stories.<rule> and a file part naming the story.
+    test: test_cli_check_result_names_rule_and_part_per_finding
   - gwt: Given both --format check-result and --json, when dossier check runs, then it exits 2 with a usage error.
     test: test_cli_check_result_with_json_is_usage_error
 proof:

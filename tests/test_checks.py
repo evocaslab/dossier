@@ -143,6 +143,28 @@ def test_cli_check_result(
         }
 
 
+def test_cli_check_result_names_rule_and_part_per_finding() -> None:
+    root = FIXTURES / "stories" / "fail"
+    result = runner.invoke(app, ["check", "stories", "--root", str(root), "--format", "check-result"])
+
+    assert result.exit_code == 1
+    schema = FIXTURES / "schema" / "check-result-1.schema.json"
+    validator = Draft202012Validator(json.loads(schema.read_text(encoding="utf-8")))
+    records = [json.loads(line) for line in result.stdout.splitlines()]
+    assert len(records) > 1
+    for record in records:
+        validator.validate(record)
+        assert record["outcome"] == "fail"
+        assert record["check"].startswith("stories.")
+        assert record["part"]["kind"] == "file"
+        assert record["part"]["id"].startswith("docs/user-stories.md")
+    by_rule = {r["check"]: r for r in records}
+    assert by_rule["stories.test-not-found"]["part"]["id"].startswith("docs/user-stories.md#US-")
+    assert "test_missing" in by_rule["stories.test-not-found"]["evidence"]
+    assert by_rule["stories.index"]["part"]["id"] == "docs/user-stories.md"
+    assert by_rule["stories.retired-reused"]["part"]["id"] == "docs/user-stories.md#US-2"
+
+
 def test_cli_check_result_with_json_is_usage_error() -> None:
     result = runner.invoke(app, ["check", "--format", "check-result", "--json"])
     assert result.exit_code == 2
