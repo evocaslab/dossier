@@ -42,6 +42,21 @@ dossier --version                     # name, version, package and schemas
 
 Exit 0 all ok, 1 a check failed, 2 a check could not tell (`unknown` is never a pass) or bad usage.
 
+The commands (this block is printed by the CLI and checked by `generated:` below):
+
+<!-- dossier:commands:start -->
+
+```text
+dossier check [NAME] [--root DIR] [--json | --format check-result]
+dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
+dossier masthead [--root DIR] [--write]
+dossier registry [--root DIR] [--write] [--live]
+dossier agent-help [--commands]
+dossier --version
+```
+
+<!-- dossier:commands:end -->
+
 `--format check-result` writes one check-result/1 JSON record per line with the same exit codes.
 Combining `--format` with `--json` is a usage error.
 
@@ -83,6 +98,16 @@ parts:               # identity purpose reasoning design contract trust help age
 Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output) and `boundaries: {cmd}`
 (an import-rule tool). Commands are lists of words, run without a shell; a missing tool is `unknown`.
 
+With `block: NAME` a `generated` entry compares only the lines between two marker lines of a page, for example a
+command list in a README. Each marker is on its own line, once; a missing marker fails.
+
+```yaml
+generated:
+  - path: README.md
+    block: commands # <!-- dossier:commands:start --> ... :end -->
+    cmd: [uv, run, --frozen, dossier, agent-help, --commands]
+```
+
 Checks:
 
 - `front-door`: README title and opening sentence.
@@ -92,7 +117,7 @@ Checks:
 - `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
   for `built` entries, an exact Index and no reused retired id.
 - `freshness`: "Reviewed against the code on DATE" at most 90 days old; WHY.md `Checked on` dates at most 180.
-- `contracts`: CHANGELOG.md names the declared version; `generated:` files equal a fresh render.
+- `contracts`: CHANGELOG.md names the declared version; `generated:` files (or marked blocks) equal a fresh render.
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 - `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
 - `claims`: every `uses` badge of the masthead names a checker the repo really runs, and the README block is current.

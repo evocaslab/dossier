@@ -1,5 +1,6 @@
 """Reader for `dossier.yaml` (schema 1)."""
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -31,10 +32,11 @@ class Part:
 
 @dataclass(frozen=True)
 class Generated:
-    """A file the repo renders from its code: `cmd` (argv, no shell) prints its content."""
+    """A file, or a marked `block` of it, rendered from the code: `cmd` (argv, no shell) prints it."""
 
     path: str
     cmd: tuple[str, ...]
+    block: str = ""
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,11 @@ def _parse_generated(raw: object) -> tuple[Generated, ...]:
         if not isinstance(item, dict) or not isinstance(item.get("path"), str):
             msg = f"generated entry {i} needs `path` and `cmd`"
             raise ConfigError(msg)
-        out.append(Generated(item["path"], _argv(item.get("cmd"), f"generated entry {i}")))
+        block = item.get("block", "")
+        if "block" in item and not (isinstance(block, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", block)):
+            msg = f"generated entry {i}: `block` must be a name of lower-case letters, digits and `-`"
+            raise ConfigError(msg)
+        out.append(Generated(item["path"], _argv(item.get("cmd"), f"generated entry {i}"), block))
     return tuple(out)
 
 

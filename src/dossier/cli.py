@@ -252,8 +252,8 @@ COMMANDS
       pyproject.toml) has a relative link or image, and that each README.registry.md matches the README.md
       beside it; --write generates the copies with URLs of the tag v<version>. --live also asks this repo's
       own GitHub URLs (network; for a release or a scheduled run), exit 1 on a dead one.
-  dossier agent-help
-      This page.
+  dossier agent-help [--commands]
+      This page; --commands prints only the usage lines, as a Markdown block for a README.
   dossier --version
       Name, version, package and schema versions.
 
@@ -270,7 +270,7 @@ JSON (schema_version {schema})
 INPUT
   dossier.yaml (schema {config_schema}): schema, kind (cli | library | web | service),
   parts (each: present: [paths] or exempt: reason),
-  optional generated: [{{path, cmd}}] and boundaries: {{cmd}}.
+  optional generated: [{{path, block, cmd}}] (block is optional) and boundaries: {{cmd}}.
   Commands are argv lists, run without a shell in the repo root, with a timeout;
   a command that is not installed gives unknown.
 
@@ -280,15 +280,22 @@ NOTES
 
 
 @app.command("agent-help")
-def agent_help() -> None:
+def agent_help(
+    *,
+    commands: Annotated[
+        bool, typer.Option("--commands", help="Only the usage lines, as a Markdown block.")
+    ] = False,
+) -> None:
     """Print a plain-text page for AI agents: commands, flags, exit codes, JSON shape."""
-    typer.echo(
-        AGENT_HELP.format(
-            version=__version__,
-            checks=", ".join(CHECKS),
-            parts=", ".join(scaffold.PARTS),
-            schema=JSON_SCHEMA_VERSION,
-            config_schema=config.SCHEMA,
-        ),
-        nl=False,
+    page = AGENT_HELP.format(
+        version=__version__,
+        checks=", ".join(CHECKS),
+        parts=", ".join(scaffold.PARTS),
+        schema=JSON_SCHEMA_VERSION,
+        config_schema=config.SCHEMA,
     )
+    if commands:
+        usage = [ln.strip() for ln in page.splitlines() if ln.startswith("  dossier ")]
+        typer.echo("\n".join(["```text", *usage, "```"]))
+        return
+    typer.echo(page, nl=False)
