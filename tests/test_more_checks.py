@@ -153,3 +153,57 @@ def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
     assert status.pop("boundaries") == "unknown"
     assert set(status.values()) == {"ok"}, data["results"]
     assert run.returncode == 2
+
+
+def _block_repo(root: Path, page: str) -> str:
+    python = json.dumps(sys.executable)
+    (root / "dossier.yaml").write_text(
+        "schema: 1\nkind: cli\nparts: {}\ngenerated:\n"
+        f"  - path: README.md\n    block: list\n    cmd: [{python}, -c, \"print('- a')\"]\n",
+        encoding="utf-8",
+    )
+    (root / "README.md").write_text(page, encoding="utf-8")
+    (root / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
+    (root / "CHANGELOG.md").write_text("## 1.0.0\n", encoding="utf-8")
+    return CHECKS["contracts"](root).line()
+
+
+START = "<!-- dossier:list:start (generated) -->"
+END = "<!-- dossier:list:end -->"
+
+
+def test_generated_block_current_passes(tmp_path: Path) -> None:
+    assert _block_repo(tmp_path, f"# t\n\n{START}\n\n- a\n\n{END}\n\ntext\n").startswith("ok")
+
+
+def test_generated_block_drift_names_file_and_block(tmp_path: Path) -> None:
+    line = _block_repo(tmp_path, f"{START}\n- b\n{END}\n")
+    assert line.startswith("fail")
+    assert "README.md block list: differs" in line
+
+
+@pytest.mark.parametrize(
+    "page", ["- a\n", f"{START}\n- a\n", f"{END}\n- a\n{START}\n", f"text {START}\n- a\n{END}\n"]
+)
+def test_generated_block_missing_marker_fails(page: str, tmp_path: Path) -> None:
+    line = _block_repo(tmp_path, page)
+    assert line.startswith("fail")
+    assert "README.md block list: needs one" in line
+
+
+def test_generated_block_name_is_validated(tmp_path: Path) -> None:
+    (tmp_path / "dossier.yaml").write_text(
+        "schema: 1\nkind: cli\nparts: {}\ngenerated:\n  - {path: a, block: 'A b', cmd: [x]}\n",
+        encoding="utf-8",
+    )
+    assert "`block` must be" in CHECKS["contracts"](tmp_path).message
+
+
+def test_agent_help_commands_is_a_block_of_usage_lines() -> None:
+    result = runner.invoke(app, ["agent-help", "--commands"])
+    assert result.exit_code == 0
+    lines = result.output.splitlines()
+    assert lines[0] == "```text"
+    assert lines[-1] == "```"
+    assert all(ln.startswith("dossier ") for ln in lines[1:-1])
+    assert "dossier --version" in lines
