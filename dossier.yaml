@@ -18,6 +18,11 @@ parts:
     present: [CONTRIBUTING.md]
   agents:
     present: [AGENTS.md, skills/dossier/SKILL.md]
+# The README command list is what the CLI prints.
+generated:
+  - path: README.md
+    block: commands
+    cmd: [uv, run, --frozen, dossier, agent-help, --commands]
 # import-linter layers in pyproject.toml, through uv so it runs from the project's environment (a global
 # `dossier` install has no lint-imports on PATH).
 boundaries:

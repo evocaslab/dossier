@@ -17,6 +17,7 @@ and command that prove it. Status: `built` (every line names a test that exists)
 | US-6 | keep the README masthead in step with dossier.yaml | maintainer | built |
 | US-7 | publish a README with no dead link on a package registry | maintainer | built |
 | US-8 | find stale paths and commands in agent files | maintainer | built |
+| US-9 | keep a generated block inside a page current | maintainer | built |
 
 ## US-1: see which dossier parts fail
 
@@ -175,6 +176,24 @@ accept:
     test: test_another_gate_command_in_a_nested_file_is_a_warning
 proof:
   cmd: uv run dossier check agents
+```
+
+## US-9: keep a generated block inside a page current
+
+```yaml
+schema: 1
+id: US-9
+actor: maintainer
+goal: keep a generated block inside a page current
+why: so that a command table in a README does not drift from the CLI
+status: built
+accept:
+  - gwt: Given a block that differs from the command's output, when the check runs, then it fails and names the file and block.
+    test: test_generated_block_drift_names_file_and_block
+  - gwt: Given a page without both marker lines, when the check runs, then it fails.
+    test: test_generated_block_missing_marker_fails
+proof:
+  cmd: uv run dossier check contracts
 ```
 
 ## Retired

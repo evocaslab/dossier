@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- `generated:` takes `block: NAME`: only the lines between `<!-- dossier:NAME:start -->` and
+  `<!-- dossier:NAME:end -->` are compared, so a table or list inside a README is checked without its own hook.
+  `dossier agent-help --commands` prints the usage lines as such a block; this README uses both.
+
 - `check links` also reads image links, reference-style definitions and HTML `href`, `src` and `srcset` targets, and
   the root pages `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` and `WHY.md`. A dead target names its file and line.
   A README over 150 lines, or with one section longer than all the others together, adds a warning (never a failure).

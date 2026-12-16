@@ -4,13 +4,16 @@
   `package.json`); no version source is `unknown`.
 - Every `generated:` entry in `dossier.yaml` (`path` plus `cmd`, a list of words, run without a shell in the
   repo root, 60 s timeout) prints exactly the file's content: a reference page or schema that equals a fresh
-  render. A command that is not installed is `unknown`.
+  render. A command that is not installed is `unknown`. With `block: NAME` only the lines between
+  `<!-- dossier:NAME:start -->` and `<!-- dossier:NAME:end -->` are compared, so a page can hold
+  one generated part.
 
 It runs only the commands the repo itself declares. It cannot check that the changelog entry describes the
 change, or semantic-version breaks (use cargo-semver-checks, oasdiff or api-extractor for those).
 """
 
 import json
+import re
 import shutil
 import subprocess
 import tomllib
@@ -85,13 +88,40 @@ def _generated(root: Path, entries: tuple[config.Generated, ...]) -> tuple[list[
         if run.returncode != 0:
             problems.append(f"{entry.path}: {' '.join(entry.cmd)} exited {run.returncode}")
             continue
-        target = root / entry.path
-        current = target.read_text(encoding="utf-8") if target.is_file() else None
-        if current is None:
-            problems.append(f"{entry.path}: not found (regenerate with {' '.join(entry.cmd)})")
-        elif current.rstrip() != run.stdout.rstrip():
-            problems.append(f"{entry.path}: differs from {' '.join(entry.cmd)}")
+        problem = _compare(root, entry, run.stdout)
+        if problem:
+            problems.append(problem)
     return problems, unknowns
+
+
+def _block(text: str, name: str) -> str | None:
+    """Return the lines between the markers of `name`; None unless there is one start, then one end."""
+    lines = text.splitlines()
+    marker = re.compile(rf"<!-- dossier:{re.escape(name)}:(start|end)\b.*-->")
+    found = [(m.group(1), i) for i, ln in enumerate(lines) if (m := marker.fullmatch(ln.strip()))]
+    if [kind for kind, _ in found] != ["start", "end"]:
+        return None
+    return "\n".join(lines[found[0][1] + 1 : found[1][1]])
+
+
+def _compare(root: Path, entry: config.Generated, rendered: str) -> str:
+    """Why the committed file, or its named block, is not what the command printed; empty when it is."""
+    where = f"{entry.path} block {entry.block}" if entry.block else entry.path
+    command = " ".join(entry.cmd)
+    target = root / entry.path
+    if not target.is_file():
+        return f"{where}: not found (regenerate with {command})"
+    current = target.read_text(encoding="utf-8")
+    if not entry.block:
+        return "" if current.rstrip() == rendered.rstrip() else f"{where}: differs from {command}"
+    block = _block(current, entry.block)
+    if block is None:
+        return (
+            f"{where}: needs one `<!-- dossier:{entry.block}:start -->` line followed by one "
+            f"`<!-- dossier:{entry.block}:end -->` line"
+        )
+    # blank lines around the content are Markdown spacing, not a difference
+    return "" if block.strip("\n") == rendered.strip("\n") else f"{where}: differs from {command}"
 
 
 def check(root: Path) -> Result:
