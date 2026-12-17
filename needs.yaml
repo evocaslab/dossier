@@ -7,7 +7,7 @@ needs:
      check: command, fix: install git}
   - {kind: tool, name: uv, contexts: [run, develop, test, ci, release], level: required,
      why: "installs Python and the dependencies, runs the gate and needs", check: command,
-     fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # bulwark:ignore agent-pipe-to-shell install hint text, never run by a script
+     fix: "curl -LsSf https://astral.sh/uv/install.sh | sh"}  # omma:ignore agent-pipe-to-shell install hint text, never run by a script
   - {kind: tool, name: just, min: "1.40", contexts: [develop, ci, release], level: required,
      why: "the gate is `just q-check` (CI runs it too); `just release` tags a version", check: command}
   - {kind: tool, name: prek, min: "0.5.10", contexts: [develop, ci], level: required,
