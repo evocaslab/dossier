@@ -24,12 +24,12 @@ Ruff selects `ALL`; fix findings instead of adding ignores. The repo checks itse
 - A `built` user story names tests that exist; update `docs/user-stories.md` when behaviour changes.
 - Every release: bump `version` in `pyproject.toml`, add the `## X.Y.Z - date` heading in `CHANGELOG.md`, land, then
   `just release X.Y.Z` on `main`.
-- Work in a worktree under `.worktrees/`; the backlog for this repo lives in HQ (`evocaslab/hq`, `docs/backlog/`).
+- Work in a worktree under `.worktrees/`; the backlog for this repo lives in the maintainer's HQ repo.
 
 ## Dev flow
 
 Repo kind: **library / uv tool** (a PyPI package, a prek hook and a GitHub Action, one tag `vX.Y.Z` for all three).
-Flow: [HQ dev-flow](https://github.com/evocaslab/hq/blob/main/practices/dev-flow.md); the model is
+Flow: the maintainer's `practices/dev-flow.md`; the model is
 `docs/architecture/dev-flow` (Atlas). The gate is light (no browser, no e2e), so the tiers from T1 on use the one
 recipe. Run `prek install` once per clone.
 Conformance: dev-flow
