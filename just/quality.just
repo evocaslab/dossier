@@ -32,10 +32,10 @@ q-needs:
     uvx --from evocaslab-needs==0.1.2 needs lint
     uvx --from evocaslab-needs==0.1.2 needs render --check
 
-# Bulwark public-preset scan; needs `bulwark` on PATH and BULWARK_RULES (fix findings or record them)
+# Ommascan public-preset scan; needs `ommascan` on PATH and OMMASCAN_RULES (fix findings or record them)
 [group('quality')]
-q-bulwark:
-    bulwark scan static . --rules "${BULWARK_RULES:?set BULWARK_RULES to the bulwark rules directory}" --preset public --format result
+q-ommascan:
+    ommascan scan static . --rules "${OMMASCAN_RULES:?set OMMASCAN_RULES to the ommascan rules directory}" --preset public --format result
 
 # Audit the GitHub workflows, action.yml and dependabot.yml with zizmor (pinned; offline unless GH_TOKEN is set).
 [group('quality')]
