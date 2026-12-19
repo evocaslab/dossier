@@ -12,6 +12,21 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?")
+_HTML_ATTR = re.compile(r"""\b(?:href|src)\s*=\s*["']([^"']+)["']""")
+_SRCSET = re.compile(r"""\bsrcset\s*=\s*["']([^"']+)["']""")
+
+
+def link_targets(line: str) -> list[str]:
+    """Every link target on one line: inline and image links, reference definitions, HTML attributes."""
+    found = LINK.findall(line)
+    found.extend(_IMAGE.findall(line))
+    found.extend(_REF_DEF.findall(line))
+    found.extend(_HTML_ATTR.findall(line))
+    for srcset in _SRCSET.findall(line):
+        found.extend(item.split()[0] for item in srcset.split(",") if item.strip())
+    return found
 
 
 def ok(check: str, message: str) -> Result:

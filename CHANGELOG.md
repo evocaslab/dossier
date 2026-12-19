@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **Stricter:** in a repo with `dossier.yaml`, `check front-door` also wants an install and a usage section with a code
+  block, a maturity line, and links to WHY.md, ARCHITECTURE.md, SECURITY.md and CONTRIBUTING.md (none for an exempt
+  part). A repo without `dossier.yaml` is checked as before.
+
 - `generated:` takes `block: NAME`: only the lines between `<!-- dossier:NAME:start -->` and
   `<!-- dossier:NAME:end -->` are compared, so a table or list inside a README is checked without its own hook.
   `dossier agent-help --commands` prints the usage lines as such a block; this README uses both.
