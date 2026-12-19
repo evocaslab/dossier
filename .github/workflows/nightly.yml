@@ -33,6 +33,6 @@ jobs:
       - name: Gate
         run: just q-check
       - name: Hooks
-        run: uvx prek@0.5.10 run --all-files --show-diff-on-failure
+        run: uvx prek@0.6.1 run --all-files --show-diff-on-failure
       - name: Scan the whole history for secrets
-        run: uvx prek@0.5.10 run gitleaks-history --hook-stage manual --all-files
+        run: uvx prek@0.6.1 run gitleaks-history --hook-stage manual --all-files
