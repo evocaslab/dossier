@@ -22,6 +22,17 @@ Needs: `git`, `uv`, `just`
 
 <!-- dossier:masthead:end -->
 
+## In plain words
+
+Imagine handing someone the keys to a house without a welcome note, a map of
+the fuse box, or a list of recent repairs. `dossier` is an automated checklist
+that makes sure every software project ships with its essential paperwork in
+place before anyone gets lost. On every change, it checks that the front-door
+README, the notes explaining past decisions, the user stories, the change log,
+and every link between them are all present, current, and working. When a page
+is missing, outdated, or broken, it points out the exact gap right away instead
+of letting the project's instructions quietly go stale.
+
 - **What.** A command (`dossier check`) that prints one line per check: `ok`, `fail` or `unknown`.
 - **Why.** Docs rot without a check. Each rule here is plain text matching, with no LLM and no network, so it runs in
   CI and in a commit hook in seconds. A check that cannot tell says `unknown`, which never passes.
