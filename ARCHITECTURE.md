@@ -21,7 +21,7 @@ One Python package, `src/dossier/`, in layers (import-linter enforces them, `[to
 | wiring | `wiring.py` | which ecosystem checkers the repo's hooks, workflows and recipes run (the `uses` badges) |
 | model | `model.py` | `Result`, `Status`, the exit code rule |
 
-`front-door`, `links` and `dossier` live in `checks.py` itself.
+`front-door` is `frontdoor.py`; `links` and `dossier` live in `checks.py` itself.
 
 ## Invariants
 

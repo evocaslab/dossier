@@ -4,41 +4,31 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
-from dossier import agents, boundaries, config, contracts, decisions, freshness, masthead, registry, stories
+from dossier import (
+    agents,
+    boundaries,
+    config,
+    contracts,
+    decisions,
+    freshness,
+    frontdoor,
+    masthead,
+    registry,
+    stories,
+)
 from dossier.model import Result, Status
 from dossier.util import HEADING as _HEADING
-from dossier.util import LINK
 from dossier.util import fail as _fail
+from dossier.util import link_targets as _targets
 from dossier.util import ok as _ok
 from dossier.util import strip_fences as _strip_fences
 
-FIRST_SCREEN_LINES = 40
-_MIN_PROSE_WORDS = 5
 README_MAX_LINES = 150
 _MIN_SECTIONS = 3
 _LONG_SECTION_LINES = 40
 ROOT_PAGES = ("CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "WHY.md")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _FENCE = re.compile(r"^\s*(```|~~~)")
-_IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
-_REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?")
-_HTML_ATTR = re.compile(r"""\b(?:href|src)\s*=\s*["']([^"']+)["']""")
-_SRCSET = re.compile(r"""\bsrcset\s*=\s*["']([^"']+)["']""")
-
-
-def front_door(root: Path) -> Result:
-    """README exists and its first screen has a title and a real sentence."""
-    name = "front-door"
-    readme = root / "README.md"
-    if not readme.is_file():
-        return _fail(name, "README.md not found")
-    lines = _strip_fences(readme.read_text(encoding="utf-8"))[:FIRST_SCREEN_LINES]
-    if not any(line.startswith("# ") for line in lines):
-        return _fail(name, f"no `# ` title in the first {FIRST_SCREEN_LINES} lines of README.md")
-    prose = [ln for ln in lines if ln.strip() and not ln.lstrip().startswith(("#", "|", "[", "!", "<", ">"))]
-    if not any(len(ln.split()) >= _MIN_PROSE_WORDS for ln in prose):
-        return _fail(name, "the first screen of README.md has no sentence saying what the repo is")
-    return _ok(name, "README.md has a title and an opening sentence")
 
 
 def _slug(heading: str) -> str:
@@ -59,17 +49,6 @@ def _anchors(path: Path) -> set[str]:
             seen[base] = n + 1
             anchors.add(base if n == 0 else f"{base}-{n}")
     return anchors
-
-
-def _targets(line: str) -> list[str]:
-    """Every link target on one line: inline and image links, reference definitions, HTML attributes."""
-    found = LINK.findall(line)
-    found.extend(_IMAGE.findall(line))
-    found.extend(_REF_DEF.findall(line))
-    found.extend(_HTML_ATTR.findall(line))
-    for srcset in _SRCSET.findall(line):
-        found.extend(item.split()[0] for item in srcset.split(",") if item.strip())
-    return found
 
 
 def _outside_fences(text: str) -> list[tuple[int, str]]:
@@ -170,7 +149,7 @@ def dossier(root: Path) -> Result:
 
 
 CHECKS: dict[str, Callable[[Path], Result]] = {
-    "front-door": front_door,
+    "front-door": frontdoor.check,
     "links": links,
     "dossier": dossier,
     "decisions": decisions.check,
