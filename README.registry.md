@@ -28,6 +28,17 @@ Needs: `git`, `uv`, `just`
   CI and in a commit hook in seconds. A check that cannot tell says `unknown`, which never passes.
 - **How.** Add `dossier.yaml`, run `dossier check`, and use `dossier new <part>` for the files you lack.
 
+## In plain words
+
+Imagine handing someone the keys to a house without a welcome note, a map of
+the fuse box, or a list of recent repairs. `dossier` is an automated checklist
+that makes sure every software project ships with its essential paperwork in
+place before anyone gets lost. On every change, it checks that the front-door
+README, the notes explaining past decisions, the user stories, the change log,
+and every link between them are all present, current, and working. When a page
+is missing, broken, or past its review date, it points out the exact gap right
+away instead of letting the project's instructions quietly go stale.
+
 Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0.3.0/CHANGELOG.md)).
 
 ## Install
