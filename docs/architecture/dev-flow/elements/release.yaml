@@ -1,6 +1,6 @@
 id: release
 kind: container
-name: "Release: tag vX.Y.Z; build, GitHub release, PyPI when enabled"
+name: "Release: tag vX.Y.Z; build, GitHub release with changelog notes, PyPI when enabled"
 parent: dossier
 tech: "GitHub Actions"
 sources:
