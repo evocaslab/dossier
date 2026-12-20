@@ -137,7 +137,10 @@ def test_new_refuses_untemplated_part(part: str, tmp_path: Path) -> None:
 def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
     """The installed tool, as a subprocess, in a repo with no HQ files: templates pass their own checks."""
     (tmp_path / "README.md").write_text(
-        "# demo\n\nDemo is a small tool that prints a greeting for the user.\n", encoding="utf-8"
+        "# demo\n\nDemo is a small tool that prints a greeting for the user.\n\nStatus: experimental\n\n"
+        "## Quick start\n\n```bash\ndemo\n```\n\n"
+        "[Why](WHY.md) [Design](ARCHITECTURE.md) [Security](SECURITY.md) [Help](CONTRIBUTING.md)\n",
+        encoding="utf-8",
     )
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "demo"\nversion = "0.3.0"\n', encoding="utf-8"

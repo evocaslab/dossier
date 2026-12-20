@@ -38,7 +38,13 @@ of letting the project's instructions quietly go stale.
   CI and in a commit hook in seconds. A check that cannot tell says `unknown`, which never passes.
 - **How.** Add `dossier.yaml`, run `dossier check`, and use `dossier new <part>` for the files you lack.
 
-Status: `0.3.0` (see [CHANGELOG.md](CHANGELOG.md)).
+Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGELOG.md](CHANGELOG.md)).
+
+## Install
+
+```bash
+uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.3.0"
+```
 
 ## Use
 
@@ -120,7 +126,10 @@ generated:
 
 Checks:
 
-- `front-door`: README title and opening sentence.
+- `front-door`: README title and opening sentence. In a repo with `dossier.yaml`, also: an install and a usage section
+  with a code block (`## Quick start` answers both), a maturity line (`Status: stable`, `beta`, `experimental`, `in use`,
+  `archived`, ...; or a repostatus.org badge), and a link to WHY.md, ARCHITECTURE.md, SECURITY.md and CONTRIBUTING.md
+  (none for an exempt part; SECURITY and CONTRIBUTING may link the owner's `.github` repository).
 - `links`: relative links and anchors in README, ARCHITECTURE and `docs/`.
 - `dossier`: every part the kind requires is listed with existing paths, or exempt with a reason.
 - `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
