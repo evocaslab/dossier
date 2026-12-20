@@ -1,0 +1,21 @@
+# Every hook of .pre-commit-config.yaml with its tier and its effect (HQ practices/gate-tiers.md).
+# One line per hook, keyed by its alias or id, in config order:  name: {tier: T0, effect: check}
+#   tier    T0 commit (the default stage); T1 push (`stages: [pre-push]`); T2 landing; T3 after merge;
+#           T4 nightly; manual (`stages: [manual]`; nightly.yml starts gitleaks-history that way).
+#   effect  check          reads and reports; temp files and the tool environment uv or prek builds do not count
+#           changes files  rewrites files of the work tree
+#           writes caches  its own work fetches or builds artifacts: compile, package install, bundle, result cache
+#           publishes      changes something outside the machine
+#   fixer   true: a fix that the gate's fix step applies; its effect is `changes files`.
+hooks:
+  check-merge-conflict: {tier: T0, effect: check}
+  trailing-whitespace: {tier: T0, effect: changes files, fixer: true}
+  end-of-file-fixer: {tier: T0, effect: changes files, fixer: true}
+  check-yaml: {tier: T0, effect: check}
+  check-toml: {tier: T0, effect: check}
+  check-added-large-files: {tier: T0, effect: check}
+  gitleaks: {tier: T0, effect: check}
+  gitleaks-history: {tier: manual, effect: check}
+  ruff-format: {tier: T0, effect: check}
+  ruff-check: {tier: T0, effect: check}
+  dev-flow: {tier: T0, effect: check}
