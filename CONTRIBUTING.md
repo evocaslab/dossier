@@ -22,7 +22,8 @@ All steps must pass; CI runs the same recipe on every pull request, and its `gat
 
 ## Pull requests
 
-Sign off your commits (`git commit -s`, the [DCO](https://developercertificate.org/)). Say in the pull request if an AI
+Every commit of an outside contribution carries a `Signed-off-by` line (`git commit -s`): with it you certify the
+[Developer Certificate of Origin 1.1](https://developercertificate.org/). There is no contributor agreement. Say in the pull request if an AI
 tool wrote part of the change; you must understand and be able to explain all of it. A vulnerability goes through
 [SECURITY.md](SECURITY.md), not an issue.
 
