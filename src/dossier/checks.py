@@ -13,6 +13,7 @@ from dossier import (
     freshness,
     frontdoor,
     masthead,
+    reachable,
     registry,
     stories,
 )
@@ -152,6 +153,7 @@ CHECKS: dict[str, Callable[[Path], Result]] = {
     "front-door": frontdoor.check,
     "links": links,
     "dossier": dossier,
+    "reachable": reachable.check,
     "decisions": decisions.check,
     "stories": stories.check,
     "freshness": freshness.check,

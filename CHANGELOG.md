@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- **New check `reachable`:** a file listed under `parts` that no chain of at most two Markdown or HTML links from
+  `README.md` reaches fails and is named. A folder part is reached when the folder or one of its files is linked;
+  `AGENTS.md` and `LICENSE*` are exempt.
+
 ## 0.4.0 - 2026-12-21
 
 - **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved
