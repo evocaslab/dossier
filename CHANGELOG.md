@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- **Action:** runs from `uv.lock` (`uv run --locked --no-dev`) with a pinned uv version, not a run-time `uvx`
+  resolution; CI runs the action on this repo (`uses: $/`, the same-repo form).
+
 ## 0.4.0 - 2026-12-21
 
 - **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved
