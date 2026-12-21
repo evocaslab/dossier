@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from dossier import __version__, freshness, scaffold
+from dossier import __version__, freshness, scaffold, stories
 from dossier.checks import CHECKS
 from dossier.cli import app
 from dossier.model import Status
@@ -169,6 +169,24 @@ def _block_repo(root: Path, page: str) -> str:
     (root / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
     (root / "CHANGELOG.md").write_text("## 1.0.0\n", encoding="utf-8")
     return CHECKS["contracts"](root).line()
+
+
+def test_stories_find_rust_unit_tests_and_shell_cases(tmp_path: Path) -> None:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "lib.rs").write_text(
+        "pub fn not_a_test() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn parses_uri() {}\n}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "src" / "tests.rs").write_text("#[test]\nfn from_tests_rs() {}\n", encoding="utf-8")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "run.sh").write_text(
+        "test_01_installs() {\n  :\n}\nfunction test_02_removes {\n  :\n}\n", encoding="utf-8"
+    )
+    corpus = stories._test_names(tmp_path)  # noqa: SLF001
+    for name in ("parses_uri", "from_tests_rs", "test_01_installs", "test_02_removes"):
+        assert stories._test_exists(name, corpus), name  # noqa: SLF001
+    # a function outside the test module is not a test
+    assert not stories._test_exists("not_a_test", corpus)  # noqa: SLF001
 
 
 START = "<!-- dossier:list:start (generated) -->"

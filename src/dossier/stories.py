@@ -24,7 +24,8 @@ ID = re.compile(r"^[A-Z]{2,4}-[0-9]+$")
 ENTRY = re.compile(r"^([A-Z]{2,4}-[0-9]+):\s*(.+)$")
 STATUSES = ("built", "partial", "planned", "gap")
 REQUIRED = ("id", "actor", "goal", "status", "accept")
-_TEST_FILE = re.compile(r"(^test_.*\.py$|_test\.(py|go|rs)$|\.(test|spec)\.[cm]?[jt]sx?$)")
+_TEST_FILE = re.compile(r"(^test_.*\.py$|_test\.(py|go|rs)$|^tests\.rs$|\.(test|spec)\.[cm]?[jt]sx?$)")
+_CFG_TEST = "#[cfg(test)]"
 _TEST_DIRS = ("tests", "test", "__tests__", "spec")
 _SKIP_DIRS = {".git", ".venv", "node_modules", "target", "dist", "build", ".worktrees"}
 
@@ -93,18 +94,30 @@ def _test_names(root: Path) -> str:
         if not path.is_file() or _SKIP_DIRS & set(path.relative_to(root).parts):
             continue
         in_test_dir = any(part in _TEST_DIRS for part in path.relative_to(root).parts[:-1])
-        if _TEST_FILE.search(path.name) or (in_test_dir and path.suffix in {".py", ".rs", ".ts", ".js"}):
-            try:
-                chunks.append(path.read_text(encoding="utf-8"))
-            except (UnicodeDecodeError, OSError):
-                continue
+        is_test_file = _TEST_FILE.search(path.name) or (
+            in_test_dir and path.suffix in {".py", ".rs", ".ts", ".js", ".sh"}
+        )
+        if not is_test_file and path.suffix != ".rs":
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if is_test_file:
+            chunks.append(text)
+        elif _CFG_TEST in text:
+            # Rust unit tests live in the source file: only the text from the test module on counts.
+            chunks.append(text[text.index(_CFG_TEST) :])
     return "\n".join(chunks)
 
 
 def _test_exists(name: str, corpus: str) -> bool:
     q = re.escape(name)
-    pattern = rf"(\bdef\s+{q}\s*\(|\bfn\s+{q}\s*\(|\b(it|test)\s*\(\s*['\"`]{q}['\"`])"
-    return re.search(pattern, corpus) is not None
+    pattern = (
+        rf"(\bdef\s+{q}\s*\(|\bfn\s+{q}\s*\(|\b(it|test)\s*\(\s*['\"`]{q}['\"`]"
+        rf"|^\s*(function\s+)?{q}\s*\(\)|^\s*function\s+{q}\b)"
+    )
+    return re.search(pattern, corpus, re.MULTILINE) is not None
 
 
 def _gwt_ok(text: str) -> bool:
