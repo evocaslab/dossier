@@ -81,6 +81,75 @@ def test_what_does_not_run_a_check_is_no_wiring(tmp_path: Path, files: dict[str,
     assert wiring.wired(_files(tmp_path, files)) == frozenset()
 
 
+@pytest.mark.parametrize(
+    "files",
+    [
+        {".github/workflows/ci.yml": _workflow("tierline check || :")},
+        {".github/workflows/ci.yml": _workflow("tierline check || echo failed")},
+        {".github/workflows/ci.yml": _workflow("tierline check", extra="      if: ${{ false }}\n")},
+        {".github/workflows/ci.yml": _workflow("tierline check", extra="      if: 'false'\n")},
+        {".github/workflows/ci.yml": _workflow("\"echo 'start; tierline check; end'\"")},
+        {".github/workflows/ci.yml": "on: true\njobs: {}\n"},
+        {
+            "justfile": "q-check:\n    -tierline check\n",
+            ".github/workflows/ci.yml": _workflow("just q-check"),
+        },
+        {
+            "justfile": "q-check:\n    @-tierline check\n",
+            ".github/workflows/ci.yml": _workflow("just q-check"),
+        },
+        {
+            ".pre-commit-config.yaml": "default_stages: [manual]\n" + _local_hook("entry: tierline check"),
+        },
+        {
+            "justfile": "q-check:\n    dossier masthead --write\n",
+            ".github/workflows/ci.yml": _workflow("just q-check"),
+        },
+    ],
+)
+def test_swallowed_disabled_or_unrun_checkers_are_no_wiring(tmp_path: Path, files: dict[str, str]) -> None:
+    assert wiring.wired(_files(tmp_path, files)) == frozenset()
+
+
+def test_a_justfile_that_is_never_imported_is_not_followed(tmp_path: Path) -> None:
+    files = {
+        "justfile": "q-check:\n    tierline check\n",
+        ".github/workflows/ci.yml": _workflow("just q-check"),
+        "just/other.just": "q-check:\n    ommascore verdict\n",
+    }
+    assert wiring.wired(_files(tmp_path, files)) == {"tierline"}
+
+
+def test_a_comment_after_a_real_check_does_not_disqualify_it(tmp_path: Path) -> None:
+    files = {
+        "justfile": "q-check:\n    tierline check # --warn is off\n",
+        ".github/workflows/ci.yml": _workflow("just q-check"),
+    }
+    assert wiring.wired(_files(tmp_path, files)) == {"tierline"}
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {".github/workflows/ci.yml": _workflow("uv run --project tools dossier check")},
+        {
+            ".github/workflows/ci.yml": _workflow("just q-check"),
+            "justfile": 'q-check flag="":\n    tierline check\n',
+        },
+        {
+            ".github/workflows/ci.yml": _workflow("just q-check"),
+            "justfile": "q-check:\n    tierline \\\n      check\n",
+        },
+        {
+            ".github/workflows/ci.yml": _workflow("just q-check"),
+            "justfile": "q-check: q-a\nq-a:\n    tierline check\n",
+        },
+    ],
+)
+def test_forms_the_parser_missed_are_wiring(tmp_path: Path, files: dict[str, str]) -> None:
+    assert wiring.wired(_files(tmp_path, files))
+
+
 def _repo(root: Path, uses: str, extra: dict[str, str] | None = None) -> Path:
     files = {
         "dossier.yaml": f"schema: 1\nkind: cli\nparts: {{}}\nmasthead:\n  logo: x.svg\n  uses: {uses}\n",
