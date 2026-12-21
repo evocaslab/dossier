@@ -1,6 +1,7 @@
 import datetime as dt
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,16 @@ def test_links_live_targets_in_each_form_pass(tmp_path: Path) -> None:
         ' <source srcset="a.svg 1x, a.svg 2x"> [web](https://example.com/gone)\n\n[x]: a.svg\n'
     )
     (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    assert CHECKS["links"](tmp_path).status is Status.OK
+
+
+def test_links_skips_gitignored_folders(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # noqa: S603, S607
+    (tmp_path / ".gitignore").write_text("node_modules/\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# T\n\nsee [docs](docs/a.md)\n", encoding="utf-8")
+    (tmp_path / "docs" / "node_modules" / "pkg").mkdir(parents=True)
+    (tmp_path / "docs" / "a.md").write_text("# A\n", encoding="utf-8")
+    (tmp_path / "docs" / "node_modules" / "pkg" / "x.md").write_text("[gone](nope.md)\n", encoding="utf-8")
     assert CHECKS["links"](tmp_path).status is Status.OK
 
 
