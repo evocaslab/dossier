@@ -102,7 +102,7 @@ def test_what_does_not_run_a_check_is_no_wiring(tmp_path: Path, files: dict[str,
             ".pre-commit-config.yaml": "default_stages: [manual]\n" + _local_hook("entry: tierline check"),
         },
         {
-            "justfile": "q-check:\n    dossier masthead --write\n",
+            "justfile": "q-check:\n    dossier registry --write\n",
             ".github/workflows/ci.yml": _workflow("just q-check"),
         },
     ],
