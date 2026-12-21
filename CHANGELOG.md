@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- **Stories:** `check stories` finds a `built` entry's test when it is a Rust fn marked `#[test]`, `#[tokio::test]` or
+  `#[sqlx::test]` anywhere in `*.rs`, inline modules in `src/` included, and fails with the name when the fn is missing
+  or marked skipped or ignored (`#[ignore]`, `.skip`, `.todo`, `@pytest.mark.skip`).
+
 ## 0.4.0 - 2026-12-21
 
 - **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved

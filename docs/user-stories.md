@@ -39,6 +39,8 @@ accept:
     test: test_links_dead_target_in_each_form_names_file_and_line
   - gwt: Given a README over 150 lines, when dossier check links runs, then it passes with a size warning.
     test: test_links_long_readme_warns_but_passes
+  - gwt: Given a built story naming a Rust test inline in src/ or a skipped or ignored test, when dossier check stories runs, then the inline one passes and the skipped one fails with its name.
+    test: test_stories_skipped_or_ignored_test_fails_with_name
 proof:
   cmd: uv run dossier check
 ```
