@@ -42,12 +42,18 @@ q-ommascan:
 q-actions:
     uvx zizmor@1.32.0 .github action.yml
 
-# The gate: sync, lint, needs, actions, types, tests, own dossier.
+# Every file has a licence and a copyright holder (REUSE.toml).
+[group('quality')]
+q-reuse:
+    uvx reuse@6.2.0 lint
+
+# The gate: sync, lint, needs, reuse, actions, types, tests, own dossier.
 [group('quality')]
 q-check:
     uv sync --quiet
     just q-lint
     just q-needs
+    just q-reuse
     just q-actions
     just q-types
     just q-test
