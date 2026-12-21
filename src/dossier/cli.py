@@ -8,7 +8,7 @@ from typing import Annotated
 import typer
 import yaml
 
-from dossier import NAME, PACKAGE, __version__, config, masthead, registry, scaffold
+from dossier import NAME, PACKAGE, __version__, config, masthead, quickstart, registry, scaffold
 from dossier.checks import CHECKS
 from dossier.model import Result, Status, exit_code
 
@@ -201,6 +201,17 @@ def masthead_cmd(
     raise typer.Exit(exit_code([result]))
 
 
+@app.command("quickstart")
+def quickstart_cmd(
+    *,
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+) -> None:
+    """Run the README blocks marked `<!-- dossier:run -->` (CI). Exit 0 ok, 1 failed, 2 cannot tell."""
+    result = quickstart.run(root.resolve())
+    typer.echo(result.line())
+    raise typer.Exit(exit_code([result]))
+
+
 @app.command("registry")
 def registry_cmd(
     *,
@@ -247,6 +258,11 @@ COMMANDS
       of dossier.yaml (exit 1 on drift); --write rewrites it. Fields: logo, logo_dark, logo_animated, alt,
       height, tagline, repo, registry (pypi|crates|npm:<name>), badges (ci, version, license),
       uses (static "uses X" badges, only for checkers the repo runs), links [{{text, url}}], needs.
+  dossier quickstart [--root DIR]
+      Run, line by line in the repo root, each fenced shell block that follows a `<!-- dossier:run -->`
+      line in README.md. Opt-in, for a CI job in a clean checkout, never a commit hook. Unmarked blocks are
+      never run; a marked block must be safe to run (no sudo, no secrets). The first failing line fails
+      the run (exit 1) and is printed; no marked block is exit 2.
   dossier registry [--root DIR] [--write] [--live]
       Check that no README a package registry shows (the `readme` of a publishable Cargo.toml or
       pyproject.toml) has a relative link or image, and that each README.registry.md matches the README.md

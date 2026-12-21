@@ -57,6 +57,14 @@ uvx --from . dossier check --format check-result
 dossier --version                     # name, version, package and schemas
 ```
 
+In a clone, this block is run by the `quickstart` job in CI (`dossier quickstart`):
+
+<!-- dossier:run -->
+```bash
+uv run dossier --version
+uv run dossier check links
+```
+
 Exit 0 all ok, 1 a check failed, 2 a check could not tell (`unknown` is never a pass) or bad usage.
 
 The commands (this block is printed by the CLI and checked by `generated:` below):
@@ -67,6 +75,7 @@ The commands (this block is printed by the CLI and checked by `generated:` below
 dossier check [NAME] [--root DIR] [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
+dossier quickstart [--root DIR]
 dossier registry [--root DIR] [--write] [--live]
 dossier agent-help [--commands]
 dossier --version
@@ -153,6 +162,26 @@ Package registries resolve relative links against the wrong folder, or not at al
 every relative target made a URL of the release tag `v<version>` (images from the raw host). The repository comes from
 `masthead.repo` or the manifest's `repository`. `dossier check` fails when the copy is out of date, so a version bump
 rewrites it. `dossier registry --live` also asks those URLs (network) and fails on a dead one; run it after the tag.
+
+## The quick start, run
+
+`dossier quickstart` runs the README's own quick start so it cannot rot. Put `<!-- dossier:run -->` on the line
+directly above a fenced shell block; the command runs that block line by line in the repo root and fails on the first
+line that exits non-zero, printing the line and the end of its output. It is opt-in and meant for a CI job in a clean
+checkout, never for the commit hook (it runs real commands, with no network guard).
+
+````markdown
+<!-- dossier:run -->
+```bash
+uv sync
+uv run my-tool --version
+```
+````
+
+- An unmarked block is never run, and a marker inside another fenced block is only documentation.
+- A marked block must be safe to run in CI: no `sudo`, no secrets, nothing that deploys or deletes outside the checkout.
+- Comments, blank lines and a leading `$ ` are skipped; a trailing `\` joins lines; each line gets 300 seconds.
+- Exit 0 all lines passed, 1 a line failed, 2 no marked block or a marker with no shell block under it.
 
 ## The masthead
 
