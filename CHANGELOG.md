@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- **Contracts:** the declared version is also read from a manifest up to two folders down (`rust/Cargo.toml`,
+  `app/ui/package.json`); the root still wins, hidden, `node_modules` and `target` folders are skipped.
+
 ## 0.4.0 - 2026-12-21
 
 - **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved
