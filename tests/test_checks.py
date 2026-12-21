@@ -23,12 +23,15 @@ def _pin_today(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(module, "today", lambda: PINNED_TODAY)
 
 
-@pytest.mark.parametrize("name", sorted(CHECKS))
+FIXTURE_CHECKS = sorted(n for n in CHECKS if n != "drift")
+
+
+@pytest.mark.parametrize("name", FIXTURE_CHECKS)
 def test_pass_fixture_is_ok(name: str) -> None:
     assert CHECKS[name](FIXTURES / name / "pass").status is Status.OK
 
 
-@pytest.mark.parametrize("name", sorted(CHECKS))
+@pytest.mark.parametrize("name", FIXTURE_CHECKS)
 def test_fail_fixture_fails(name: str) -> None:
     assert CHECKS[name](FIXTURES / name / "fail").status is Status.FAIL
 

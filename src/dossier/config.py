@@ -67,6 +67,13 @@ class Masthead:
 
 
 @dataclass(frozen=True)
+class Drift:
+    """The optional `drift:` section: commit threshold for `dossier check drift`."""
+
+    max_commits: int | None = None
+
+
+@dataclass(frozen=True)
 class Dossier:
     """The parsed file."""
 
@@ -75,6 +82,7 @@ class Dossier:
     generated: tuple[Generated, ...] = ()
     boundaries: tuple[str, ...] = ()
     masthead: Masthead | None = None
+    drift: Drift | None = None
 
 
 def _argv(raw: object, where: str) -> tuple[str, ...]:
@@ -101,6 +109,21 @@ def _parse_generated(raw: object) -> tuple[Generated, ...]:
             raise ConfigError(msg)
         out.append(Generated(item["path"], _argv(item.get("cmd"), f"generated entry {i}"), block))
     return tuple(out)
+
+
+def _parse_drift(raw: object) -> Drift | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        msg = "`drift` must be a mapping with `max_commits`"
+        raise ConfigError(msg)
+    max_commits = raw.get("max_commits")
+    if max_commits is None:
+        return Drift()
+    if not isinstance(max_commits, int) or isinstance(max_commits, bool) or max_commits < 0:
+        msg = "drift `max_commits` must be a non-negative integer"
+        raise ConfigError(msg)
+    return Drift(max_commits=max_commits)
 
 
 def _parse_boundaries(raw: object) -> tuple[str, ...]:
@@ -254,4 +277,5 @@ def load(root: Path) -> Dossier:
         generated=_parse_generated(data.get("generated")),
         boundaries=_parse_boundaries(data.get("boundaries")),
         masthead=_parse_masthead(data.get("masthead")),
+        drift=_parse_drift(data.get("drift")),
     )
