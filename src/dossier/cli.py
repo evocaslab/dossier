@@ -10,9 +10,10 @@ import yaml
 
 from dossier import NAME, PACKAGE, __version__, config, masthead, registry, scaffold
 from dossier.checks import CHECKS
-from dossier.model import Result, Status, exit_code
+from dossier.model import Result, Status, as_map, exit_code, parse_yaml
 
 JSON_SCHEMA_VERSION = 1
+ROOT_DEFAULT = Path()
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Check that a repo carries its dossier.")
 
 
@@ -24,10 +25,8 @@ class CheckFormat(StrEnum):
 
 def _version(value: bool) -> None:  # noqa: FBT001
     if value:
-        typer.echo(
-            f"{NAME} {__version__} ({PACKAGE}; {config.FILE_NAME} schema {config.SCHEMA}, "
-            f"json schema {JSON_SCHEMA_VERSION})"
-        )
+        schemas = f"{config.FILE_NAME} schema {config.SCHEMA}, json schema {JSON_SCHEMA_VERSION}"
+        typer.echo(f"{NAME} {__version__} ({PACKAGE}; {schemas})")
         raise typer.Exit
 
 
@@ -65,11 +64,11 @@ def _check_subject(root: Path) -> str:
     try:
         if not path.is_file():
             return fallback
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = as_map(parse_yaml(path.read_text(encoding="utf-8")))
     except (OSError, UnicodeError, yaml.YAMLError):
         return fallback
-    section = data.get("masthead") if isinstance(data, dict) else None
-    repo = section.get("repo") if isinstance(section, dict) else None
+    section = as_map(data.get("masthead")) if data is not None else None
+    repo = section.get("repo") if section is not None else None
     return repo if isinstance(repo, str) and repo.strip() else fallback
 
 
@@ -104,7 +103,7 @@ def check(
         str | None, typer.Argument(help=f"One check ({', '.join(CHECKS)}); default: all.")
     ] = None,
     *,
-    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
     as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output.")] = False,
     output_format: Annotated[
         CheckFormat | None, typer.Option("--format", help="Write check-result/1 JSON Lines.")
@@ -137,7 +136,7 @@ def new(  # noqa: PLR0913 (one keyword per CLI option)
         str, typer.Argument(help=f"Part to write: {', '.join(scaffold.PARTS)}.", show_default=False)
     ],
     *,
-    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
     slug: Annotated[
         str, typer.Option(help="Slug of a new decision record (part reasoning).")
     ] = "first-decision",
@@ -181,7 +180,7 @@ def new(  # noqa: PLR0913 (one keyword per CLI option)
 @app.command("masthead")
 def masthead_cmd(
     *,
-    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
     write: Annotated[
         bool, typer.Option("--write", help="Rewrite the README block instead of checking.")
     ] = False,
@@ -204,7 +203,7 @@ def masthead_cmd(
 @app.command("registry")
 def registry_cmd(
     *,
-    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
     write: Annotated[
         bool, typer.Option("--write", help=f"Write each {registry.COPY} instead of checking.")
     ] = False,

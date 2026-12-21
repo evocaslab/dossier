@@ -15,7 +15,7 @@ runner = CliRunner()
 
 def _copy(case: str, tmp_path: Path) -> Path:
     dest = tmp_path / case
-    shutil.copytree(FIXTURES / case, dest)
+    _ = shutil.copytree(FIXTURES / case, dest)
     return dest
 
 
@@ -29,7 +29,7 @@ def test_write_reproduces_the_golden(case: str, tmp_path: Path) -> None:
     root = _copy(case, tmp_path)
     readme = root / "README.md"
     golden = readme.read_text(encoding="utf-8")
-    readme.write_text(golden.replace("[![", "[(stale)![", 1), encoding="utf-8")
+    _ = readme.write_text(golden.replace("[![", "[(stale)![", 1), encoding="utf-8")
     assert masthead.check(root).status is Status.FAIL
     assert masthead.write(root) is True
     assert readme.read_text(encoding="utf-8") == golden
@@ -49,11 +49,9 @@ def test_animated_logo_keeps_a_static_fallback() -> None:
 
 
 def test_dark_animation_is_matched_before_the_light_one(tmp_path: Path) -> None:
-    (tmp_path / "dossier.yaml").write_text(
-        "schema: 1\nkind: cli\nparts: {}\nmasthead:\n  logo: a.svg\n  logo_dark: d.svg\n"
-        "  logo_animated: a.webp\n  logo_animated_dark: d.webp\n",
-        encoding="utf-8",
-    )
+    head = "schema: 1\nkind: cli\nparts: {}\nmasthead:\n  logo: a.svg\n  logo_dark: d.svg\n"
+    animated = "  logo_animated: a.webp\n  logo_animated_dark: d.webp\n"
+    _ = (tmp_path / "dossier.yaml").write_text(f"{head}{animated}", encoding="utf-8")
     cfg = config.load(tmp_path).masthead
     assert cfg is not None
     sources = [ln for ln in masthead.render(tmp_path, cfg).splitlines() if "<source" in ln]
@@ -69,7 +67,7 @@ def test_needs_block_lists_required_run_and_develop_tools_only() -> None:
 
 def test_missing_markers_is_unknown(tmp_path: Path) -> None:
     root = _copy("ui", tmp_path)
-    (root / "README.md").write_text("# ui\n", encoding="utf-8")
+    _ = (root / "README.md").write_text("# ui\n", encoding="utf-8")
     result = masthead.check(root)
     assert result.status is Status.UNKNOWN
     assert "markers" in result.message
@@ -77,7 +75,7 @@ def test_missing_markers_is_unknown(tmp_path: Path) -> None:
 
 def test_no_masthead_section_is_unknown(tmp_path: Path) -> None:
     root = _copy("ui", tmp_path)
-    (root / "dossier.yaml").write_text("schema: 1\nkind: cli\nparts: {}\n", encoding="utf-8")
+    _ = (root / "dossier.yaml").write_text("schema: 1\nkind: cli\nparts: {}\n", encoding="utf-8")
     assert masthead.check(root).status is Status.UNKNOWN
 
 
@@ -95,17 +93,17 @@ def test_no_masthead_section_is_unknown(tmp_path: Path) -> None:
 def test_bad_masthead_config_names_the_fix(tmp_path: Path, body: str, needle: str) -> None:
     root = tmp_path
     indented = "".join(f"  {line}\n" for line in body.splitlines())
-    (root / "dossier.yaml").write_text(
+    _ = (root / "dossier.yaml").write_text(
         f"schema: 1\nkind: cli\nparts: {{}}\nmasthead:\n{indented}", encoding="utf-8"
     )
     with pytest.raises(config.ConfigError, match=needle):
-        config.load(root)
+        _ = config.load(root)
 
 
 def test_cli_check_and_write_exit_codes(tmp_path: Path) -> None:
     root = _copy("rustlib", tmp_path)
     assert runner.invoke(app, ["masthead", "--root", str(root)]).exit_code == 0
-    (root / "dossier.yaml").write_text(
+    _ = (root / "dossier.yaml").write_text(
         (root / "dossier.yaml").read_text(encoding="utf-8").replace("A Rust library.", "Changed."),
         encoding="utf-8",
     )

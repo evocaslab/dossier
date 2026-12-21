@@ -17,10 +17,13 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from http.client import HTTPResponse
 
 from dossier import config
-from dossier.model import Result
+from dossier.model import Result, as_list, as_map, dig
 from dossier.util import FENCE, fail, ok, rel, unknown
 
 NAME = "registry"
@@ -35,11 +38,10 @@ _GITHUB = re.compile(r"github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?(?:#.*)?$")
 _SCHEME = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//|#)")
 _CODE_SPAN = re.compile(r"(`+[^`]*`+)")
 # A Markdown link or image target, a reference definition, an HTML attribute that holds a URL.
-_TARGET = re.compile(
-    r"(?P<md>\]\(\s*<?)(?P<md_url>[^)\s>]+)"
-    r"|(?P<ref>^ {0,3}\[[^\]^]+\]:\s*<?)(?P<ref_url>[^\s>]+)"
-    r"|(?P<attr>\b(?:src|href|srcset)\s*=\s*(?P<q>[\"']))(?P<value>.*?)(?P=q)"
-)
+_MD = r"(?P<md>\]\(\s*<?)(?P<md_url>[^)\s>]+)"
+_REF = r"(?P<ref>^ {0,3}\[[^\]^]+\]:\s*<?)(?P<ref_url>[^\s>]+)"
+_ATTR = r"""(?P<attr>\b(?:src|href|srcset)\s*=\s*(?P<q>["']))(?P<value>.*?)(?P=q)"""
+_TARGET = re.compile(f"{_MD}|{_REF}|{_ATTR}")
 
 
 @dataclass(frozen=True)
@@ -52,11 +54,12 @@ class Package:
     repo: str
 
 
-def _toml(path: Path) -> dict[str, Any]:
+def _toml(path: Path) -> dict[object, object]:
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError):
         return {}
+    return as_map(data) or {}
 
 
 def _manifests(root: Path) -> list[Path]:
@@ -67,13 +70,14 @@ def _manifests(root: Path) -> list[Path]:
     return found
 
 
-def _workspace(root: Path) -> dict[str, Any]:
-    return _toml(root / "Cargo.toml").get("workspace", {}).get("package", {})
+def _workspace(root: Path) -> dict[object, object]:
+    return as_map(dig(_toml(root / "Cargo.toml"), "workspace", "package")) or {}
 
 
-def _inherited(table: dict[str, Any], key: str, workspace: dict[str, Any]) -> object:
+def _inherited(table: dict[object, object], key: str, workspace: dict[object, object]) -> object:
     value = table.get(key)
-    if isinstance(value, dict) and value.get("workspace"):
+    inner = as_map(value)
+    if inner is not None and inner.get("workspace"):
         return workspace.get(key)
     return value
 
@@ -83,8 +87,8 @@ def _repo(url: object) -> str:
     return found.group(1) if found else ""
 
 
-def _cargo(manifest: Path, workspace: dict[str, Any]) -> Package | None:
-    table = _toml(manifest).get("package")
+def _cargo(manifest: Path, workspace: dict[object, object]) -> Package | None:
+    table = as_map(_toml(manifest).get("package"))
     if not table or _inherited(table, "publish", workspace) in (False, []):
         return None
     declared = _inherited(table, "readme", workspace)
@@ -102,19 +106,22 @@ def _cargo(manifest: Path, workspace: dict[str, Any]) -> Package | None:
     )
 
 
-def _python(manifest: Path, workspace: dict[str, Any]) -> Package | None:
-    project = _toml(manifest).get("project")
-    if not project or _PRIVATE_CLASSIFIER in project.get("classifiers", []):
+def _python(manifest: Path, workspace: dict[object, object]) -> Package | None:
+    project = as_map(_toml(manifest).get("project"))
+    if not project or _PRIVATE_CLASSIFIER in (as_list(project.get("classifiers")) or []):
         return None
     declared = project.get("readme")
-    if isinstance(declared, dict):
-        declared = declared.get("file")
+    readme_table = as_map(declared)
+    if readme_table is not None:
+        declared = readme_table.get("file")
     if not isinstance(declared, str):
         return None
     # maturin takes the version and repository from the Cargo.toml beside it
     cargo = _cargo(manifest.parent / "Cargo.toml", workspace) if _has_cargo(manifest) else None
-    urls = {k.lower(): v for k, v in project.get("urls", {}).items()}
-    version = project.get("version") or (cargo.version if cargo else "")
+    urls = {str(k).lower(): v for k, v in (as_map(project.get("urls")) or {}).items()}
+    declared_version = project.get("version")
+    version = declared_version if declared_version and isinstance(declared_version, str) else None
+    version = version or (cargo.version if cargo else "")
     repo = _repo(urls.get("repository") or urls.get("source")) or (cargo.repo if cargo else "")
     return Package(manifest, manifest.parent / declared, version, repo)
 
@@ -180,9 +187,19 @@ def targets(text: str) -> list[tuple[int, str]]:
             fenced = not fenced
         elif not fenced:
             found: list[str] = []
-            _walk_targets(line, lambda t, found=found: found.append(t) or t)
+            _ = _walk_targets(line, _collector(found))
             out.extend((number, t) for t in found)
     return out
+
+
+def _collector(found: list[str]) -> Callable[[str], str]:
+    """Return a target rewriter that keeps every target it is given and leaves it unchanged."""
+
+    def collect(target: str) -> str:
+        found.append(target)
+        return target
+
+    return collect
 
 
 def render(root: Path, source: Path, version: str, repo: str) -> str:
@@ -234,7 +251,7 @@ def write(root: Path) -> tuple[list[str], list[str]]:
     changed: list[str] = []
     for copy, text in fresh.items():
         if not copy.is_file() or copy.read_text(encoding="utf-8") != text:
-            copy.write_text(text, encoding="utf-8")
+            _ = copy.write_text(text, encoding="utf-8")
             changed.append(rel(root, copy))
     return changed, problems
 
@@ -269,7 +286,8 @@ def _status(url: str) -> int:
     """HTTP status of `url`; 0 when it cannot be asked."""
     request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "dossier"})  # noqa: S310
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:  # noqa: S310 - https only
+        opened = cast("HTTPResponse", urllib.request.urlopen(request, timeout=TIMEOUT_S))  # noqa: S310 - https only
+        with opened as response:
             return response.status
     except urllib.error.HTTPError as exc:
         return exc.code

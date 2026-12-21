@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from dossier.model import Result, Status
+from dossier.model import Result, Status, as_map, parse_yaml
 
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -20,11 +20,12 @@ _SRCSET = re.compile(r"""\bsrcset\s*=\s*["']([^"']+)["']""")
 
 def link_targets(line: str) -> list[str]:
     """Every link target on one line: inline and image links, reference definitions, HTML attributes."""
-    found = LINK.findall(line)
+    found: list[str] = LINK.findall(line)
     found.extend(_IMAGE.findall(line))
     found.extend(_REF_DEF.findall(line))
     found.extend(_HTML_ATTR.findall(line))
-    for srcset in _SRCSET.findall(line):
+    srcsets: list[str] = _SRCSET.findall(line)
+    for srcset in srcsets:
         found.extend(item.split()[0] for item in srcset.split(",") if item.strip())
     return found
 
@@ -69,7 +70,7 @@ def strip_fences(text: str) -> list[str]:
     return out
 
 
-def front_matter(text: str) -> tuple[dict[str, object] | None, str]:
+def front_matter(text: str) -> tuple[dict[object, object] | None, str]:
     """Split a `---` YAML front matter block from the body; None when absent or not a mapping."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
@@ -77,11 +78,11 @@ def front_matter(text: str) -> tuple[dict[str, object] | None, str]:
     for i, line in enumerate(lines[1:], start=1):
         if line.strip() == "---":
             try:
-                data = yaml.safe_load("\n".join(lines[1:i]))
+                data = parse_yaml("\n".join(lines[1:i]))
             except yaml.YAMLError:
                 return None, text
             body = "\n".join(lines[i + 1 :])
-            return (data if isinstance(data, dict) else None), body
+            return as_map(data), body
     return None, text
 
 

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from dossier.model import Finding, Result, Status
+from dossier.model import Finding, Result, Status, as_list, as_map, parse_yaml
 from dossier.util import FENCE, HEADING, fail, ok, unknown
 
 NAME = "stories"
@@ -122,16 +122,18 @@ def _page(rule: str, message: str) -> Finding:
     return Finding(rule, str(PAGE), message)
 
 
-def _check_accept(sid: str, data: dict[str, object], root: Path, corpus: str | None) -> list[Finding]:
+def _check_accept(sid: str, data: dict[object, object], root: Path, corpus: str | None) -> list[Finding]:
     problems: list[Finding] = []
-    accept = data.get("accept")
-    if not isinstance(accept, list) or not accept:
+    accept = as_list(data.get("accept"))
+    if not accept:
         return [_story("accept-empty", sid, "accept needs at least one line")]
-    for i, line in enumerate(accept, start=1):
-        if not isinstance(line, dict) or not isinstance(line.get("gwt"), str):
+    for i, item in enumerate(accept, start=1):
+        line = as_map(item)
+        gwt = None if line is None else line.get("gwt")
+        if line is None or not isinstance(gwt, str):
             problems.append(_story("gwt-missing", sid, f"accept line {i} has no gwt"))
             continue
-        if not _gwt_ok(line["gwt"]):
+        if not _gwt_ok(gwt):
             problems.append(_story("gwt-form", sid, f"accept line {i} is not Given / when / then"))
         test = line.get("test")
         if data.get("status") == "built":
@@ -139,11 +141,10 @@ def _check_accept(sid: str, data: dict[str, object], root: Path, corpus: str | N
                 problems.append(_story("test-unnamed", sid, f"built, but accept line {i} names no test"))
             elif corpus is not None and not _test_exists(test, corpus):
                 problems.append(_story("test-not-found", sid, f"test {test} not found in the test files"))
-    proof = data.get("proof")
-    if isinstance(proof, dict) and isinstance(proof.get("screen"), str):
-        screen = proof["screen"]
-        if "/" in screen and not (root / screen.split("#")[0]).exists():
-            problems.append(_story("proof-screen", sid, f"proof.screen {screen} not found"))
+    proof = as_map(data.get("proof"))
+    screen = None if proof is None else proof.get("screen")
+    if isinstance(screen, str) and "/" in screen and not (root / screen.split("#")[0]).exists():
+        problems.append(_story("proof-screen", sid, f"proof.screen {screen} not found"))
     return problems
 
 
@@ -152,10 +153,10 @@ def _check_entry(sid: str, lines: list[str], root: Path, corpus: str | None) -> 
     if len(blocks) != 1:
         return [_story("yaml-blocks", sid, f"{len(blocks)} yaml blocks, want 1")]
     try:
-        data = yaml.safe_load(blocks[0])
+        data = as_map(parse_yaml(blocks[0]))
     except yaml.YAMLError:
         return [_story("yaml-parse", sid, "yaml block does not parse")]
-    if not isinstance(data, dict):
+    if data is None:
         return [_story("yaml-mapping", sid, "yaml block is not a mapping")]
     problems = [_story("key-missing", sid, f"no {k}") for k in REQUIRED if k not in data]
     if data.get("id") != sid:
