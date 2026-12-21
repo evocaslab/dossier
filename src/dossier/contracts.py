@@ -1,7 +1,7 @@
 """`contracts`: what a user relies on matches the code.
 
 - `CHANGELOG.md` has a `##` heading for the version the package declares (`pyproject.toml`, `Cargo.toml` or
-  `package.json`); no version source is `unknown`.
+  `package.json`, at the root or up to two folders down); no version source is `unknown`.
 - Every `generated:` entry in `dossier.yaml` (`path` plus `cmd`, a list of words, run without a shell in the
   repo root, 60 s timeout) prints exactly the file's content: a reference page or schema that equals a fresh
   render. A command that is not installed is `unknown`. With `block: NAME` only the lines between
@@ -27,26 +27,53 @@ NAME = "contracts"
 TIMEOUT_S = 60
 
 
-def declared_version(root: Path) -> tuple[str, str] | None:
-    """(version, source file) from the first manifest that has one."""
-    py = root / "pyproject.toml"
+_SKIP_DIRS = frozenset({"node_modules", "target", "dist", "build", "vendor"})
+_SEARCH_DEPTH = 2
+
+
+def _folder_version(folder: Path, root: Path) -> tuple[str, str] | None:
+    """(version, source path relative to the repo root) from the first manifest in one folder."""
+    py = folder / "pyproject.toml"
     if py.is_file():
         version = tomllib.loads(py.read_text(encoding="utf-8")).get("project", {}).get("version")
         if isinstance(version, str):
-            return version, py.name
-    cargo = root / "Cargo.toml"
+            return version, py.relative_to(root).as_posix()
+    cargo = folder / "Cargo.toml"
     if cargo.is_file():
         data = tomllib.loads(cargo.read_text(encoding="utf-8"))
         version = data.get("package", {}).get("version") or data.get("workspace", {}).get("package", {}).get(
             "version"
         )
         if isinstance(version, str):
-            return version, cargo.name
-    pkg = root / "package.json"
+            return version, cargo.relative_to(root).as_posix()
+    pkg = folder / "package.json"
     if pkg.is_file():
         version = json.loads(pkg.read_text(encoding="utf-8")).get("version")
         if isinstance(version, str):
-            return version, pkg.name
+            return version, pkg.relative_to(root).as_posix()
+    return None
+
+
+def _subfolders(folder: Path) -> list[Path]:
+    """Visible, non-build sub-folders in name order."""
+    return sorted(
+        p for p in folder.iterdir() if p.is_dir() and not p.name.startswith(".") and p.name not in _SKIP_DIRS
+    )
+
+
+def declared_version(root: Path) -> tuple[str, str] | None:
+    """(version, source file) from the first manifest that has one.
+
+    The repo root wins; else the sub-folders are searched breadth first, up to two levels down
+    (`rust/Cargo.toml`, `app/ui/package.json`), in name order.
+    """
+    level = [root]
+    for _ in range(_SEARCH_DEPTH + 1):
+        for folder in level:
+            found = _folder_version(folder, root)
+            if found is not None:
+                return found
+        level = [sub for folder in level for sub in _subfolders(folder)]
     return None
 
 

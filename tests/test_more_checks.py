@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 from dossier import __version__, freshness, scaffold
 from dossier.checks import CHECKS
 from dossier.cli import app
+from dossier.contracts import declared_version
 from dossier.model import Status
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -169,6 +170,27 @@ def _block_repo(root: Path, page: str) -> str:
     (root / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
     (root / "CHANGELOG.md").write_text("## 1.0.0\n", encoding="utf-8")
     return CHECKS["contracts"](root).line()
+
+
+def test_version_is_found_in_a_sub_folder_manifest(tmp_path: Path) -> None:
+    (tmp_path / "rust").mkdir()
+    (tmp_path / "rust" / "Cargo.toml").write_text(
+        '[workspace.package]\nversion = "2.1.0"\n', encoding="utf-8"
+    )
+    (tmp_path / "app" / "ui").mkdir(parents=True)
+    (tmp_path / "app" / "ui" / "package.json").write_text('{"version": "9.9.9"}', encoding="utf-8")
+    (tmp_path / "node_modules" / "x").mkdir(parents=True)
+    (tmp_path / "node_modules" / "x" / "package.json").write_text('{"version": "0.0.1"}', encoding="utf-8")
+    assert declared_version(tmp_path) == ("2.1.0", "rust/Cargo.toml")  # nearer folder first
+    (tmp_path / "rust" / "Cargo.toml").unlink()
+    assert declared_version(tmp_path) == ("9.9.9", "app/ui/package.json")  # node_modules is skipped
+
+
+def test_root_manifest_wins_over_a_sub_folder(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
+    (tmp_path / "rust").mkdir()
+    (tmp_path / "rust" / "Cargo.toml").write_text('[package]\nversion = "2.0.0"\n', encoding="utf-8")
+    assert declared_version(tmp_path) == ("1.0.0", "pyproject.toml")
 
 
 START = "<!-- dossier:list:start (generated) -->"
