@@ -4,6 +4,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **Needs link:** with `needs: true`, the `Needs:` line of the README block ends in `[all needs](docs/needs.md)` when that
+  page exists; `dossier registry --write` makes it a tag URL in `README.registry.md`, and `check` fails on an older block.
+
 - **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved
   (`TRADEMARKS.md`); `REUSE.toml` and `reuse lint` in the gate; `brand/` stays out of the sdist.
 

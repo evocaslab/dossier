@@ -67,6 +67,24 @@ def test_needs_block_lists_required_run_and_develop_tools_only() -> None:
     assert "docker" not in text
 
 
+def test_needs_line_links_the_needs_page_when_it_exists(tmp_path: Path) -> None:
+    root = _copy("needs", tmp_path)
+    cfg = config.load(root).masthead
+    assert cfg is not None
+    assert "[all needs](docs/needs.md)" in masthead.render(root, cfg)
+    (root / "docs" / "needs.md").unlink()
+    assert "[all needs]" not in masthead.render(root, cfg)
+
+
+def test_check_fails_on_a_block_made_before_the_needs_page_existed(tmp_path: Path) -> None:
+    root = _copy("needs", tmp_path)
+    readme = root / "README.md"
+    readme.write_text(
+        readme.read_text(encoding="utf-8").replace(" · [all needs](docs/needs.md)", ""), encoding="utf-8"
+    )
+    assert masthead.check(root).status is Status.FAIL
+
+
 def test_missing_markers_is_unknown(tmp_path: Path) -> None:
     root = _copy("ui", tmp_path)
     (root / "README.md").write_text("# ui\n", encoding="utf-8")
