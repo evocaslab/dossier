@@ -235,6 +235,12 @@ just release 1.2.3    # maintainer, on main: the gate, then tag v1.2.3 and push 
 CI runs the same recipe on every pull request:
 [![ci](https://github.com/evocaslab/dossier/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evocaslab/dossier/actions/workflows/ci.yml).
 
+## License
+
+Code and examples: licensed under either of the Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT
+license ([LICENSE-MIT](LICENSE-MIT)), at your option. Documentation: CC BY 4.0. The name and logo are not licensed;
+see [TRADEMARKS.md](TRADEMARKS.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Needs
 
 What this repo needs, by context, is declared in [needs.yaml](needs.yaml).

@@ -4,6 +4,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved
+  (`TRADEMARKS.md`); `REUSE.toml` and `reuse lint` in the gate; `brand/` stays out of the sdist.
+
 - **Stricter:** in a repo with `dossier.yaml`, `check front-door` also wants an install and a usage section with a code
   block, a maturity line, and links to WHY.md, ARCHITECTURE.md, SECURITY.md and CONTRIBUTING.md (none for an exempt
   part). A repo without `dossier.yaml` is checked as before.

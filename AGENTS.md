@@ -8,7 +8,7 @@ Python 3.12+ uv project, Typer CLI, package `evocaslab-dossier`, commands `dossi
 just q-check
 ```
 
-It runs `uv sync`, ruff (format and lint), needs.yaml, zizmor (workflows), basedpyright, pytest and `dossier check`.
+It runs `uv sync`, ruff (format and lint), needs.yaml, `reuse lint`, zizmor (workflows), basedpyright, pytest and `dossier check`.
 The `gate` job in `.github/workflows/ci.yml` runs the same recipe on every pull request and is the required check on
 `main`: land through a pull request once it is green.
 
@@ -37,7 +37,7 @@ Conformance: dev-flow
 | Tier | Where | What runs |
 | --- | --- | --- |
 | T0 commit | `prek` hooks (`.pre-commit-config.yaml`) | file checks, gitleaks on the staged changes, ruff |
-| T1 push | `just q-check`, by hand before hand-back | `uv sync`, ruff, needs.yaml, zizmor, basedpyright, pytest, `dossier check` |
+| T1 push | `just q-check`, by hand before hand-back | `uv sync`, ruff, needs.yaml, reuse lint, zizmor, basedpyright, pytest, `dossier check` |
 | T2 landing | `ci.yml` on a pull request, required check `gate` | `just q-check` |
 | T3 main | `ci.yml` on push to main | `just q-check` again; a release tag needs it green |
 | T4 nightly | `nightly.yml`, daily at 02:34 UTC and by hand | `just q-check`, the hooks, `gitleaks-history` over the whole git history |
