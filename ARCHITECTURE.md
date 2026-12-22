@@ -1,5 +1,7 @@
 # Architecture of dossier
 
+<!-- rests_on: src/dossier/checks.py, src/dossier/model.py, src/dossier/config.py -->
+
 Reviewed against the code on 2026-11-26.
 
 ## Context
@@ -22,6 +24,8 @@ One Python package, `src/dossier/`, in layers (import-linter enforces them, `[to
 | model | `model.py` | `Result`, `Status`, the exit code rule |
 
 `front-door` is `frontdoor.py`; `links` and `dossier` live in `checks.py` itself.
+
+The `drift` check is `drift.py`, one of the checks layer.
 
 ## Invariants
 

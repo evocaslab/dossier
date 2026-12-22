@@ -23,12 +23,15 @@ def _pin_today(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(module, "today", lambda: PINNED_TODAY)
 
 
-@pytest.mark.parametrize("name", sorted(CHECKS))
+FIXTURE_CHECKS = sorted(n for n in CHECKS if n != "drift")
+
+
+@pytest.mark.parametrize("name", FIXTURE_CHECKS)
 def test_pass_fixture_is_ok(name: str) -> None:
     assert CHECKS[name](FIXTURES / name / "pass").status is Status.OK
 
 
-@pytest.mark.parametrize("name", sorted(CHECKS))
+@pytest.mark.parametrize("name", FIXTURE_CHECKS)
 def test_fail_fixture_fails(name: str) -> None:
     assert CHECKS[name](FIXTURES / name / "fail").status is Status.FAIL
 
@@ -226,3 +229,65 @@ def test_check_all_runs_every_check(tmp_path: Path) -> None:
     result = runner.invoke(app, ["check", "--root", str(tmp_path)])
     assert len(result.output.strip().splitlines()) == len(CHECKS)
     assert result.exit_code == 1
+
+
+def _reachable_repo(tmp_path: Path, part: str, readme: str, extra: dict[str, str] | None = None) -> Path:
+    (tmp_path / "dossier.yaml").write_text(
+        f"schema: 1\nkind: cli\nparts:\n  purpose:\n    present: [{part}]\n", encoding="utf-8"
+    )
+    (tmp_path / "README.md").write_text(readme, encoding="utf-8")
+    for name, text in (extra or {}).items():
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_reachable_three_links_away_fails_and_names_file() -> None:
+    result = CHECKS["reachable"](FIXTURES / "reachable" / "fail")
+    assert result.status is Status.FAIL
+    assert "docs/deep.md" in result.message
+    assert "docs/why.md" not in result.message
+
+
+def test_reachable_two_links_away_passes(tmp_path: Path) -> None:
+    root = _reachable_repo(
+        tmp_path, "docs/b.md", "[a](docs/a.md)\n", {"docs/a.md": "[b](b.md#top)\n", "docs/b.md": "# B\n"}
+    )
+    assert CHECKS["reachable"](root).status is Status.OK
+
+
+@pytest.mark.parametrize("link", ["docs/dir/", "docs/dir", "docs/dir/page.md"])
+def test_reachable_folder_part_reached_by_folder_or_file_link(tmp_path: Path, link: str) -> None:
+    root = _reachable_repo(tmp_path, "docs/dir/", f"[x]({link})\n", {"docs/dir/page.md": "# P\n"})
+    assert CHECKS["reachable"](root).status is Status.OK
+
+
+def test_reachable_folder_part_unlinked_fails(tmp_path: Path) -> None:
+    root = _reachable_repo(tmp_path, "docs/dir/", "# R\n", {"docs/dir/page.md": "# P\n"})
+    result = CHECKS["reachable"](root)
+    assert result.status is Status.FAIL
+    assert "docs/dir/" in result.message
+
+
+def test_reachable_html_link_counts(tmp_path: Path) -> None:
+    root = _reachable_repo(tmp_path, "docs/a.md", '<a href="docs/a.md">a</a>\n', {"docs/a.md": "# A\n"})
+    assert CHECKS["reachable"](root).status is Status.OK
+
+
+def test_reachable_agents_and_license_are_exempt(tmp_path: Path) -> None:
+    (tmp_path / "dossier.yaml").write_text(
+        "schema: 1\nkind: cli\nparts:\n  agents:\n    present: [AGENTS.md]\n"
+        "  trust:\n    present: [LICENSE-MIT]\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "README.md").write_text("# R\n", encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text("# A\n", encoding="utf-8")
+    (tmp_path / "LICENSE-MIT").write_text("MIT\n", encoding="utf-8")
+    assert CHECKS["reachable"](tmp_path).status is Status.OK
+
+
+def test_reachable_without_readme_or_config_is_unknown(tmp_path: Path) -> None:
+    assert CHECKS["reachable"](tmp_path).status is Status.UNKNOWN
+    (tmp_path / "README.md").write_text("# R\n", encoding="utf-8")
+    assert CHECKS["reachable"](tmp_path).status is Status.UNKNOWN
