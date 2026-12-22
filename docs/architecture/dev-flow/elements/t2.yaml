@@ -1,6 +1,6 @@
 id: t2
 kind: container
-name: "T2 landing: PR check, required check gate (just q-check); job quickstart runs the README quick start"
+name: "T2 landing: PR check, required check gate (just q-check); job action runs the action from this checkout; job quickstart runs the README quick start"
 parent: dossier
 tech: "GitHub Actions"
 sources:
