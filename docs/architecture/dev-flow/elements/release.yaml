@@ -3,5 +3,6 @@ kind: container
 name: "Release: tag vX.Y.Z; uncached build, GitHub release with changelog notes, PyPI when enabled"
 parent: dossier
 tech: "GitHub Actions"
+description: "Each job has a time limit and only the token permissions it needs; a started release run always finishes."
 sources:
   - {kind: file, ref: .github/workflows/release.yml}

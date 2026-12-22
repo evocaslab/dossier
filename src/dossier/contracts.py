@@ -1,7 +1,8 @@
 """`contracts`: what a user relies on matches the code.
 
 - `CHANGELOG.md` has a `##` heading for the version the package declares (`pyproject.toml`, `Cargo.toml` or
-  `package.json`); no version source is `unknown`.
+  `package.json`, at the root or up to two folders down, e.g. `rust/Cargo.toml`); no version source is
+  `unknown`.
 - Every `generated:` entry in `dossier.yaml` (`path` plus `cmd`, a list of words, run without a shell in the
   repo root, 60 s timeout) prints exactly the file's content: a reference page or schema that equals a fresh
   render. A command that is not installed is `unknown`. With `block: NAME` only the lines between
@@ -12,7 +13,6 @@ It runs only the commands the repo itself declares. It cannot check that the cha
 change, or semantic-version breaks (use cargo-semver-checks, oasdiff or api-extractor for those).
 """
 
-import json
 import re
 import shutil
 import subprocess
@@ -20,33 +20,60 @@ import tomllib
 from pathlib import Path
 
 from dossier import config
-from dossier.model import Result
+from dossier.model import Result, dig, parse_json
 from dossier.util import fail, ok, unknown
 
 NAME = "contracts"
 TIMEOUT_S = 60
 
 
-def declared_version(root: Path) -> tuple[str, str] | None:
-    """(version, source file) from the first manifest that has one."""
-    py = root / "pyproject.toml"
+SKIP_DIRS = frozenset({"node_modules", "target", "venv", "vendor", "dist", "build", "site-packages"})
+MAX_DEPTH = 2
+
+
+def _folder_version(folder: Path) -> tuple[str, str] | None:
+    """(version, manifest file name) from the first manifest in `folder` that has one."""
+    py = folder / "pyproject.toml"
     if py.is_file():
-        version = tomllib.loads(py.read_text(encoding="utf-8")).get("project", {}).get("version")
+        version = dig(tomllib.loads(py.read_text(encoding="utf-8")), "project", "version")
         if isinstance(version, str):
             return version, py.name
-    cargo = root / "Cargo.toml"
+    cargo = folder / "Cargo.toml"
     if cargo.is_file():
         data = tomllib.loads(cargo.read_text(encoding="utf-8"))
-        version = data.get("package", {}).get("version") or data.get("workspace", {}).get("package", {}).get(
-            "version"
-        )
+        version = dig(data, "package", "version") or dig(data, "workspace", "package", "version")
         if isinstance(version, str):
             return version, cargo.name
-    pkg = root / "package.json"
+    pkg = folder / "package.json"
     if pkg.is_file():
-        version = json.loads(pkg.read_text(encoding="utf-8")).get("version")
+        version = dig(parse_json(pkg.read_text(encoding="utf-8")), "version")
         if isinstance(version, str):
             return version, pkg.name
+    return None
+
+
+def _subfolders(folder: Path) -> list[Path]:
+    return sorted(
+        d for d in folder.iterdir() if d.is_dir() and not d.name.startswith(".") and d.name not in SKIP_DIRS
+    )
+
+
+def declared_version(root: Path) -> tuple[str, str] | None:
+    """(version, source file) from the first manifest that has one.
+
+    The root wins; else the sub-folders are searched breadth first, `MAX_DEPTH` levels down (for example
+    `rust/Cargo.toml` or `app/ui/package.json`), alphabetically within a level. A sub-folder source is named
+    by its path relative to the root.
+    """
+    level = [root]
+    for depth in range(MAX_DEPTH + 1):
+        for folder in level:
+            found = _folder_version(folder)
+            if found is not None:
+                version, name = found
+                return version, name if folder == root else (folder / name).relative_to(root).as_posix()
+        if depth < MAX_DEPTH:
+            level = [sub for folder in level for sub in _subfolders(folder)]
     return None
 
 
@@ -54,7 +81,7 @@ def _changelog(root: Path) -> tuple[list[str], list[str]]:
     """(problems, unknowns) for the changelog."""
     found = declared_version(root)
     if found is None:
-        return [], ["no version in pyproject.toml, Cargo.toml or package.json"]
+        return [], ["no version in pyproject.toml, Cargo.toml or package.json (root or two levels down)"]
     version, source = found
     log = root / "CHANGELOG.md"
     if not log.is_file():

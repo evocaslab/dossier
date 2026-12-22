@@ -63,8 +63,7 @@ layers = [
 ]
 
 [tool.basedpyright]
-# standard for now (errors fail); raising it to recommended is HQ B-261126-dossier-pyright-recommended
-typeCheckingMode = "standard"
+typeCheckingMode = "recommended"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

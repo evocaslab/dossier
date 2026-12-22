@@ -64,6 +64,6 @@ def write(
             continue
         text = files("dossier").joinpath("templates", template).read_text(encoding="utf-8")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(Template(text).safe_substitute(values), encoding="utf-8")
+        _ = target.write_text(Template(text).safe_substitute(values), encoding="utf-8")
         out.append(Written(target, written=True))
     return out

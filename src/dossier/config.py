@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+from dossier.model import as_list, as_map, parse_yaml
 from dossier.wiring import TOOLS
 
 SCHEMA = 1
@@ -67,6 +68,13 @@ class Masthead:
 
 
 @dataclass(frozen=True)
+class Drift:
+    """The optional `drift:` section: commit threshold for `dossier check drift`."""
+
+    max_commits: int | None = None
+
+
+@dataclass(frozen=True)
 class Dossier:
     """The parsed file."""
 
@@ -75,56 +83,82 @@ class Dossier:
     generated: tuple[Generated, ...] = ()
     boundaries: tuple[str, ...] = ()
     masthead: Masthead | None = None
+    drift: Drift | None = None
 
 
 def _argv(raw: object, where: str) -> tuple[str, ...]:
-    if not isinstance(raw, list) or not raw or not all(isinstance(w, str) and w for w in raw):
+    words = as_list(raw)
+    if not words or not all(isinstance(w, str) and w for w in words):
         msg = f"{where}: `cmd` must be a non-empty list of words (no shell)"
         raise ConfigError(msg)
-    return tuple(raw)
+    return tuple(str(w) for w in words)
 
 
 def _parse_generated(raw: object) -> tuple[Generated, ...]:
     if raw is None:
         return ()
-    if not isinstance(raw, list):
+    items = as_list(raw)
+    if items is None:
         msg = "`generated` must be a list of {path, cmd}"
         raise ConfigError(msg)
     out: list[Generated] = []
-    for i, item in enumerate(raw, start=1):
-        if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+    for i, item in enumerate(items, start=1):
+        entry = as_map(item)
+        path = None if entry is None else entry.get("path")
+        if entry is None or not isinstance(path, str):
             msg = f"generated entry {i} needs `path` and `cmd`"
             raise ConfigError(msg)
-        block = item.get("block", "")
-        if "block" in item and not (isinstance(block, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", block)):
+        block = entry.get("block", "")
+        if not isinstance(block, str) or (
+            "block" in entry and not re.fullmatch(r"[a-z0-9][a-z0-9-]*", block)
+        ):
             msg = f"generated entry {i}: `block` must be a name of lower-case letters, digits and `-`"
             raise ConfigError(msg)
-        out.append(Generated(item["path"], _argv(item.get("cmd"), f"generated entry {i}"), block))
+        out.append(Generated(path, _argv(entry.get("cmd"), f"generated entry {i}"), block))
     return tuple(out)
+
+
+def _parse_drift(raw: object) -> Drift | None:
+    if raw is None:
+        return None
+    mapping = as_map(raw)
+    if mapping is None:
+        msg = "`drift` must be a mapping with `max_commits`"
+        raise ConfigError(msg)
+    max_commits = mapping.get("max_commits")
+    if max_commits is None:
+        return Drift()
+    if not isinstance(max_commits, int) or isinstance(max_commits, bool) or max_commits < 0:
+        msg = "drift `max_commits` must be a non-negative integer"
+        raise ConfigError(msg)
+    return Drift(max_commits=max_commits)
 
 
 def _parse_boundaries(raw: object) -> tuple[str, ...]:
     if raw is None:
         return ()
-    if not isinstance(raw, dict):
+    mapping = as_map(raw)
+    if mapping is None:
         msg = "`boundaries` must be a mapping with `cmd`"
         raise ConfigError(msg)
-    return _argv(raw.get("cmd"), "boundaries")
+    return _argv(mapping.get("cmd"), "boundaries")
 
 
 def _parse_part(name: str, raw: object) -> Part:
-    if not isinstance(raw, dict):
+    mapping = as_map(raw)
+    if mapping is None:
         msg = f"part '{name}' must be a mapping with `present` or `exempt`"
         raise ConfigError(msg)
-    present, exempt = raw.get("present"), raw.get("exempt")
+    present, exempt = mapping.get("present"), mapping.get("exempt")
     if (present is None) == (exempt is None):
         msg = f"part '{name}' needs exactly one of `present` and `exempt`"
         raise ConfigError(msg)
     if present is not None:
-        if not isinstance(present, list) or not present or not all(isinstance(p, str) for p in present):
+        paths = as_list(present)
+        if not paths or not all(isinstance(p, str) for p in paths):
             msg = f"part '{name}': `present` must be a non-empty list of paths"
             raise ConfigError(msg)
-        return Part(name, present=tuple(present))
+        return Part(name, present=tuple(str(p) for p in paths))
     if not isinstance(exempt, str) or not exempt.strip():
         msg = f"part '{name}': `exempt` needs a reason"
         raise ConfigError(msg)
@@ -135,7 +169,7 @@ BADGES = ("ci", "version", "license")
 REGISTRIES = ("pypi", "crates", "npm")
 
 
-def _str(raw: dict[str, object], key: str) -> str:
+def _str(raw: dict[object, object], key: str) -> str:
     value = raw.get(key, "")
     if not isinstance(value, str):
         msg = f"masthead `{key}` must be a string"
@@ -145,19 +179,22 @@ def _str(raw: dict[str, object], key: str) -> str:
 
 def _parse_links(raw: object) -> tuple[Link, ...]:
     links: list[Link] = []
-    for item in raw or []:  # type: ignore[attr-defined]
-        if (
-            not isinstance(item, dict)
-            or not isinstance(item.get("text"), str)
-            or not isinstance(item.get("url"), str)
-        ):
+    items = as_list(raw) if raw else []
+    if items is None:
+        msg = "masthead `links` entries need `text` and `url`"
+        raise ConfigError(msg)
+    for item in items:
+        entry = as_map(item)
+        text = None if entry is None else entry.get("text")
+        url = None if entry is None else entry.get("url")
+        if not isinstance(text, str) or not isinstance(url, str):
             msg = "masthead `links` entries need `text` and `url`"
             raise ConfigError(msg)
-        links.append(Link(item["text"], item["url"]))
+        links.append(Link(text, url))
     return tuple(links)
 
 
-def _animation(raw: dict[str, object]) -> tuple[str, str]:
+def _animation(raw: dict[object, object]) -> tuple[str, str]:
     animated, dark = _str(raw, "logo_animated"), _str(raw, "logo_animated_dark")
     if dark and not animated:
         msg = "masthead `logo_animated_dark` needs `logo_animated`"
@@ -168,7 +205,8 @@ def _animation(raw: dict[str, object]) -> tuple[str, str]:
 def _parse_masthead(raw: object) -> Masthead | None:
     if raw is None:
         return None
-    if not isinstance(raw, dict):
+    raw = as_map(raw)
+    if raw is None:
         msg = "`masthead` must be a mapping"
         raise ConfigError(msg)
     logo = _str(raw, "logo")
@@ -179,8 +217,8 @@ def _parse_masthead(raw: object) -> Masthead | None:
     if not isinstance(height, int) or isinstance(height, bool) or height <= 0:
         msg = "masthead `height` must be a positive integer"
         raise ConfigError(msg)
-    badges = raw.get("badges", [])
-    if not isinstance(badges, list) or not set(badges) <= set(BADGES):
+    badges = as_list(raw.get("badges", []))
+    if badges is None or not set(badges) <= set(BADGES):
         msg = f"masthead `badges` must be a list from: {', '.join(BADGES)}"
         raise ConfigError(msg)
     registry = _str(raw, "registry")
@@ -194,13 +232,13 @@ def _parse_masthead(raw: object) -> Masthead | None:
     if "version" in badges and not registry:
         msg = "masthead badge version needs `registry: <pypi|crates|npm>:<name>`"
         raise ConfigError(msg)
-    uses = raw.get("uses", [])
-    if not isinstance(uses, list) or not all(isinstance(u, str) and u in TOOLS for u in uses):
+    uses = as_list(raw.get("uses", []))
+    if uses is None or not all(isinstance(u, str) and u in TOOLS for u in uses):
         msg = f"masthead `uses` must be a list from: {', '.join(TOOLS)}"
         raise ConfigError(msg)
     animated, animated_dark = _animation(raw)
     return Masthead(
-        uses=tuple(uses),
+        uses=tuple(str(u) for u in uses),
         logo=logo,
         logo_dark=_str(raw, "logo_dark"),
         logo_animated=animated,
@@ -210,7 +248,7 @@ def _parse_masthead(raw: object) -> Masthead | None:
         tagline=_str(raw, "tagline"),
         repo=repo,
         registry=registry,
-        badges=tuple(badges),
+        badges=tuple(str(b) for b in badges),
         links=_parse_links(raw.get("links")),
         needs=bool(raw.get("needs", False)),
     )
@@ -223,35 +261,37 @@ def load(root: Path) -> Dossier:
         if not path.is_file():
             msg = f"{FILE_NAME} not found"
             raise ConfigError(msg)
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        loaded = parse_yaml(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError) as exc:
         msg = f"{FILE_NAME} could not be read: {exc}"
         raise ConfigError(msg) from exc
     except yaml.YAMLError as exc:
         msg = f"{FILE_NAME} is not valid YAML: {exc}"
         raise ConfigError(msg) from exc
-    if not isinstance(data, dict):
+    data = as_map(loaded)
+    if data is None:
         msg = f"{FILE_NAME} must be a mapping"
         raise ConfigError(msg)
     if data.get("schema") != SCHEMA:
         msg = f"schema must be {SCHEMA}, got {data.get('schema')!r}"
         raise ConfigError(msg)
     kind = data.get("kind")
-    if kind not in KINDS:
+    if not isinstance(kind, str) or kind not in KINDS:
         msg = f"kind must be one of {', '.join(KINDS)}, got {kind!r}"
         raise ConfigError(msg)
-    raw_parts = data.get("parts")
-    if not isinstance(raw_parts, dict):
+    raw_parts = as_map(data.get("parts"))
+    if raw_parts is None:
         msg = "`parts` must be a mapping"
         raise ConfigError(msg)
-    unknown = sorted(set(raw_parts) - set(PARTS))
+    unknown = sorted(str(k) for k in raw_parts if k not in PARTS)
     if unknown:
-        msg = f"unknown part(s): {', '.join(map(str, unknown))} (known: {', '.join(PARTS)})"
+        msg = f"unknown part(s): {', '.join(unknown)} (known: {', '.join(PARTS)})"
         raise ConfigError(msg)
     return Dossier(
         kind=kind,
-        parts={n: _parse_part(n, r) for n, r in raw_parts.items()},
+        parts={str(n): _parse_part(str(n), r) for n, r in raw_parts.items()},
         generated=_parse_generated(data.get("generated")),
         boundaries=_parse_boundaries(data.get("boundaries")),
         masthead=_parse_masthead(data.get("masthead")),
+        drift=_parse_drift(data.get("drift")),
     )
