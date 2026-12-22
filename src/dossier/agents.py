@@ -58,7 +58,7 @@ class _Ignore:
     """The `.gitignore` files of a repo, read as folders are asked about; negations are not applied."""
 
     def __init__(self, root: Path) -> None:
-        self.root = root
+        self.root: Path = root
         self._patterns: dict[Path, list[str]] = {}
 
     def _of(self, folder: Path) -> list[str]:
@@ -121,7 +121,8 @@ def _tokens(text: str) -> Iterator[_Token]:
             for span in _SPAN.finditer(line):
                 away = _elsewhere(before, line, span.start(), span.end())
                 yield _Token(number, span[1].strip(), "span", away)
-            for target in LINK.findall(_SPAN.sub("", line)):
+            targets: list[str] = LINK.findall(_SPAN.sub("", line))
+            for target in targets:
                 yield _Token(number, target, "link")
         before = line
 
@@ -242,11 +243,11 @@ def _rules(path: Path) -> dict[str, tuple[int, str]]:
             section = heading.group(2).strip().lower()
         elif fenced:
             if section == "gate" and line.strip() and not line.lstrip().startswith("#"):
-                out.setdefault("gate", (number, line.split(" #")[0].strip()))
+                _ = out.setdefault("gate", (number, line.split(" #")[0].strip()))
         else:
             match = _KEY_LINE.match(line)
             if match:
-                out.setdefault(match[1].lower(), (number, match[2].strip("`. ")))
+                _ = out.setdefault(match[1].lower(), (number, match[2].strip("`. ")))
     return out
 
 

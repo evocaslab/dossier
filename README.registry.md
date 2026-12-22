@@ -57,6 +57,14 @@ uvx --from . dossier check --format check-result
 dossier --version                     # name, version, package and schemas
 ```
 
+In a clone, this block is run by the `quickstart` job in CI (`dossier quickstart`):
+
+<!-- dossier:run -->
+```bash
+uv run dossier --version
+uv run dossier check links
+```
+
 Exit 0 all ok, 1 a check failed, 2 a check could not tell (`unknown` is never a pass) or bad usage.
 
 The commands (this block is printed by the CLI and checked by `generated:` below):
@@ -64,9 +72,10 @@ The commands (this block is printed by the CLI and checked by `generated:` below
 <!-- dossier:commands:start -->
 
 ```text
-dossier check [NAME] [--root DIR] [--json | --format check-result]
+dossier check [NAME] [--root DIR] [--skip CHECK]... [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
+dossier quickstart [--root DIR]
 dossier registry [--root DIR] [--write] [--live]
 dossier agent-help [--commands]
 dossier --version
@@ -87,6 +96,10 @@ As a prek or pre-commit hook:
   rev: v0.4.0
   hooks: [{id: dossier}]
 ```
+
+The hook runs in its own virtualenv, without your project's tools, so it passes `--skip boundaries`; run that check
+where the project environment exists (`dossier check boundaries`). `--skip <check>` is repeatable and prints a `skip`
+line. If your `generated:` commands need the project too, set `args: [--skip, boundaries, --skip, contracts]`.
 
 As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
 
@@ -112,8 +125,10 @@ parts:               # identity purpose reasoning design contract trust help age
     exempt: no brand yet
 ```
 
-Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output) and `boundaries: {cmd}`
-(an import-rule tool). Commands are lists of words, run without a shell; a missing tool is `unknown`.
+Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output), `boundaries: {cmd}`
+(an import-rule tool) and `drift: {max_commits: N}` (fail `dossier check drift` when a page's `rests_on:` globs saw
+more than `N` commits after the page's last commit; default warns only). Commands are lists of words, run without a
+shell; a missing tool is `unknown`.
 
 With `block: NAME` a `generated` entry compares only the lines between two marker lines of a page, for example a
 command list in a README. Each marker is on its own line, once; a missing marker fails.
@@ -133,10 +148,16 @@ Checks:
   (none for an exempt part; SECURITY and CONTRIBUTING may link the owner's `.github` repository).
 - `links`: relative links and anchors in README, ARCHITECTURE and `docs/`.
 - `dossier`: every part the kind requires is listed with existing paths, or exempt with a reason.
+- `reachable`: every file listed under `parts` is at most two Markdown or HTML links from `README.md`; a folder part
+  counts when the folder or one of its files is linked. `AGENTS.md` and `LICENSE*` are exempt (meant for agents and
+  hosting, not readers).
 - `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
 - `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
   for `built` entries, an exact Index and no reused retired id.
 - `freshness`: "Reviewed against the code on DATE" at most 90 days old; WHY.md `Checked on` dates at most 180.
+- `drift`: pages carrying `rests_on:` globs (YAML front matter or `<!-- rests_on: ... -->`) whose globs saw git
+  commits after the page's last commit, reporting the count and newest commit; warns by default, fails above
+  `drift.max_commits` in `dossier.yaml`.
 - `contracts`: CHANGELOG.md names the declared version; `generated:` files (or marked blocks) equal a fresh render.
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 - `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
@@ -153,6 +174,26 @@ Package registries resolve relative links against the wrong folder, or not at al
 every relative target made a URL of the release tag `v<version>` (images from the raw host). The repository comes from
 `masthead.repo` or the manifest's `repository`. `dossier check` fails when the copy is out of date, so a version bump
 rewrites it. `dossier registry --live` also asks those URLs (network) and fails on a dead one; run it after the tag.
+
+## The quick start, run
+
+`dossier quickstart` runs the README's own quick start so it cannot rot. Put `<!-- dossier:run -->` on the line
+directly above a fenced shell block; the command runs that block line by line in the repo root and fails on the first
+line that exits non-zero, printing the line and the end of its output. It is opt-in and meant for a CI job in a clean
+checkout, never for the commit hook (it runs real commands, with no network guard).
+
+````markdown
+<!-- dossier:run -->
+```bash
+uv sync
+uv run my-tool --version
+```
+````
+
+- An unmarked block is never run, and a marker inside another fenced block is only documentation.
+- A marked block must be safe to run in CI: no `sudo`, no secrets, nothing that deploys or deletes outside the checkout.
+- Comments, blank lines and a leading `$ ` are skipped; a trailing `\` joins lines; each line gets 300 seconds.
+- Exit 0 all lines passed, 1 a line failed, 2 no marked block or a marker with no shell block under it.
 
 ## The masthead
 

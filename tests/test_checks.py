@@ -1,7 +1,7 @@
 import datetime as dt
-import json
 import re
 from pathlib import Path
+from typing import Protocol, cast
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -10,11 +10,42 @@ from typer.testing import CliRunner
 from dossier import PACKAGE, __version__, freshness, scaffold
 from dossier.checks import CHECKS
 from dossier.cli import app
-from dossier.model import Result, Status, exit_code
+from dossier.model import Result, Status, as_list, as_map, exit_code, parse_json
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PINNED_TODAY = dt.date(2026, 11, 25)
 runner = CliRunner()
+
+
+class _Validator(Protocol):
+    """The one validator method the tests call (the jsonschema stubs leave it untyped)."""
+
+    def validate(self, instance: object) -> None:
+        """Raise when `instance` does not match the schema."""
+
+
+def _check_result_validator() -> _Validator:
+    schema = FIXTURES / "schema" / "check-result-1.schema.json"
+    return cast("_Validator", Draft202012Validator(_obj(schema.read_text(encoding="utf-8"))))
+
+
+def _row(value: object) -> dict[str, object]:
+    """Return a parsed JSON value that must be an object."""
+    mapping = as_map(value)
+    assert mapping is not None
+    return {str(k): v for k, v in mapping.items()}
+
+
+def _obj(text: str) -> dict[str, object]:
+    """Parse JSON text that must be an object."""
+    return _row(parse_json(text))
+
+
+def _rows(value: object) -> list[dict[str, object]]:
+    """Return a parsed JSON list of objects."""
+    items = as_list(value)
+    assert items is not None
+    return [_row(item) for item in items]
 
 
 @pytest.fixture(autouse=True)
@@ -23,12 +54,15 @@ def _pin_today(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(module, "today", lambda: PINNED_TODAY)
 
 
-@pytest.mark.parametrize("name", sorted(CHECKS))
+FIXTURE_CHECKS = sorted(n for n in CHECKS if n != "drift")
+
+
+@pytest.mark.parametrize("name", FIXTURE_CHECKS)
 def test_pass_fixture_is_ok(name: str) -> None:
     assert CHECKS[name](FIXTURES / name / "pass").status is Status.OK
 
 
-@pytest.mark.parametrize("name", sorted(CHECKS))
+@pytest.mark.parametrize("name", FIXTURE_CHECKS)
 def test_fail_fixture_fails(name: str) -> None:
     assert CHECKS[name](FIXTURES / name / "fail").status is Status.FAIL
 
@@ -55,8 +89,8 @@ def test_links_dead_target_in_each_form_names_file_and_line(
     tmp_path: Path, page: str, body: str, line: int
 ) -> None:
     (tmp_path / "brand").mkdir()
-    (tmp_path / "brand" / "ok.svg").write_text("<svg/>", encoding="utf-8")
-    (tmp_path / page).write_text(body, encoding="utf-8")
+    _ = (tmp_path / "brand" / "ok.svg").write_text("<svg/>", encoding="utf-8")
+    _ = (tmp_path / page).write_text(body, encoding="utf-8")
     result = CHECKS["links"](tmp_path)
     assert result.status is Status.FAIL
     assert f"{page}:{line}: " in result.message
@@ -65,17 +99,17 @@ def test_links_dead_target_in_each_form_names_file_and_line(
 
 
 def test_links_live_targets_in_each_form_pass(tmp_path: Path) -> None:
-    (tmp_path / "a.svg").write_text("<svg/>", encoding="utf-8")
+    _ = (tmp_path / "a.svg").write_text("<svg/>", encoding="utf-8")
     page = (
         "# T\n\n![a](a.svg) [r][x] <a href='a.svg'>x</a> <img src=\"a.svg\">"
         ' <source srcset="a.svg 1x, a.svg 2x"> [web](https://example.com/gone)\n\n[x]: a.svg\n'
     )
-    (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
     assert CHECKS["links"](tmp_path).status is Status.OK
 
 
 def test_links_long_readme_warns_but_passes(tmp_path: Path) -> None:
-    (tmp_path / "README.md").write_text("# T\n" + "line\n" * 160, encoding="utf-8")
+    _ = (tmp_path / "README.md").write_text("# T\n" + "line\n" * 160, encoding="utf-8")
     result = CHECKS["links"](tmp_path)
     assert result.status is Status.OK
     assert "warning: README.md has" in result.message
@@ -83,7 +117,7 @@ def test_links_long_readme_warns_but_passes(tmp_path: Path) -> None:
 
 def test_links_one_dominant_section_warns_but_passes(tmp_path: Path) -> None:
     body = "# T\n\n## A\n\nshort\n\n## B\n\nshort\n\n## C\n\n" + "long\n" * 50
-    (tmp_path / "README.md").write_text(body, encoding="utf-8")
+    _ = (tmp_path / "README.md").write_text(body, encoding="utf-8")
     result = CHECKS["links"](tmp_path)
     assert result.status is Status.OK
     assert "warning: one README.md section" in result.message
@@ -142,13 +176,10 @@ def test_cli_json() -> None:
     result = runner.invoke(
         app, ["check", "front-door", "--json", "--root", str(FIXTURES / "front-door" / "pass")]
     )
-    data = json.loads(result.output)
+    data = _obj(result.output)
     assert data["schema_version"] == 1
-    assert data["results"][0] == {
-        "check": "front-door",
-        "status": "ok",
-        "message": data["results"][0]["message"],
-    }
+    first = _rows(data["results"])[0]
+    assert first == {"check": "front-door", "status": "ok", "message": first["message"]}
     assert data["exit_code"] == 0
 
 
@@ -166,7 +197,7 @@ def test_cli_check_result(
 ) -> None:
     root = FIXTURES / fixture if fixture else tmp_path
     if name is None:
-        (root / "dossier.yaml").write_bytes(b"\xff")
+        _ = (root / "dossier.yaml").write_bytes(b"\xff")
     args = ["check", "--root", str(root)]
     if name is not None:
         args.append(name)
@@ -176,17 +207,16 @@ def test_cli_check_result(
     assert result.exit_code == legacy.exit_code == code
     assert result.stderr == ""
     lines = result.stdout.splitlines()
-    expected = json.loads(legacy.stdout)["results"]
-    schema = FIXTURES / "schema" / "check-result-1.schema.json"
-    validator = Draft202012Validator(json.loads(schema.read_text(encoding="utf-8")))
+    expected = _rows(_obj(legacy.stdout)["results"])
+    validator = _check_result_validator()
     for line, previous in zip(lines, expected, strict=True):
-        record = json.loads(line)
+        record = _obj(line)
         validator.validate(record)
         assert record == {
             "subject": subject if subject is not None else root.name,
             "check": previous["check"],
             "checker": f"dossier {__version__}",
-            "outcome": {"ok": "pass", "fail": "fail", "unknown": "unknown"}[previous["status"]],
+            "outcome": {"ok": "pass", "fail": "fail", "unknown": "unknown"}[str(previous["status"])],
             "evidence": previous["message"],
             "confidence": 0 if previous["status"] == "unknown" else 100,
             "weight": 50,
@@ -198,21 +228,22 @@ def test_cli_check_result_names_rule_and_part_per_finding() -> None:
     result = runner.invoke(app, ["check", "stories", "--root", str(root), "--format", "check-result"])
 
     assert result.exit_code == 1
-    schema = FIXTURES / "schema" / "check-result-1.schema.json"
-    validator = Draft202012Validator(json.loads(schema.read_text(encoding="utf-8")))
-    records = [json.loads(line) for line in result.stdout.splitlines()]
+    validator = _check_result_validator()
+    records = [_obj(line) for line in result.stdout.splitlines()]
     assert len(records) > 1
     for record in records:
         validator.validate(record)
         assert record["outcome"] == "fail"
-        assert record["check"].startswith("stories.")
-        assert record["part"]["kind"] == "file"
-        assert record["part"]["id"].startswith("docs/user-stories.md")
-    by_rule = {r["check"]: r for r in records}
-    assert by_rule["stories.test-not-found"]["part"]["id"].startswith("docs/user-stories.md#US-")
-    assert "test_missing" in by_rule["stories.test-not-found"]["evidence"]
-    assert by_rule["stories.index"]["part"]["id"] == "docs/user-stories.md"
-    assert by_rule["stories.retired-reused"]["part"]["id"] == "docs/user-stories.md#US-2"
+        assert str(record["check"]).startswith("stories.")
+        part = _row(record["part"])
+        assert part["kind"] == "file"
+        assert str(part["id"]).startswith("docs/user-stories.md")
+    by_rule = {str(r["check"]): r for r in records}
+    not_found = by_rule["stories.test-not-found"]
+    assert str(_row(not_found["part"])["id"]).startswith("docs/user-stories.md#US-")
+    assert "test_missing" in str(not_found["evidence"])
+    assert _row(by_rule["stories.index"]["part"])["id"] == "docs/user-stories.md"
+    assert _row(by_rule["stories.retired-reused"]["part"])["id"] == "docs/user-stories.md#US-2"
 
 
 def test_cli_check_result_with_json_is_usage_error() -> None:
@@ -226,3 +257,72 @@ def test_check_all_runs_every_check(tmp_path: Path) -> None:
     result = runner.invoke(app, ["check", "--root", str(tmp_path)])
     assert len(result.output.strip().splitlines()) == len(CHECKS)
     assert result.exit_code == 1
+
+
+def _reachable_repo(tmp_path: Path, part: str, readme: str, extra: dict[str, str] | None = None) -> Path:
+    _ = (tmp_path / "dossier.yaml").write_text(
+        f"schema: 1\nkind: cli\nparts:\n  purpose:\n    present: [{part}]\n", encoding="utf-8"
+    )
+    _ = (tmp_path / "README.md").write_text(readme, encoding="utf-8")
+    for name, text in (extra or {}).items():
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _ = target.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_reachable_three_links_away_fails_and_names_file() -> None:
+    result = CHECKS["reachable"](FIXTURES / "reachable" / "fail")
+    assert result.status is Status.FAIL
+    assert "docs/deep.md" in result.message
+    assert "docs/why.md" not in result.message
+
+
+def test_reachable_two_links_away_passes(tmp_path: Path) -> None:
+    root = _reachable_repo(
+        tmp_path, "docs/b.md", "[a](docs/a.md)\n", {"docs/a.md": "[b](b.md#top)\n", "docs/b.md": "# B\n"}
+    )
+    assert CHECKS["reachable"](root).status is Status.OK
+
+
+@pytest.mark.parametrize("link", ["docs/dir/", "docs/dir", "docs/dir/page.md"])
+def test_reachable_folder_part_reached_by_folder_or_file_link(tmp_path: Path, link: str) -> None:
+    root = _reachable_repo(tmp_path, "docs/dir/", f"[x]({link})\n", {"docs/dir/page.md": "# P\n"})
+    assert CHECKS["reachable"](root).status is Status.OK
+
+
+def test_reachable_folder_part_unlinked_fails(tmp_path: Path) -> None:
+    root = _reachable_repo(tmp_path, "docs/dir/", "# R\n", {"docs/dir/page.md": "# P\n"})
+    result = CHECKS["reachable"](root)
+    assert result.status is Status.FAIL
+    assert "docs/dir/" in result.message
+
+
+def test_reachable_html_link_counts(tmp_path: Path) -> None:
+    root = _reachable_repo(tmp_path, "docs/a.md", '<a href="docs/a.md">a</a>\n', {"docs/a.md": "# A\n"})
+    assert CHECKS["reachable"](root).status is Status.OK
+
+
+def test_reachable_agents_and_license_are_exempt(tmp_path: Path) -> None:
+    _ = (tmp_path / "dossier.yaml").write_text(
+        """\
+schema: 1
+kind: cli
+parts:
+  agents:
+    present: [AGENTS.md]
+  trust:
+    present: [LICENSE-MIT]
+""",
+        encoding="utf-8",
+    )
+    _ = (tmp_path / "README.md").write_text("# R\n", encoding="utf-8")
+    _ = (tmp_path / "AGENTS.md").write_text("# A\n", encoding="utf-8")
+    _ = (tmp_path / "LICENSE-MIT").write_text("MIT\n", encoding="utf-8")
+    assert CHECKS["reachable"](tmp_path).status is Status.OK
+
+
+def test_reachable_without_readme_or_config_is_unknown(tmp_path: Path) -> None:
+    assert CHECKS["reachable"](tmp_path).status is Status.UNKNOWN
+    _ = (tmp_path / "README.md").write_text("# R\n", encoding="utf-8")
+    assert CHECKS["reachable"](tmp_path).status is Status.UNKNOWN

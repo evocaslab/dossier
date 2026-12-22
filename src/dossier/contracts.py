@@ -13,7 +13,6 @@ It runs only the commands the repo itself declares. It cannot check that the cha
 change, or semantic-version breaks (use cargo-semver-checks, oasdiff or api-extractor for those).
 """
 
-import json
 import re
 import shutil
 import subprocess
@@ -21,7 +20,7 @@ import tomllib
 from pathlib import Path
 
 from dossier import config
-from dossier.model import Result
+from dossier.model import Result, dig, parse_json
 from dossier.util import fail, ok, unknown
 
 NAME = "contracts"
@@ -36,20 +35,18 @@ def _folder_version(folder: Path) -> tuple[str, str] | None:
     """(version, manifest file name) from the first manifest in `folder` that has one."""
     py = folder / "pyproject.toml"
     if py.is_file():
-        version = tomllib.loads(py.read_text(encoding="utf-8")).get("project", {}).get("version")
+        version = dig(tomllib.loads(py.read_text(encoding="utf-8")), "project", "version")
         if isinstance(version, str):
             return version, py.name
     cargo = folder / "Cargo.toml"
     if cargo.is_file():
         data = tomllib.loads(cargo.read_text(encoding="utf-8"))
-        version = data.get("package", {}).get("version") or data.get("workspace", {}).get("package", {}).get(
-            "version"
-        )
+        version = dig(data, "package", "version") or dig(data, "workspace", "package", "version")
         if isinstance(version, str):
             return version, cargo.name
     pkg = folder / "package.json"
     if pkg.is_file():
-        version = json.loads(pkg.read_text(encoding="utf-8")).get("version")
+        version = dig(parse_json(pkg.read_text(encoding="utf-8")), "version")
         if isinstance(version, str):
             return version, pkg.name
     return None

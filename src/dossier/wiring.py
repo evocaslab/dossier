@@ -10,9 +10,10 @@ import re
 import shlex
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 import yaml
+
+from dossier.model import as_list, as_map, parse_yaml
 
 # The tools a badge can name, each with the subcommands that are a check.
 TOOLS: dict[str, frozenset[str]] = {
@@ -51,16 +52,32 @@ _RECIPE = re.compile(rf"^@?(?P<name>[A-Za-z_][\w-]*)(?:{_PARAM})*\s*:(?!=)(?P<de
 _FALSE = re.compile(r"^\$\{\{\s*false\s*\}\}$|^false$", re.IGNORECASE)
 
 
-def _yaml(path: Path) -> dict[Any, Any]:
+def _yaml(path: Path) -> dict[object, object]:
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = parse_yaml(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, yaml.YAMLError):
         return {}
-    return data if isinstance(data, dict) else {}
+    return as_map(data) or {}
 
 
-def _dicts(value: object) -> list[dict[Any, Any]]:
-    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+def _dicts(value: object) -> list[dict[object, object]]:
+    items = as_list(value)
+    if items is None:
+        return []
+    return [m for m in map(as_map, items) if m is not None]
+
+
+def _events(on: object) -> set[str]:
+    """Return the event names of a workflow's `on:` value (a string, a list or a mapping)."""
+    if isinstance(on, str):
+        return {on}
+    items = as_list(on)
+    if items is not None:
+        return {str(e) for e in items}
+    mapping = as_map(on)
+    if mapping is not None:
+        return {str(e) for e in mapping}
+    return set()
 
 
 def _lines(script: str) -> Iterator[str]:
@@ -165,7 +182,7 @@ def _recipes(root: Path) -> dict[str, list[str]]:
                 continue
             match = _RECIPE.match(line)
             if match:
-                deps = re.findall(r"[A-Za-z_][\w-]*", match["deps"])
+                deps: list[str] = re.findall(r"[A-Za-z_][\w-]*", match["deps"])
                 current = out.setdefault(match["name"], [f"just {d}" for d in deps])
             elif line.strip():
                 current = None
@@ -227,7 +244,7 @@ def _hooks(root: Path) -> Iterator[tuple[str, str]]:
             url = str(repo.get("repo", "")).removesuffix("/").removesuffix(".git")
             for hook in _dicts(repo.get("hooks")):
                 stages = hook.get("stages") or config.get("default_stages")
-                args = [str(a) for a in hook.get("args") or []]
+                args = [str(a) for a in as_list(hook.get("args")) or []]
                 if stages == ["manual"] or "--warn" in args:
                     continue
                 if "entry" in hook:
@@ -251,21 +268,18 @@ def _steps(root: Path) -> Iterator[tuple[str, str]]:
     for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]):
         data = _yaml(path)
         on = data.get("on", data.get(True))  # YAML 1.1 reads a bare `on` key as true
-        events = (
-            {on} if isinstance(on, str) else {str(e) for e in on} if isinstance(on, list | dict) else set()
-        )
-        if not events & _CI_EVENTS:
+        if not _events(on) & _CI_EVENTS:
             continue
-        jobs = data.get("jobs")
-        for job in _dicts(list(jobs.values()) if isinstance(jobs, dict) else []):
+        jobs = as_map(data.get("jobs"))
+        for job in _dicts(list(jobs.values()) if jobs is not None else []):
             if job.get("continue-on-error") or _disabled(job.get("if")):
                 continue
             for step in _dicts(job.get("steps")):
                 if step.get("continue-on-error") or _disabled(step.get("if")):
                     continue
                 uses = str(step.get("uses", "")).partition("@")[0]
-                options = step.get("with")
-                updates = isinstance(options, dict) and options.get("mode") == "masthead-update"
+                options = as_map(step.get("with"))
+                updates = options is not None and options.get("mode") == "masthead-update"
                 if uses.startswith(f"{OWNER}/") and not updates:
                     yield "tool", uses.removeprefix(f"{OWNER}/")
                 for line in _lines(str(step.get("run", ""))):

@@ -6,6 +6,24 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 - **Contracts:** the declared version is also read from a manifest up to two folders down (`rust/Cargo.toml`,
   `app/ui/package.json`); the root still wins, hidden, `node_modules` and `target` folders are skipped.
+- **Stories:** `check stories` finds a `built` entry's test when it is a Rust fn marked `#[test]`, `#[tokio::test]` or
+  `#[sqlx::test]` anywhere in `*.rs`, inline modules in `src/` included, and fails with the name when the fn is missing
+  or marked skipped or ignored (`#[ignore]`, `.skip`, `.todo`, `@pytest.mark.skip`).
+- **`dossier check --skip <check>`** (repeatable). The prek hook now passes `--skip boundaries`, which its own
+  environment cannot run, so a complete repo no longer fails the hook with `unknown`.
+- **Action:** runs from `uv.lock` (`uv run --locked --no-dev`) with a pinned uv version, not a run-time `uvx`
+  resolution; CI runs the action on this repo (`uses: $/`, the same-repo form).
+- **New check `drift`:** pages declaring `rests_on:` globs (in YAML front matter or a `<!-- rests_on: ... -->` comment)
+  are checked against git history for commits after the page's last commit, reporting count and newest commit. Warns by
+  default; set `drift: {max_commits: N}` in `dossier.yaml` to exit 1 above `N`. Shared matcher (`drift.parse_rests_on`,
+  `drift.commits_after`) can be reused by `decisions.py stale`.
+- **New check `reachable`:** a file listed under `parts` that no chain of at most two Markdown or HTML links from
+  `README.md` reaches fails and is named. A folder part is reached when the folder or one of its files is linked;
+  `AGENTS.md` and `LICENSE*` are exempt.
+
+- `dossier quickstart` (opt-in, for a CI job, never the commit hook) runs the README shell blocks marked
+  `<!-- dossier:run -->` line by line; a failing line fails the run and is printed. Unmarked blocks are never run, and a
+  marked block must be safe to run (no sudo, no secrets).
 
 ## 0.4.0 - 2026-12-21
 

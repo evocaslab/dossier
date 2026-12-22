@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 from dossier import config, wiring
-from dossier.model import Result, Status
+from dossier.model import Result, Status, as_list, as_map, parse_yaml
 from dossier.util import fail, ok, unknown
 
 NAME = "masthead"
@@ -92,19 +92,20 @@ def _needs_line(root: Path) -> str:
         msg = f"masthead `needs` is on but {NEEDS_FILE} is missing"
         raise MastheadError(msg)
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = as_map(parse_yaml(path.read_text(encoding="utf-8")))
     except yaml.YAMLError as exc:
         msg = f"{NEEDS_FILE} is not valid YAML: {exc}"
         raise MastheadError(msg) from exc
-    entries = data.get("needs") if isinstance(data, dict) else None
-    if not isinstance(entries, list):
+    entries = as_list(data.get("needs")) if data is not None else None
+    if entries is None:
         msg = f"{NEEDS_FILE} has no `needs` list"
         raise MastheadError(msg)
     names: list[str] = []
-    for e in entries:
-        if not isinstance(e, dict) or e.get("kind") != "tool" or e.get("level") != "required":
+    for item in entries:
+        e = as_map(item)
+        if e is None or e.get("kind") != "tool" or e.get("level") != "required":
             continue
-        contexts = e.get("contexts") or []
+        contexts = as_list(e.get("contexts")) or []
         if "run" in contexts or "develop" in contexts:
             name = str(e.get("name", "")).strip()
             if name and name not in names:
@@ -194,5 +195,5 @@ def write(root: Path) -> bool:
     current, expected = _expected(root)
     if current == expected:
         return False
-    (root / README).write_text(expected, encoding="utf-8")
+    _ = (root / README).write_text(expected, encoding="utf-8")
     return True

@@ -4,7 +4,9 @@ Checks: each `## <ID>: <goal>` heading has exactly one fenced `yaml` block whose
 and `^[A-Z]{2,4}-[0-9]+$`; a retired id (listed under `## Retired`) is never used again; required keys (id,
 actor, goal, status, accept with at least one line); `status` in built, partial, planned, gap; each `gwt`
 starts with Given and has when and then; in a `built` entry every line names a `test` that exists in a tracked
-test file; `proof.screen` names an existing file; the Index table lists exactly the entries.
+test file (a Rust fn marked `#[test]`, `#[tokio::test]` or `#[sqlx::test]` counts anywhere in `*.rs`,
+inline modules in `src/` included; a skipped or ignored test does not); `proof.screen` names an existing file;
+the Index table lists exactly the entries.
 
 It cannot check whether a test passes or means the line, whether the actor is real, or whether `proof.cmd`
 works.
@@ -15,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from dossier.model import Finding, Result, Status
+from dossier.model import Finding, Result, Status, as_list, as_map, parse_yaml
 from dossier.util import FENCE, HEADING, fail, ok, unknown
 
 NAME = "stories"
@@ -86,25 +88,71 @@ def _split(text: str) -> tuple[dict[str, list[str]], list[str], list[str], list[
     return entries, index, retired, bad
 
 
-def _test_names(root: Path) -> str:
-    """All text of tracked-looking test files, for a name search."""
-    chunks: list[str] = []
+_DEF = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:def|fn)\s+(\w+)")
+_RUST_TEST_ATTR = re.compile(r"#\[\s*(?:\w+::)*test\b")
+_SKIP_ATTR = re.compile(r"#\[\s*ignore\b|@pytest\.mark\.skip")
+_JS_CASE = re.compile(r"\b(?:it|test)(\.\w+)?\s*\(\s*(['\"`])(.+?)\2")
+_JS_SKIP = {".skip", ".todo"}
+
+
+def _scan_defs(text: str, *, tests_only: bool) -> tuple[set[str], set[str]]:
+    """Names of fns/defs and whether each is skipped; `tests_only` keeps just fns marked as Rust tests."""
+    live: set[str] = set()
+    skipped: set[str] = set()
+    attrs: list[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("#[", "@")):
+            attrs.append(stripped)
+            continue
+        m = _DEF.match(line)
+        if m:
+            marked = any(_RUST_TEST_ATTR.match(a) for a in attrs)
+            if marked or not tests_only:
+                (skipped if any(_SKIP_ATTR.match(a) for a in attrs) else live).add(m.group(1))
+        if stripped and not stripped.startswith(("//", "#")):
+            attrs = []
+    return live, skipped
+
+
+def _scan_cases(text: str) -> tuple[set[str], set[str]]:
+    """Names given to `it(...)`, `test(...)`; `.skip` and `.todo` ones are skipped."""
+    live: set[str] = set()
+    skipped: set[str] = set()
+    for m in _JS_CASE.finditer(text):
+        (skipped if m.group(1) in _JS_SKIP else live).add(m.group(3))
+    return live, skipped
+
+
+def _test_index(root: Path) -> tuple[set[str], set[str]]:
+    """Names of tests that run, and of tests that exist but are skipped or ignored.
+
+    In a test file (a test directory or a test file name) every fn counts; in any other `*.rs` file, such as
+    an inline `#[cfg(test)]` module in `src/`, only a fn marked `#[test]`, `#[tokio::test]` or
+    `#[sqlx::test]` does.
+    """
+    live: set[str] = set()
+    skipped: set[str] = set()
     for path in root.rglob("*"):
         if not path.is_file() or _SKIP_DIRS & set(path.relative_to(root).parts):
             continue
         in_test_dir = any(part in _TEST_DIRS for part in path.relative_to(root).parts[:-1])
-        if _TEST_FILE.search(path.name) or (in_test_dir and path.suffix in {".py", ".rs", ".ts", ".js"}):
-            try:
-                chunks.append(path.read_text(encoding="utf-8"))
-            except (UnicodeDecodeError, OSError):
-                continue
-    return "\n".join(chunks)
-
-
-def _test_exists(name: str, corpus: str) -> bool:
-    q = re.escape(name)
-    pattern = rf"(\bdef\s+{q}\s*\(|\bfn\s+{q}\s*\(|\b(it|test)\s*\(\s*['\"`]{q}['\"`])"
-    return re.search(pattern, corpus) is not None
+        is_test_file = bool(_TEST_FILE.search(path.name)) or (
+            in_test_dir and path.suffix in {".py", ".rs", ".ts", ".js"}
+        )
+        if not is_test_file and path.suffix != ".rs":
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        found = [_scan_defs(text, tests_only=not is_test_file)]
+        if is_test_file:
+            found.append(_scan_cases(text))
+        for lv, sk in found:
+            live |= lv
+            skipped |= sk
+    return live, skipped - live
 
 
 def _gwt_ok(text: str) -> bool:
@@ -122,47 +170,61 @@ def _page(rule: str, message: str) -> Finding:
     return Finding(rule, str(PAGE), message)
 
 
-def _check_accept(sid: str, data: dict[str, object], root: Path, corpus: str | None) -> list[Finding]:
+def _test_problem(sid: str, test: object, index: tuple[set[str], set[str]] | None, i: int) -> list[Finding]:
+    """Check the `test` of accept line `i` in a built entry."""
+    if not isinstance(test, str) or not test:
+        return [_story("test-unnamed", sid, f"built, but accept line {i} names no test")]
+    if index is None:
+        return []
+    if test in index[1]:
+        return [_story("test-skipped", sid, f"test {test} is skipped or ignored")]
+    if test not in index[0]:
+        return [_story("test-not-found", sid, f"test {test} not found in the test files")]
+    return []
+
+
+def _check_accept(
+    sid: str, data: dict[object, object], root: Path, index: tuple[set[str], set[str]] | None
+) -> list[Finding]:
     problems: list[Finding] = []
-    accept = data.get("accept")
-    if not isinstance(accept, list) or not accept:
+    accept = as_list(data.get("accept"))
+    if not accept:
         return [_story("accept-empty", sid, "accept needs at least one line")]
-    for i, line in enumerate(accept, start=1):
-        if not isinstance(line, dict) or not isinstance(line.get("gwt"), str):
+    for i, item in enumerate(accept, start=1):
+        line = as_map(item)
+        gwt = None if line is None else line.get("gwt")
+        if line is None or not isinstance(gwt, str):
             problems.append(_story("gwt-missing", sid, f"accept line {i} has no gwt"))
             continue
-        if not _gwt_ok(line["gwt"]):
+        if not _gwt_ok(gwt):
             problems.append(_story("gwt-form", sid, f"accept line {i} is not Given / when / then"))
-        test = line.get("test")
         if data.get("status") == "built":
-            if not isinstance(test, str) or not test:
-                problems.append(_story("test-unnamed", sid, f"built, but accept line {i} names no test"))
-            elif corpus is not None and not _test_exists(test, corpus):
-                problems.append(_story("test-not-found", sid, f"test {test} not found in the test files"))
-    proof = data.get("proof")
-    if isinstance(proof, dict) and isinstance(proof.get("screen"), str):
-        screen = proof["screen"]
-        if "/" in screen and not (root / screen.split("#")[0]).exists():
-            problems.append(_story("proof-screen", sid, f"proof.screen {screen} not found"))
+            problems.extend(_test_problem(sid, line.get("test"), index, i))
+    proof = as_map(data.get("proof"))
+    screen = None if proof is None else proof.get("screen")
+    if isinstance(screen, str) and "/" in screen and not (root / screen.split("#")[0]).exists():
+        problems.append(_story("proof-screen", sid, f"proof.screen {screen} not found"))
     return problems
 
 
-def _check_entry(sid: str, lines: list[str], root: Path, corpus: str | None) -> list[Finding]:
+def _check_entry(
+    sid: str, lines: list[str], root: Path, index: tuple[set[str], set[str]] | None
+) -> list[Finding]:
     blocks = _blocks(lines)
     if len(blocks) != 1:
         return [_story("yaml-blocks", sid, f"{len(blocks)} yaml blocks, want 1")]
     try:
-        data = yaml.safe_load(blocks[0])
+        data = as_map(parse_yaml(blocks[0]))
     except yaml.YAMLError:
         return [_story("yaml-parse", sid, "yaml block does not parse")]
-    if not isinstance(data, dict):
+    if data is None:
         return [_story("yaml-mapping", sid, "yaml block is not a mapping")]
     problems = [_story("key-missing", sid, f"no {k}") for k in REQUIRED if k not in data]
     if data.get("id") != sid:
         problems.append(_story("id-mismatch", sid, f"block id {data.get('id')!r} differs from the heading"))
     if data.get("status") not in STATUSES:
         problems.append(_story("status", sid, f"status {data.get('status')!r} not in {', '.join(STATUSES)}"))
-    return problems + _check_accept(sid, data, root, corpus)
+    return problems + _check_accept(sid, data, root, index)
 
 
 def _index_ids(lines: list[str]) -> set[str]:
@@ -184,9 +246,9 @@ def check(root: Path) -> Result:
         return fail(NAME, f"{PAGE} has no `## US-n: <goal>` entries")
     problems = [_page("heading", f"heading '{t}' is not `<ID>: <goal>`, Index or Retired") for t in bad]
     built = any("status: built" in "\n".join(lines) for lines in entries.values())
-    corpus = _test_names(root) if built else None
+    tests = _test_index(root) if built else None
     for sid, lines in entries.items():
-        problems.extend(_check_entry(sid, lines, root, corpus))
+        problems.extend(_check_entry(sid, lines, root, tests))
     listed = _index_ids(index)
     if listed != set(entries):
         missing, extra = sorted(set(entries) - listed), sorted(listed - set(entries))

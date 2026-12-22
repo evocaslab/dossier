@@ -10,7 +10,7 @@ def _repo(root: Path, **files: str) -> Path:
     for name, text in files.items():
         path = root / name.replace("__", "/")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        _ = path.write_text(text, encoding="utf-8")
     return root
 
 
@@ -59,7 +59,7 @@ def test_clones_and_ignored_folders_are_not_read(tmp_path: Path) -> None:
         tmp_path,
         **{"AGENTS.md": "ok\n", ".gitignore": "out/\n", "out__AGENTS.md": bad, "sub__AGENTS.md": bad},
     )
-    _repo(repo, **{"sub__.git": "gitdir: elsewhere\n"})
+    _ = _repo(repo, **{"sub__.git": "gitdir: elsewhere\n"})
     assert [p.relative_to(repo).as_posix() for p in agents.agent_files(repo)] == ["AGENTS.md"]
 
 

@@ -19,6 +19,9 @@ runs:
   using: composite
   steps:
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        # Pinned: the action runs the same uv every time (bump with the setup-uv pin).
+        version: "0.13.17"
     - name: dossier
       shell: bash
       env:
@@ -37,4 +40,5 @@ runs:
           masthead-update) args=(masthead --write --root "$DOSSIER_ROOT") ;;
           *) echo "unknown mode '$DOSSIER_MODE' (check, masthead-check, masthead-update)" >&2; exit 2 ;;
         esac
-        uvx --from "$ACTION_PATH" dossier "${args[@]}"
+        # From the lock file of the pinned action checkout, not resolved at run time; the cwd stays the caller's repo.
+        uv run --locked --no-dev --project "$ACTION_PATH" dossier "${args[@]}"

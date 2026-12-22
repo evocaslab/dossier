@@ -17,13 +17,13 @@ _FULL = _HEAD + "Status: beta\n\n" + _USE + _LINKS
 
 def _repo(root: Path, readme: str, exempt: tuple[str, ...] = ()) -> Path:
     for page in ("WHY.md", "ARCHITECTURE.md", "CONTRIBUTING.md"):
-        (root / page).write_text("# page\n", encoding="utf-8")
+        _ = (root / page).write_text("# page\n", encoding="utf-8")
     parts = "".join(
         f"  {p}:\n    exempt: not needed\n" if p in exempt else f"  {p}:\n    present: [README.md]\n"
         for p in _PARTS
     )
-    (root / "dossier.yaml").write_text(f"schema: 1\nkind: cli\nparts:\n{parts}", encoding="utf-8")
-    (root / "README.md").write_text(readme, encoding="utf-8")
+    _ = (root / "dossier.yaml").write_text(f"schema: 1\nkind: cli\nparts:\n{parts}", encoding="utf-8")
+    _ = (root / "README.md").write_text(readme, encoding="utf-8")
     return root
 
 
@@ -32,7 +32,7 @@ def test_full_readme_is_ok(tmp_path: Path) -> None:
 
 
 def test_without_dossier_only_the_opening_is_checked(tmp_path: Path) -> None:
-    (tmp_path / "README.md").write_text(_HEAD, encoding="utf-8")
+    _ = (tmp_path / "README.md").write_text(_HEAD, encoding="utf-8")
     assert frontdoor.check(tmp_path).status is Status.OK
 
 

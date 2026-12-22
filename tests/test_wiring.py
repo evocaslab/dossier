@@ -21,7 +21,7 @@ def _files(root: Path, files: dict[str, str]) -> Path:
     for name, text in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        _ = path.write_text(text, encoding="utf-8")
     return root
 
 
@@ -174,13 +174,13 @@ def test_an_unwired_uses_badge_is_refused(tmp_path: Path) -> None:
     assert result.status is Status.FAIL
     assert "ommascore" in result.message
     with pytest.raises(masthead.UnearnedError):
-        masthead.write(root)
+        _ = masthead.write(root)
 
 
 def test_the_ommascore_badge_is_its_own_image(tmp_path: Path) -> None:
     ci = {".github/workflows/ci.yml": _workflow("dossier check | ommascore verdict")}
     root = _repo(tmp_path, "[ommascore]", ci)
-    masthead.write(root)
+    _ = masthead.write(root)
     assert "brand/badges/uses-ommascore.svg" in (root / "README.md").read_text(encoding="utf-8")
 
 

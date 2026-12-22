@@ -10,9 +10,11 @@ import yaml
 
 from dossier import NAME, PACKAGE, __version__, config, masthead, registry, scaffold
 from dossier.checks import CHECKS
-from dossier.model import Result, Status, exit_code
+from dossier.model import Result, Status, as_map, exit_code, parse_yaml
+from dossier.quickstart import run as run_quickstart
 
 JSON_SCHEMA_VERSION = 1
+ROOT_DEFAULT = Path()
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Check that a repo carries its dossier.")
 
 
@@ -24,10 +26,8 @@ class CheckFormat(StrEnum):
 
 def _version(value: bool) -> None:  # noqa: FBT001
     if value:
-        typer.echo(
-            f"{NAME} {__version__} ({PACKAGE}; {config.FILE_NAME} schema {config.SCHEMA}, "
-            f"json schema {JSON_SCHEMA_VERSION})"
-        )
+        schemas = f"{config.FILE_NAME} schema {config.SCHEMA}, json schema {JSON_SCHEMA_VERSION}"
+        typer.echo(f"{NAME} {__version__} ({PACKAGE}; {schemas})")
         raise typer.Exit
 
 
@@ -65,11 +65,11 @@ def _check_subject(root: Path) -> str:
     try:
         if not path.is_file():
             return fallback
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = as_map(parse_yaml(path.read_text(encoding="utf-8")))
     except (OSError, UnicodeError, yaml.YAMLError):
         return fallback
-    section = data.get("masthead") if isinstance(data, dict) else None
-    repo = section.get("repo") if isinstance(section, dict) else None
+    section = as_map(data.get("masthead")) if data is not None else None
+    repo = section.get("repo") if section is not None else None
     return repo if isinstance(repo, str) and repo.strip() else fallback
 
 
@@ -104,10 +104,13 @@ def check(
         str | None, typer.Argument(help=f"One check ({', '.join(CHECKS)}); default: all.")
     ] = None,
     *,
-    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
     as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output.")] = False,
     output_format: Annotated[
         CheckFormat | None, typer.Option("--format", help="Write check-result/1 JSON Lines.")
+    ] = None,
+    skip: Annotated[
+        list[str] | None, typer.Option("--skip", help="Do not run this check (repeatable).")
     ] = None,
 ) -> None:
     """Run the checks: one line each (ok, fail, unknown). Exit 0 all ok, 1 a fail, 2 an unknown."""
@@ -117,7 +120,14 @@ def check(
     if name is not None and name not in CHECKS:
         msg = f"unknown check '{name}'; choose from {', '.join(CHECKS)}"
         raise typer.BadParameter(msg, param_hint="NAME")
-    selected = [name] if name else list(CHECKS)
+    skipped = set(skip or ())
+    if unknown_names := sorted(skipped - set(CHECKS)):
+        msg = f"unknown check '{unknown_names[0]}'; choose from {', '.join(CHECKS)}"
+        raise typer.BadParameter(msg, param_hint="--skip")
+    if name in skipped:
+        msg = f"'{name}' is both named and skipped"
+        raise typer.BadParameter(msg, param_hint="--skip")
+    selected = [n for n in ([name] if name else CHECKS) if n not in skipped]
     root = root.resolve()
     results = [CHECKS[n](root) for n in selected]
     code = exit_code(results)
@@ -128,6 +138,9 @@ def check(
     else:
         for r in results:
             typer.echo(r.line())
+        for n in CHECKS:
+            if n in skipped:
+                typer.echo(f"skip    {n}: not run (--skip)")
     raise typer.Exit(code)
 
 
@@ -137,7 +150,7 @@ def new(  # noqa: PLR0913 (one keyword per CLI option)
         str, typer.Argument(help=f"Part to write: {', '.join(scaffold.PARTS)}.", show_default=False)
     ],
     *,
-    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
     slug: Annotated[
         str, typer.Option(help="Slug of a new decision record (part reasoning).")
     ] = "first-decision",
@@ -181,7 +194,7 @@ def new(  # noqa: PLR0913 (one keyword per CLI option)
 @app.command("masthead")
 def masthead_cmd(
     *,
-    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
     write: Annotated[
         bool, typer.Option("--write", help="Rewrite the README block instead of checking.")
     ] = False,
@@ -201,10 +214,21 @@ def masthead_cmd(
     raise typer.Exit(exit_code([result]))
 
 
+@app.command("quickstart")
+def quickstart_cmd(
+    *,
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
+) -> None:
+    """Run the README blocks marked `<!-- dossier:run -->` (CI). Exit 0 ok, 1 failed, 2 cannot tell."""
+    result = run_quickstart(root.resolve())
+    typer.echo(result.line())
+    raise typer.Exit(exit_code([result]))
+
+
 @app.command("registry")
 def registry_cmd(
     *,
-    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = Path(),
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
     write: Annotated[
         bool, typer.Option("--write", help=f"Write each {registry.COPY} instead of checking.")
     ] = False,
@@ -235,8 +259,9 @@ AGENT_HELP = """\
 dossier {version}: check that a repo carries the documents that explain it. No LLM, no network.
 
 COMMANDS
-  dossier check [NAME] [--root DIR] [--json | --format check-result]
+  dossier check [NAME] [--root DIR] [--skip CHECK]... [--json | --format check-result]
       Run all checks, or one: {checks}.
+      --skip leaves a check out (repeatable): it prints "skip" and does not change the exit code.
       Default: "<status> <check>: <message>" per check, status ok | fail | unknown.
       --format check-result emits one check-result/1 JSON record per line with the same exit codes.
   dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
@@ -247,6 +272,11 @@ COMMANDS
       of dossier.yaml (exit 1 on drift); --write rewrites it. Fields: logo, logo_dark, logo_animated, alt,
       height, tagline, repo, registry (pypi|crates|npm:<name>), badges (ci, version, license),
       uses (static "uses X" badges, only for checkers the repo runs), links [{{text, url}}], needs.
+  dossier quickstart [--root DIR]
+      Run, line by line in the repo root, each fenced shell block that follows a `<!-- dossier:run -->`
+      line in README.md. Opt-in, for a CI job in a clean checkout, never a commit hook. Unmarked blocks are
+      never run; a marked block must be safe to run (no sudo, no secrets). The first failing line fails
+      the run (exit 1) and is printed; no marked block is exit 2.
   dossier registry [--root DIR] [--write] [--live]
       Check that no README a package registry shows (the `readme` of a publishable Cargo.toml or
       pyproject.toml) has a relative link or image, and that each README.registry.md matches the README.md
