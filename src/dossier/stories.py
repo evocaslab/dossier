@@ -93,6 +93,7 @@ _RUST_TEST_ATTR = re.compile(r"#\[\s*(?:\w+::)*test\b")
 _SKIP_ATTR = re.compile(r"#\[\s*ignore\b|@pytest\.mark\.skip")
 _JS_CASE = re.compile(r"\b(?:it|test)(\.\w+)?\s*\(\s*(['\"`])(.+?)\2")
 _JS_SKIP = {".skip", ".todo"}
+_SHELL_DEF = re.compile(r"^[ \t]*(?:function[ \t]+([\w-]+)|([\w-]+)[ \t]*\(\))", re.MULTILINE)
 
 
 def _scan_defs(text: str, *, tests_only: bool) -> tuple[set[str], set[str]]:
@@ -124,6 +125,11 @@ def _scan_cases(text: str) -> tuple[set[str], set[str]]:
     return live, skipped
 
 
+def _scan_shell(text: str) -> tuple[set[str], set[str]]:
+    """Names of shell functions; shell has no skip marker, so none is skipped."""
+    return {m.group(1) or m.group(2) for m in _SHELL_DEF.finditer(text)}, set()
+
+
 def _test_index(root: Path) -> tuple[set[str], set[str]]:
     """Names of tests that run, and of tests that exist but are skipped or ignored.
 
@@ -138,7 +144,7 @@ def _test_index(root: Path) -> tuple[set[str], set[str]]:
             continue
         in_test_dir = any(part in _TEST_DIRS for part in path.relative_to(root).parts[:-1])
         is_test_file = bool(_TEST_FILE.search(path.name)) or (
-            in_test_dir and path.suffix in {".py", ".rs", ".ts", ".js"}
+            in_test_dir and path.suffix in {".py", ".rs", ".ts", ".js", ".sh"}
         )
         if not is_test_file and path.suffix != ".rs":
             continue
@@ -146,9 +152,12 @@ def _test_index(root: Path) -> tuple[set[str], set[str]]:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        found = [_scan_defs(text, tests_only=not is_test_file)]
-        if is_test_file:
-            found.append(_scan_cases(text))
+        if path.suffix == ".sh":
+            found = [_scan_shell(text)]
+        else:
+            found = [_scan_defs(text, tests_only=not is_test_file)]
+            if is_test_file:
+                found.append(_scan_cases(text))
         for lv, sk in found:
             live |= lv
             skipped |= sk

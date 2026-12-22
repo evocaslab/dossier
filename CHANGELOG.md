@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **Stories:** a `built` entry's test may be a shell function in a `*.sh` file of a test folder
+  (`name() {` or `function name {`).
 - **Contracts:** the declared version is also read from a manifest up to two folders down (`rust/Cargo.toml`,
   `app/ui/package.json`); the root still wins, hidden, `node_modules` and `target` folders are skipped.
 - **Stories:** `check stories` finds a `built` entry's test when it is a Rust fn marked `#[test]`, `#[tokio::test]` or
