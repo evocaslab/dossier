@@ -12,11 +12,11 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
   `README.md` reaches fails and is named. A folder part is reached when the folder or one of its files is linked;
   `AGENTS.md` and `LICENSE*` are exempt.
 
-## 0.4.0 - 2026-12-21
-
 - `dossier quickstart` (opt-in, for a CI job, never the commit hook) runs the README shell blocks marked
   `<!-- dossier:run -->` line by line; a failing line fails the run and is printed. Unmarked blocks are never run, and a
   marked block must be safe to run (no sudo, no secrets).
+
+## 0.4.0 - 2026-12-21
 
 - **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved
   (`TRADEMARKS.md`); `REUSE.toml` and `reuse lint` in the gate; `brand/` stays out of the sdist.
