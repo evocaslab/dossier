@@ -8,8 +8,8 @@ dossier checks that a repo carries the documents that explain it: the README fro
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/evocaslab/dossier/v0.3.0/brand/generated/lockup-en-dark.svg">
-  <img src="https://raw.githubusercontent.com/evocaslab/dossier/v0.3.0/brand/logo-full-en.svg" alt="dossier: an amber folder with a sheet and a check mark" height="64">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/evocaslab/dossier/v0.4.0/brand/generated/lockup-en-dark.svg">
+  <img src="https://raw.githubusercontent.com/evocaslab/dossier/v0.4.0/brand/logo-full-en.svg" alt="dossier: an amber folder with a sheet and a check mark" height="64">
 </picture>
 </p>
 
@@ -17,7 +17,7 @@ dossier checks that a repo carries the documents that explain it: the README fro
 
 [![CI](https://github.com/evocaslab/dossier/actions/workflows/ci.yml/badge.svg)](https://github.com/evocaslab/dossier/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/evocaslab/dossier)](https://github.com/evocaslab/dossier/blob/HEAD/LICENSE)
 
-[Changelog](https://github.com/evocaslab/dossier/blob/v0.3.0/CHANGELOG.md) · [Why](https://github.com/evocaslab/dossier/blob/v0.3.0/WHY.md)
+[Changelog](https://github.com/evocaslab/dossier/blob/v0.4.0/CHANGELOG.md) · [Why](https://github.com/evocaslab/dossier/blob/v0.4.0/WHY.md)
 
 Needs: `git`, `uv`, `just`
 
@@ -39,22 +39,30 @@ and every link between them are all present, current, and working. When a page
 is missing, broken, or past its review date, it points out the exact gap right
 away instead of letting the project's instructions quietly go stale.
 
-Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0.3.0/CHANGELOG.md)).
+Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0.4.0/CHANGELOG.md)).
 
 ## Install
 
 ```bash
-uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.3.0"
+uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.4.0"
 ```
 
 ## Use
 
 ```bash
-uvx --from git+https://github.com/evocaslab/dossier@v0.3.0 dossier check   # from any repo
+uvx --from git+https://github.com/evocaslab/dossier@v0.4.0 dossier check   # from any repo
 uvx --from . dossier check            # in a clone: all checks, one line each: ok / fail / unknown
 uvx --from . dossier check links --json
 uvx --from . dossier check --format check-result
 dossier --version                     # name, version, package and schemas
+```
+
+In a clone, this block is run by the `quickstart` job in CI (`dossier quickstart`):
+
+<!-- dossier:run -->
+```bash
+uv run dossier --version
+uv run dossier check links
 ```
 
 Exit 0 all ok, 1 a check failed, 2 a check could not tell (`unknown` is never a pass) or bad usage.
@@ -67,6 +75,7 @@ The commands (this block is printed by the CLI and checked by `generated:` below
 dossier check [NAME] [--root DIR] [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
+dossier quickstart [--root DIR]
 dossier registry [--root DIR] [--write] [--live]
 dossier agent-help [--commands]
 dossier --version
@@ -77,14 +86,14 @@ dossier --version
 `--format check-result` writes one check-result/1 JSON record per line with the same exit codes.
 Combining `--format` with `--json` is a usage error.
 
-As one self-contained file: copy [standalone/dossier.py](https://github.com/evocaslab/dossier/blob/v0.3.0/standalone/dossier.py) (pinned to this release's tag) into
+As one self-contained file: copy [standalone/dossier.py](https://github.com/evocaslab/dossier/blob/v0.4.0/standalone/dossier.py) (pinned to this release's tag) into
 any repo and run `uv run --script dossier.py check`.
 
 As a prek or pre-commit hook:
 
 ```yaml
 - repo: https://github.com/evocaslab/dossier
-  rev: v0.3.0
+  rev: v0.4.0
   hooks: [{id: dossier}]
 ```
 
@@ -112,8 +121,10 @@ parts:               # identity purpose reasoning design contract trust help age
     exempt: no brand yet
 ```
 
-Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output) and `boundaries: {cmd}`
-(an import-rule tool). Commands are lists of words, run without a shell; a missing tool is `unknown`.
+Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output), `boundaries: {cmd}`
+(an import-rule tool) and `drift: {max_commits: N}` (fail `dossier check drift` when a page's `rests_on:` globs saw
+more than `N` commits after the page's last commit; default warns only). Commands are lists of words, run without a
+shell; a missing tool is `unknown`.
 
 With `block: NAME` a `generated` entry compares only the lines between two marker lines of a page, for example a
 command list in a README. Each marker is on its own line, once; a missing marker fails.
@@ -133,10 +144,16 @@ Checks:
   (none for an exempt part; SECURITY and CONTRIBUTING may link the owner's `.github` repository).
 - `links`: relative links and anchors in README, ARCHITECTURE and `docs/`.
 - `dossier`: every part the kind requires is listed with existing paths, or exempt with a reason.
+- `reachable`: every file listed under `parts` is at most two Markdown or HTML links from `README.md`; a folder part
+  counts when the folder or one of its files is linked. `AGENTS.md` and `LICENSE*` are exempt (meant for agents and
+  hosting, not readers).
 - `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
 - `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
   for `built` entries, an exact Index and no reused retired id.
 - `freshness`: "Reviewed against the code on DATE" at most 90 days old; WHY.md `Checked on` dates at most 180.
+- `drift`: pages carrying `rests_on:` globs (YAML front matter or `<!-- rests_on: ... -->`) whose globs saw git
+  commits after the page's last commit, reporting the count and newest commit; warns by default, fails above
+  `drift.max_commits` in `dossier.yaml`.
 - `contracts`: CHANGELOG.md names the declared version; `generated:` files (or marked blocks) equal a fresh render.
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 - `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
@@ -153,6 +170,26 @@ Package registries resolve relative links against the wrong folder, or not at al
 every relative target made a URL of the release tag `v<version>` (images from the raw host). The repository comes from
 `masthead.repo` or the manifest's `repository`. `dossier check` fails when the copy is out of date, so a version bump
 rewrites it. `dossier registry --live` also asks those URLs (network) and fails on a dead one; run it after the tag.
+
+## The quick start, run
+
+`dossier quickstart` runs the README's own quick start so it cannot rot. Put `<!-- dossier:run -->` on the line
+directly above a fenced shell block; the command runs that block line by line in the repo root and fails on the first
+line that exits non-zero, printing the line and the end of its output. It is opt-in and meant for a CI job in a clean
+checkout, never for the commit hook (it runs real commands, with no network guard).
+
+````markdown
+<!-- dossier:run -->
+```bash
+uv sync
+uv run my-tool --version
+```
+````
+
+- An unmarked block is never run, and a marker inside another fenced block is only documentation.
+- A marked block must be safe to run in CI: no `sudo`, no secrets, nothing that deploys or deletes outside the checkout.
+- Comments, blank lines and a leading `$ ` are skipped; a trailing `\` joins lines; each line gets 300 seconds.
+- Exit 0 all lines passed, 1 a line failed, 2 no marked block or a marker with no shell block under it.
 
 ## The masthead
 
@@ -208,7 +245,7 @@ Writes templates that pass their own checks; keeps an existing file unless `--fo
 
 ## Use with AI agents
 
-The skill [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.3.0/skills/dossier/SKILL.md) tells an agent how to run the checks and fill the parts
+The skill [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.4.0/skills/dossier/SKILL.md) tells an agent how to run the checks and fill the parts
 (minimum tool version 0.1.0). Install it with `npx skills add evocaslab/dossier`. `dossier agent-help` prints the
 commands, flags, exit codes and the machine-readable formats on one plain-text page.
 
@@ -216,14 +253,14 @@ commands, flags, exit codes and the machine-readable formats on one plain-text p
 
 | Part | Where |
 | --- | --- |
-| Identity | [BRAND.md](https://github.com/evocaslab/dossier/blob/v0.3.0/BRAND.md), [brand/brand.yaml](https://github.com/evocaslab/dossier/blob/v0.3.0/brand/brand.yaml) |
-| Purpose | this README, [WHY.md](https://github.com/evocaslab/dossier/blob/v0.3.0/WHY.md) |
-| Reasoning | [docs/decisions/](https://github.com/evocaslab/dossier/blob/v0.3.0/docs/decisions) |
-| Design | [ARCHITECTURE.md](https://github.com/evocaslab/dossier/blob/v0.3.0/ARCHITECTURE.md), [docs/user-stories.md](https://github.com/evocaslab/dossier/blob/v0.3.0/docs/user-stories.md) |
-| Contract | [Use](#use), [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0.3.0/CHANGELOG.md) |
-| Trust | [SECURITY.md](https://github.com/evocaslab/dossier/blob/v0.3.0/SECURITY.md), [LICENSE](https://github.com/evocaslab/dossier/blob/v0.3.0/LICENSE) |
-| Help | [CONTRIBUTING.md](https://github.com/evocaslab/dossier/blob/v0.3.0/CONTRIBUTING.md) |
-| Agents | [AGENTS.md](https://github.com/evocaslab/dossier/blob/v0.3.0/AGENTS.md), [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.3.0/skills/dossier/SKILL.md) |
+| Identity | [BRAND.md](https://github.com/evocaslab/dossier/blob/v0.4.0/BRAND.md), [brand/brand.yaml](https://github.com/evocaslab/dossier/blob/v0.4.0/brand/brand.yaml) |
+| Purpose | this README, [WHY.md](https://github.com/evocaslab/dossier/blob/v0.4.0/WHY.md) |
+| Reasoning | [docs/decisions/](https://github.com/evocaslab/dossier/blob/v0.4.0/docs/decisions) |
+| Design | [ARCHITECTURE.md](https://github.com/evocaslab/dossier/blob/v0.4.0/ARCHITECTURE.md), [docs/user-stories.md](https://github.com/evocaslab/dossier/blob/v0.4.0/docs/user-stories.md) |
+| Contract | [Use](#use), [CHANGELOG.md](https://github.com/evocaslab/dossier/blob/v0.4.0/CHANGELOG.md) |
+| Trust | [SECURITY.md](https://github.com/evocaslab/dossier/blob/v0.4.0/SECURITY.md), [LICENSE](https://github.com/evocaslab/dossier/blob/v0.4.0/LICENSE) |
+| Help | [CONTRIBUTING.md](https://github.com/evocaslab/dossier/blob/v0.4.0/CONTRIBUTING.md) |
+| Agents | [AGENTS.md](https://github.com/evocaslab/dossier/blob/v0.4.0/AGENTS.md), [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.4.0/skills/dossier/SKILL.md) |
 
 ## Develop
 
@@ -238,13 +275,13 @@ CI runs the same recipe on every pull request:
 
 ## License
 
-Code and examples: licensed under either of the Apache License 2.0 ([LICENSE-APACHE](https://github.com/evocaslab/dossier/blob/v0.3.0/LICENSE-APACHE)) or the MIT
-license ([LICENSE-MIT](https://github.com/evocaslab/dossier/blob/v0.3.0/LICENSE-MIT)), at your option. Documentation: CC BY 4.0. The name and logo are not licensed;
-see [TRADEMARKS.md](https://github.com/evocaslab/dossier/blob/v0.3.0/TRADEMARKS.md). Contributions: [CONTRIBUTING.md](https://github.com/evocaslab/dossier/blob/v0.3.0/CONTRIBUTING.md).
+Code and examples: licensed under either of the Apache License 2.0 ([LICENSE-APACHE](https://github.com/evocaslab/dossier/blob/v0.4.0/LICENSE-APACHE)) or the MIT
+license ([LICENSE-MIT](https://github.com/evocaslab/dossier/blob/v0.4.0/LICENSE-MIT)), at your option. Documentation: CC BY 4.0. The name and logo are not licensed;
+see [TRADEMARKS.md](https://github.com/evocaslab/dossier/blob/v0.4.0/TRADEMARKS.md). Contributions: [CONTRIBUTING.md](https://github.com/evocaslab/dossier/blob/v0.4.0/CONTRIBUTING.md).
 
 ## Needs
 
-What this repo needs, by context, is declared in [needs.yaml](https://github.com/evocaslab/dossier/blob/v0.3.0/needs.yaml).
+What this repo needs, by context, is declared in [needs.yaml](https://github.com/evocaslab/dossier/blob/v0.4.0/needs.yaml).
 `uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
 
 <!-- needs:begin -->

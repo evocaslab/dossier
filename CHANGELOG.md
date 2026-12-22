@@ -7,6 +7,20 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 - **Needs link:** with `needs: true`, the `Needs:` line of the README block ends in `[all needs](docs/needs.md)` when that
   page exists; `dossier registry --write` makes it a tag URL in `README.registry.md`, and `check` fails on an older block.
 
+- **New check `drift`:** pages declaring `rests_on:` globs (in YAML front matter or a `<!-- rests_on: ... -->` comment)
+  are checked against git history for commits after the page's last commit, reporting count and newest commit. Warns by
+  default; set `drift: {max_commits: N}` in `dossier.yaml` to exit 1 above `N`. Shared matcher (`drift.parse_rests_on`,
+  `drift.commits_after`) can be reused by `decisions.py stale`.
+- **New check `reachable`:** a file listed under `parts` that no chain of at most two Markdown or HTML links from
+  `README.md` reaches fails and is named. A folder part is reached when the folder or one of its files is linked;
+  `AGENTS.md` and `LICENSE*` are exempt.
+
+- `dossier quickstart` (opt-in, for a CI job, never the commit hook) runs the README shell blocks marked
+  `<!-- dossier:run -->` line by line; a failing line fails the run and is printed. Unmarked blocks are never run, and a
+  marked block must be safe to run (no sudo, no secrets).
+
+## 0.4.0 - 2026-12-21
+
 - **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved
   (`TRADEMARKS.md`); `REUSE.toml` and `reuse lint` in the gate; `brand/` stays out of the sdist.
 
