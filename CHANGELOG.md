@@ -2,6 +2,22 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- **Action:** runs from `uv.lock` (`uv run --locked --no-dev`) with a pinned uv version, not a run-time `uvx`
+  resolution; CI runs the action on this repo (`uses: $/`, the same-repo form).
+- **New check `drift`:** pages declaring `rests_on:` globs (in YAML front matter or a `<!-- rests_on: ... -->` comment)
+  are checked against git history for commits after the page's last commit, reporting count and newest commit. Warns by
+  default; set `drift: {max_commits: N}` in `dossier.yaml` to exit 1 above `N`. Shared matcher (`drift.parse_rests_on`,
+  `drift.commits_after`) can be reused by `decisions.py stale`.
+- **New check `reachable`:** a file listed under `parts` that no chain of at most two Markdown or HTML links from
+  `README.md` reaches fails and is named. A folder part is reached when the folder or one of its files is linked;
+  `AGENTS.md` and `LICENSE*` are exempt.
+
+- `dossier quickstart` (opt-in, for a CI job, never the commit hook) runs the README shell blocks marked
+  `<!-- dossier:run -->` line by line; a failing line fails the run and is printed. Unmarked blocks are never run, and a
+  marked block must be safe to run (no sudo, no secrets).
+
 ## 0.4.0 - 2026-12-21
 
 - **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved

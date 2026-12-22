@@ -1,0 +1,252 @@
+"""`drift`: hand-written pages whose `rests_on:` globs saw later git commits.
+
+A page may declare the paths it depends on in YAML front matter (`rests_on: [...]`) or with a comment line
+(`<!-- rests_on: path/a, src/**/*.py -->`). Each declared page is checked against git history for commits
+after the page's last commit that touched a matching path.
+
+By default drift is a warning (`ok` with a warning message). Set `drift: {max_commits: N}` in `dossier.yaml`
+to fail (exit 1) when any page exceeds `N` commits behind. Missing `git` or a non-git directory returns
+`unknown`. The matcher helpers (`parse_rests_on`, `matches_glob`, `commits_after`) are designed to be reused
+by `decisions.py stale`.
+"""
+
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from dossier import config
+from dossier.model import Finding, Result, Status, as_list
+from dossier.util import front_matter, ok, rel, strip_fences, unknown
+
+NAME = "drift"
+TIMEOUT_S = 30
+_COMMENT_RESTS_ON = re.compile(r"<!--\s*rests_on\s*:\s*(.*?)\s*-->", re.IGNORECASE)
+
+
+class GitError(Exception):
+    """Git is missing, timed out or returned a non-zero exit status."""
+
+
+@dataclass(frozen=True)
+class PageDrift:
+    """Drift result for one committed page carrying `rests_on:` globs."""
+
+    path: str
+    globs: tuple[str, ...]
+    page_commit: str
+    count: int
+    newest_sha: str = ""
+    newest_subject: str = ""
+
+
+def _normalize_path(value: str) -> str:
+    text = value.strip().replace("\\", "/")
+    while text.startswith("./"):
+        text = text[2:]
+    return text.lstrip("/")
+
+
+def _glob_to_regex(pattern: str) -> re.Pattern[str]:
+    norm = _normalize_path(pattern)
+    if norm.endswith("/"):
+        norm += "**"
+    parts: list[str] = ["^"]
+    i = 0
+    length = len(norm)
+    while i < length:
+        if norm.startswith("**/", i):
+            parts.append("(?:.*/)?")
+            i += 3
+        elif norm.startswith("**", i):
+            parts.append(".*")
+            i += 2
+        elif norm[i] == "*":
+            parts.append("[^/]*")
+            i += 1
+        elif norm[i] == "?":
+            parts.append("[^/]")
+            i += 1
+        else:
+            parts.append(re.escape(norm[i]))
+            i += 1
+    parts.append("$")
+    return re.compile("".join(parts))
+
+
+def matches_glob(path: str, pattern: str) -> bool:
+    """Return True when POSIX `path` matches `pattern` (supports `*`, `?`, `**`, trailing `/`)."""
+    return _glob_to_regex(pattern).match(_normalize_path(path)) is not None
+
+
+def _dedupe(items: list[str]) -> tuple[str, ...]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for raw in items:
+        item = raw.strip()
+        if item and item not in seen:
+            seen.add(item)
+            out.append(item)
+    return tuple(out)
+
+
+def parse_rests_on(text: str) -> tuple[str, ...]:
+    """Extract `rests_on:` globs from YAML front matter and `<!-- rests_on: ... -->` comments."""
+    found: list[str] = []
+    meta, _ = front_matter(text)
+    if meta is not None and "rests_on" in meta:
+        value = meta["rests_on"]
+        if isinstance(value, str):
+            found.append(value)
+        elif (items := as_list(value)) is not None:
+            found.extend(item for item in items if isinstance(item, str))
+    for line in strip_fences(text):
+        for match in _COMMENT_RESTS_ON.finditer(line):
+            found.extend(str(match[1]).split(","))
+    return _dedupe(found)
+
+
+def _pages(root: Path) -> list[Path]:
+    files = [root / name for name in ("README.md", "WHY.md", "ARCHITECTURE.md") if (root / name).is_file()]
+    docs = root / "docs"
+    if docs.is_dir():
+        files.extend(sorted(docs.rglob("*.md")))
+    return files
+
+
+def _git_bin() -> str:
+    exe = shutil.which("git")
+    if exe is None:
+        msg = "git not installed"
+        raise GitError(msg)
+    return exe
+
+
+def _git(root: Path, git_exe: str, *args: str) -> str:
+    try:
+        run = subprocess.run(  # noqa: S603 - fixed git argv, no shell, timeout
+            [git_exe, *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_S,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        msg = f"git {args[0]} timed out after {TIMEOUT_S} s"
+        raise GitError(msg) from exc
+    if run.returncode != 0:
+        detail = (run.stderr or run.stdout).strip().splitlines()
+        msg = detail[0] if detail else f"git {args[0]} exited {run.returncode}"
+        raise GitError(msg)
+    return run.stdout
+
+
+def _parse_commits(log_output: str, prefix: str, globs: tuple[str, ...]) -> tuple[int, str, str]:
+    regexes = [_glob_to_regex(g) for g in globs]
+    count = 0
+    newest_sha = ""
+    newest_subject = ""
+    for chunk in log_output.split("\x1e"):
+        lines = [ln for ln in chunk.splitlines() if ln]
+        if not lines:
+            continue
+        sha, _, subject = lines[0].partition("\t")
+        matched = False
+        for raw_path in lines[1:]:
+            if prefix:
+                if not raw_path.startswith(prefix):
+                    continue
+                candidate = raw_path[len(prefix) :]
+            else:
+                candidate = raw_path
+            norm = _normalize_path(candidate)
+            if any(rx.match(norm) for rx in regexes):
+                matched = True
+                break
+        if matched:
+            count += 1
+            if count == 1:
+                newest_sha = sha
+                newest_subject = subject
+    return count, newest_sha, newest_subject
+
+
+def commits_after(
+    root: Path,
+    page: Path,
+    globs: tuple[str, ...],
+    *,
+    git_exe: str | None = None,
+    prefix: str | None = None,
+) -> PageDrift | None:
+    """Count commits after `page`'s last commit that touched any path matching `globs`.
+
+    Returns None when `page` has no commit yet. Raises `GitError` when git is missing or fails.
+    """
+    exe = git_exe or _git_bin()
+    show_prefix = _git(root, exe, "rev-parse", "--show-prefix").strip() if prefix is None else prefix
+    page_rel = _normalize_path(rel(root, page))
+    page_commit = _git(root, exe, "log", "-1", "--format=%H", "--", page_rel).strip()
+    if not page_commit:
+        return None
+    log_output = _git(root, exe, "log", f"{page_commit}..HEAD", "--format=%x1e%h%x09%s", "--name-only")
+    count, newest_sha, newest_subject = _parse_commits(log_output, show_prefix, globs)
+    return PageDrift(
+        path=page_rel,
+        globs=globs,
+        page_commit=page_commit,
+        count=count,
+        newest_sha=newest_sha,
+        newest_subject=newest_subject,
+    )
+
+
+def _format_drift(item: PageDrift) -> str:
+    label = f"{item.newest_sha} {item.newest_subject}".strip()
+    return f"{item.path}: {item.count} commit(s) (newest {label})"
+
+
+def check(root: Path) -> Result:
+    """Report pages whose `rests_on:` globs saw commits after the page's last commit."""
+    threshold: int | None = None
+    try:
+        loaded = config.load(root)
+        threshold = loaded.drift.max_commits if loaded.drift else None
+    except config.ConfigError as exc:
+        if (root / config.FILE_NAME).is_file():
+            return Result(NAME, Status.FAIL, f"{config.FILE_NAME}: {exc}")
+    declared: list[tuple[Path, tuple[str, ...]]] = []
+    for page in _pages(root):
+        globs = parse_rests_on(page.read_text(encoding="utf-8"))
+        if globs:
+            declared.append((page, globs))
+    if not declared:
+        return ok(NAME, "no pages declare rests_on:")
+    try:
+        exe = _git_bin()
+        prefix = _git(root, exe, "rev-parse", "--show-prefix").strip()
+        checked = [
+            item
+            for page, globs in declared
+            if (item := commits_after(root, page, globs, git_exe=exe, prefix=prefix)) is not None
+        ]
+    except GitError as exc:
+        return unknown(NAME, str(exc))
+    drifted = [item for item in checked if item.count > 0]
+    if threshold is not None:
+        over = [item for item in drifted if item.count > threshold]
+        if over:
+            findings = tuple(Finding(rule="drift", part=d.path, message=_format_drift(d)) for d in over)
+            detail = "; ".join(_format_drift(d) for d in over)
+            return Result(
+                NAME,
+                Status.FAIL,
+                f"{len(over)} page(s) drifted past max_commits {threshold}: {detail}",
+                findings,
+            )
+    if drifted:
+        detail = "; ".join(_format_drift(d) for d in drifted)
+        return ok(NAME, f"{len(checked)} page(s) checked; warning: {len(drifted)} drifted: {detail}")
+    return ok(NAME, f"{len(checked)} page(s) checked; no drift")

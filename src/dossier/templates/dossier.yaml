@@ -25,3 +25,5 @@ parts:
 #     cmd: [mytool, docs]
 # boundaries:           # the layering check `dossier check boundaries` runs
 #   cmd: [lint-imports]
+# drift:                # fail `dossier check drift` above N commits; omit to warn only
+#   max_commits: 5
