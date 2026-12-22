@@ -120,8 +120,10 @@ parts:               # identity purpose reasoning design contract trust help age
     exempt: no brand yet
 ```
 
-Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output) and `boundaries: {cmd}`
-(an import-rule tool). Commands are lists of words, run without a shell; a missing tool is `unknown`.
+Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output), `boundaries: {cmd}`
+(an import-rule tool) and `drift: {max_commits: N}` (fail `dossier check drift` when a page's `rests_on:` globs saw
+more than `N` commits after the page's last commit; default warns only). Commands are lists of words, run without a
+shell; a missing tool is `unknown`.
 
 With `block: NAME` a `generated` entry compares only the lines between two marker lines of a page, for example a
 command list in a README. Each marker is on its own line, once; a missing marker fails.
@@ -141,10 +143,16 @@ Checks:
   (none for an exempt part; SECURITY and CONTRIBUTING may link the owner's `.github` repository).
 - `links`: relative links and anchors in README, ARCHITECTURE and `docs/`.
 - `dossier`: every part the kind requires is listed with existing paths, or exempt with a reason.
+- `reachable`: every file listed under `parts` is at most two Markdown or HTML links from `README.md`; a folder part
+  counts when the folder or one of its files is linked. `AGENTS.md` and `LICENSE*` are exempt (meant for agents and
+  hosting, not readers).
 - `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
 - `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
   for `built` entries, an exact Index and no reused retired id.
 - `freshness`: "Reviewed against the code on DATE" at most 90 days old; WHY.md `Checked on` dates at most 180.
+- `drift`: pages carrying `rests_on:` globs (YAML front matter or `<!-- rests_on: ... -->`) whose globs saw git
+  commits after the page's last commit, reporting the count and newest commit; warns by default, fails above
+  `drift.max_commits` in `dossier.yaml`.
 - `contracts`: CHANGELOG.md names the declared version; `generated:` files (or marked blocks) equal a fresh render.
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 - `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.

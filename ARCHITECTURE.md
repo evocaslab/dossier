@@ -23,6 +23,8 @@ One Python package, `src/dossier/`, in layers (import-linter enforces them, `[to
 
 `front-door` is `frontdoor.py`; `links` and `dossier` live in `checks.py` itself.
 
+The `drift` check is `drift.py`, one of the checks layer.
+
 ## Invariants
 
 - A check never writes and never uses the network ([D-261124-deterministic-checks](docs/decisions/D-261124-deterministic-checks.md)).
