@@ -112,6 +112,19 @@ def test_stories_plain_fn_in_src_is_not_a_test(tmp_path: Path) -> None:
     assert "test helper not found" in result.message
 
 
+@pytest.mark.parametrize(
+    "head", ["test_01_installs() {", "function test_01_installs {", "function test_01_installs() {"]
+)
+def test_stories_shell_test_function_counts(head: str, tmp_path: Path) -> None:
+    root = _stories_repo(tmp_path, "test_01_installs", {"tests/run.sh": f"{head}\n  :\n}}\n"})
+    assert CHECKS["stories"](root).status is Status.OK
+
+
+def test_stories_shell_function_outside_tests_does_not_count(tmp_path: Path) -> None:
+    root = _stories_repo(tmp_path, "helper", {"scripts/run.sh": "helper() {\n  :\n}\n"})
+    assert CHECKS["stories"](root).status is Status.FAIL
+
+
 def test_stories_missing_fn_names_it(tmp_path: Path) -> None:
     root = _stories_repo(tmp_path, "no_such_fn", {"src/db.rs": _INLINE_RS})
     result = CHECKS["stories"](root)
