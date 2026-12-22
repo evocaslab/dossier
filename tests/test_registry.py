@@ -38,7 +38,7 @@ def test_every_link_form_is_found_and_code_is_skipped() -> None:
 
 def test_stale_copy_fails_and_write_repairs_it(tmp_path: Path) -> None:
     root = _repo(tmp_path, "pass")
-    (root / "README.md").write_text("# demo\n\n[new](docs/new.md)\n", encoding="utf-8")
+    _ = (root / "README.md").write_text("# demo\n\n[new](docs/new.md)\n", encoding="utf-8")
     assert "out of date" in registry.check(root).message
     assert registry.write(root) == (["README.registry.md"], [])
     assert registry.check(root).status is Status.OK
@@ -47,17 +47,15 @@ def test_stale_copy_fails_and_write_repairs_it(tmp_path: Path) -> None:
 
 def test_workspace_crates_and_maturin_share_one_copy(tmp_path: Path) -> None:
     root = _repo(tmp_path, "fail")
-    (root / "Cargo.toml").write_text(
+    _ = (root / "Cargo.toml").write_text(
         '[workspace.package]\nversion = "2.0.0"\nrepository = "https://github.com/acme/demo.git"\n',
         encoding="utf-8",
     )
     crate = root / "crates" / "demo"
-    (crate / "Cargo.toml").write_text(
-        '[package]\nname = "demo"\nversion.workspace = true\nrepository.workspace = true\n'
-        'readme = "../../README.registry.md"\n',
-        encoding="utf-8",
-    )
-    (crate / "pyproject.toml").write_text(
+    package = '[package]\nname = "demo"\nversion.workspace = true\nrepository.workspace = true\n'
+    readme = 'readme = "../../README.registry.md"\n'
+    _ = (crate / "Cargo.toml").write_text(f"{package}{readme}", encoding="utf-8")
+    _ = (crate / "pyproject.toml").write_text(
         '[project]\nname = "demo"\ndynamic = ["version"]\nreadme = "../../README.registry.md"\n',
         encoding="utf-8",
     )
@@ -68,8 +66,8 @@ def test_workspace_crates_and_maturin_share_one_copy(tmp_path: Path) -> None:
 
 
 def test_private_packages_are_not_published(tmp_path: Path) -> None:
-    (tmp_path / "README.md").write_text("[x](x.md)\n", encoding="utf-8")
-    (tmp_path / "Cargo.toml").write_text('[package]\nname = "a"\npublish = false\n', encoding="utf-8")
+    _ = (tmp_path / "README.md").write_text("[x](x.md)\n", encoding="utf-8")
+    _ = (tmp_path / "Cargo.toml").write_text('[package]\nname = "a"\npublish = false\n', encoding="utf-8")
     assert registry.check(tmp_path).status is Status.OK
 
 
@@ -93,14 +91,16 @@ def test_cli_write_then_check(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("readme", ["", "readme = false\n"])
 def test_cargo_without_readme_is_skipped(tmp_path: Path, readme: str) -> None:
-    (tmp_path / "Cargo.toml").write_text(f'[package]\nname = "a"\n{readme}', encoding="utf-8")
+    _ = (tmp_path / "Cargo.toml").write_text(f'[package]\nname = "a"\n{readme}', encoding="utf-8")
     if readme:
-        (tmp_path / "README.md").write_text("[x](x.md)\n", encoding="utf-8")
+        _ = (tmp_path / "README.md").write_text("[x](x.md)\n", encoding="utf-8")
     assert registry.check(tmp_path).message == "no publishable package with a README"
 
 
 def test_explicit_missing_cargo_readme_is_reported(tmp_path: Path) -> None:
-    (tmp_path / "Cargo.toml").write_text('[package]\nname = "a"\nreadme = "missing.md"\n', encoding="utf-8")
+    _ = (tmp_path / "Cargo.toml").write_text(
+        '[package]\nname = "a"\nreadme = "missing.md"\n', encoding="utf-8"
+    )
     assert "missing.md: named as `readme` but not found" in registry.check(tmp_path).message
 
 
@@ -113,15 +113,15 @@ def test_explicit_missing_cargo_readme_is_reported(tmp_path: Path) -> None:
     ],
 )
 def test_python_projects_without_published_readme_are_skipped(tmp_path: Path, project: str) -> None:
-    (tmp_path / "pyproject.toml").write_text(project, encoding="utf-8")
+    _ = (tmp_path / "pyproject.toml").write_text(project, encoding="utf-8")
     assert registry.packages(tmp_path) == []
 
 
 def test_python_readme_file_and_masthead_repository(tmp_path: Path) -> None:
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "a"\nreadme = {file = "intro.md"}\n', encoding="utf-8"
     )
-    (tmp_path / "dossier.yaml").write_text(
+    _ = (tmp_path / "dossier.yaml").write_text(
         "schema: 1\nkind: cli\nparts: {}\nmasthead:\n  logo: logo.svg\n  repo: acme/demo\n",
         encoding="utf-8",
     )
@@ -136,7 +136,7 @@ def test_manifest_discovery_skips_hidden_and_build_dirs(tmp_path: Path) -> None:
     for name in (".hidden", "build"):
         folder = tmp_path / name
         folder.mkdir()
-        (folder / "pyproject.toml").write_text(
+        _ = (folder / "pyproject.toml").write_text(
             '[project]\nname = "a"\nreadme = "README.md"\n', encoding="utf-8"
         )
     assert registry.packages(tmp_path) == []
@@ -150,7 +150,7 @@ def test_render_preserves_code_and_non_rewritable_targets(tmp_path: Path) -> Non
         "`[inline](example.md)` [docs](guide.md)\n"
         '<img srcset="small.svg 1x , , large.svg 2x">\n'
     )
-    source.write_text(text, encoding="utf-8")
+    _ = source.write_text(text, encoding="utf-8")
     github = "https://github.com/acme/demo/blob/v1"
     raw = "https://raw.githubusercontent.com/acme/demo/v1"
     expected = text.replace("](guide.md)", f"]({github}/guide.md)").replace(
@@ -167,11 +167,9 @@ def test_copy_needs_source(tmp_path: Path) -> None:
 
 def test_copy_rejects_conflicting_packages(tmp_path: Path) -> None:
     root = _repo(tmp_path, "pass")
-    (root / "Cargo.toml").write_text(
-        '[package]\nname = "a"\nversion = "2.0.0"\nreadme = "README.registry.md"\n'
-        'repository = "https://github.com/acme/demo"\n',
-        encoding="utf-8",
-    )
+    package = '[package]\nname = "a"\nversion = "2.0.0"\nreadme = "README.registry.md"\n'
+    repository = 'repository = "https://github.com/acme/demo"\n'
+    _ = (root / "Cargo.toml").write_text(f"{package}{repository}", encoding="utf-8")
     assert registry.write(root) == ([], ["README.registry.md: its packages differ in version or repository"])
 
 
@@ -181,7 +179,7 @@ def test_copy_rejects_conflicting_packages(tmp_path: Path) -> None:
 )
 def test_copy_requires_version_and_repository(tmp_path: Path, metadata: str) -> None:
     root = _repo(tmp_path, "pass")
-    (root / "pyproject.toml").write_text(
+    _ = (root / "pyproject.toml").write_text(
         f'[project]\nname = "demo"\nreadme = "README.registry.md"\n{metadata}', encoding="utf-8"
     )
     assert registry.write(root) == (
@@ -194,10 +192,10 @@ def test_probe_skips_missing_readmes_and_unknown_repositories(tmp_path: Path) ->
     root = _repo(tmp_path, "pass")
     folder = root / "other"
     folder.mkdir()
-    (folder / "pyproject.toml").write_text(
+    _ = (folder / "pyproject.toml").write_text(
         '[project]\nname = "other"\nreadme = "README.md"\n', encoding="utf-8"
     )
-    (folder / "README.md").write_text("[x](https://github.com//unknown)\n", encoding="utf-8")
+    _ = (folder / "README.md").write_text("[x](https://github.com//unknown)\n", encoding="utf-8")
     (root / "README.registry.md").unlink()
 
     def status(url: str) -> int:
@@ -211,7 +209,7 @@ def test_probe_filters_and_deduplicates_urls(tmp_path: Path) -> None:
     readme = root / "README.registry.md"
     text = readme.read_text(encoding="utf-8")
     doc = "https://github.com/acme/demo/blob/v1.0.0/WHY.md"
-    readme.write_text(
+    _ = readme.write_text(
         f"{text}\n[repeat]({doc}#b) [other](https://github.com/acme/demo-other/blob/main/WHY.md)\n",
         encoding="utf-8",
     )

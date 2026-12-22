@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from dossier import config
-from dossier.model import Finding, Result, Status
+from dossier.model import Finding, Result, Status, as_list
 from dossier.util import front_matter, ok, rel, strip_fences, unknown
 
 NAME = "drift"
@@ -99,11 +99,11 @@ def parse_rests_on(text: str) -> tuple[str, ...]:
         value = meta["rests_on"]
         if isinstance(value, str):
             found.append(value)
-        elif isinstance(value, list):
-            found.extend(item for item in value if isinstance(item, str))
+        elif (items := as_list(value)) is not None:
+            found.extend(item for item in items if isinstance(item, str))
     for line in strip_fences(text):
-        for match in _COMMENT_RESTS_ON.findall(line):
-            found.extend(match.split(","))
+        for match in _COMMENT_RESTS_ON.finditer(line):
+            found.extend(str(match[1]).split(","))
     return _dedupe(found)
 
 

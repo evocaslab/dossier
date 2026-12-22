@@ -69,7 +69,8 @@ def check(root: Path) -> Result:
     for path in _files(root):
         text = path.read_text(encoding="utf-8")
         name = rel(root, path)
-        for found in _REVIEWED.findall(text):
+        reviewed: list[str] = _REVIEWED.findall(text)
+        for found in reviewed:
             seen += 1
             problems.append(_age_problem(f"{name} reviewed", found, REVIEW_DAYS, now))
         if path.name == "WHY.md":

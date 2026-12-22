@@ -2,6 +2,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import pytest
 from typer.testing import CliRunner
@@ -29,9 +30,9 @@ def _git(repo: Path, *args: str) -> str:
 def _init_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
     repo.mkdir()
-    _git(repo, "init", "-b", "main")
-    _git(repo, "config", "user.email", "test@example.com")
-    _git(repo, "config", "user.name", "Test")
+    _ = _git(repo, "init", "-b", "main")
+    _ = _git(repo, "config", "user.email", "test@example.com")
+    _ = _git(repo, "config", "user.name", "Test")
     return repo
 
 
@@ -39,9 +40,9 @@ def _commit(repo: Path, files: dict[str, str], message: str) -> str:
     for name, content in files.items():
         target = repo / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
-    _git(repo, "add", ".")
-    _git(repo, "commit", "-m", message)
+        _ = target.write_text(content, encoding="utf-8")
+    _ = _git(repo, "add", ".")
+    _ = _git(repo, "commit", "-m", message)
     return _git(repo, "rev-parse", "--short", "HEAD")
 
 
@@ -84,7 +85,7 @@ def test_matches_glob(path: str, pattern: str, *, expected: bool) -> None:
 
 def test_drift_hit_warns_by_default_with_count_and_newest_commit(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
-    _commit(
+    _ = _commit(
         repo,
         {
             "ARCHITECTURE.md": "# Arch\n\n<!-- rests_on: src/**/*.py -->\n",
@@ -92,8 +93,8 @@ def test_drift_hit_warns_by_default_with_count_and_newest_commit(tmp_path: Path)
         },
         "initial arch",
     )
-    _commit(repo, {"src/core.py": "x = 2\n"}, "first core change")
-    _commit(repo, {"notes.txt": "unrelated\n"}, "unrelated note")
+    _ = _commit(repo, {"src/core.py": "x = 2\n"}, "first core change")
+    _ = _commit(repo, {"notes.txt": "unrelated\n"}, "unrelated note")
     newest = _commit(repo, {"src/pkg/helper.py": "y = 3\n"}, "add helper")
 
     result = drift.check(repo)
@@ -105,7 +106,7 @@ def test_drift_hit_warns_by_default_with_count_and_newest_commit(tmp_path: Path)
 
 def test_drift_hit_fails_above_threshold_and_emits_finding(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
-    _commit(
+    _ = _commit(
         repo,
         {
             "dossier.yaml": "schema: 1\nkind: cli\nparts: {}\ndrift:\n  max_commits: 1\n",
@@ -114,21 +115,22 @@ def test_drift_hit_fails_above_threshold_and_emits_finding(tmp_path: Path) -> No
         },
         "init",
     )
-    _commit(repo, {"src/app.py": "v = 2\n"}, "bump 2")
+    _ = _commit(repo, {"src/app.py": "v = 2\n"}, "bump 2")
     newest = _commit(repo, {"src/app.py": "v = 3\n"}, "bump 3")
 
     cli_res = runner.invoke(app, ["check", "drift", "--root", str(repo), "--format", "check-result"])
     assert cli_res.exit_code == 1
-    record = json.loads(cli_res.stdout.strip())
+    record = cast("dict[str, object]", json.loads(cli_res.stdout.strip()))
     assert record["check"] == "drift.drift"
     assert record["part"] == {"kind": "file", "id": "ARCHITECTURE.md"}
-    assert "2 commit(s)" in record["evidence"]
-    assert newest in record["evidence"]
+    evidence = str(record["evidence"])
+    assert "2 commit(s)" in evidence
+    assert newest in evidence
 
 
 def test_drift_miss_when_only_unrelated_files_change(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
-    _commit(
+    _ = _commit(
         repo,
         {
             "ARCHITECTURE.md": "# Arch\n\n<!-- rests_on: src/core.py -->\n",
@@ -136,7 +138,7 @@ def test_drift_miss_when_only_unrelated_files_change(tmp_path: Path) -> None:
         },
         "init",
     )
-    _commit(repo, {"src/other.py": "y = 1\n"}, "touch other file")
+    _ = _commit(repo, {"src/other.py": "y = 1\n"}, "touch other file")
 
     result = drift.check(repo)
     assert result.status is Status.OK
@@ -146,8 +148,8 @@ def test_drift_miss_when_only_unrelated_files_change(tmp_path: Path) -> None:
 
 def test_drift_page_without_rests_on_is_skipped(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
-    _commit(repo, {"ARCHITECTURE.md": "# Arch\n", "src/core.py": "x = 1\n"}, "init")
-    _commit(repo, {"src/core.py": "x = 2\n"}, "change")
+    _ = _commit(repo, {"ARCHITECTURE.md": "# Arch\n", "src/core.py": "x = 1\n"}, "init")
+    _ = _commit(repo, {"src/core.py": "x = 2\n"}, "change")
 
     result = drift.check(repo)
     assert result.status is Status.OK
@@ -156,7 +158,7 @@ def test_drift_page_without_rests_on_is_skipped(tmp_path: Path) -> None:
 
 def test_drift_commits_after_shared_matcher(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
-    _commit(
+    _ = _commit(
         repo,
         {
             "docs/decisions/D-261124-example.md": "---\nrests_on: [src/a.py]\n---\n# D\n",
@@ -174,7 +176,7 @@ def test_drift_commits_after_shared_matcher(tmp_path: Path) -> None:
 
 
 def test_drift_not_a_git_repo_is_unknown(tmp_path: Path) -> None:
-    (tmp_path / "ARCHITECTURE.md").write_text("# Arch\n<!-- rests_on: src/ -->\n", encoding="utf-8")
+    _ = (tmp_path / "ARCHITECTURE.md").write_text("# Arch\n<!-- rests_on: src/ -->\n", encoding="utf-8")
     result = drift.check(tmp_path)
     assert result.status is Status.UNKNOWN
 
@@ -183,6 +185,6 @@ def test_drift_not_a_git_repo_is_unknown(tmp_path: Path) -> None:
     "raw", ["drift: bad\n", "drift:\n  max_commits: -1\n", "drift:\n  max_commits: true\n"]
 )
 def test_bad_drift_config_raises(tmp_path: Path, raw: str) -> None:
-    (tmp_path / "dossier.yaml").write_text(f"schema: 1\nkind: cli\nparts: {{}}\n{raw}", encoding="utf-8")
+    _ = (tmp_path / "dossier.yaml").write_text(f"schema: 1\nkind: cli\nparts: {{}}\n{raw}", encoding="utf-8")
     with pytest.raises(config.ConfigError, match="drift"):
-        config.load(tmp_path)
+        _ = config.load(tmp_path)

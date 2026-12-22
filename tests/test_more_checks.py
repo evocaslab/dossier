@@ -10,10 +10,29 @@ from typer.testing import CliRunner
 from dossier import __version__, freshness, scaffold
 from dossier.checks import CHECKS
 from dossier.cli import app
-from dossier.model import Status
+from dossier.model import Status, as_list, as_map, parse_json
 
 FIXTURES = Path(__file__).parent / "fixtures"
 runner = CliRunner()
+
+
+def _row(value: object) -> dict[str, object]:
+    """Return a parsed JSON value that must be an object."""
+    mapping = as_map(value)
+    assert mapping is not None
+    return {str(k): v for k, v in mapping.items()}
+
+
+def _obj(text: str) -> dict[str, object]:
+    """Parse JSON text that must be an object."""
+    return _row(parse_json(text))
+
+
+def _rows(value: object) -> list[dict[str, object]]:
+    """Return a parsed JSON list of objects."""
+    items = as_list(value)
+    assert items is not None
+    return [_row(item) for item in items]
 
 
 @pytest.fixture(autouse=True)
@@ -43,14 +62,17 @@ def test_stories_fail_names_each_problem() -> None:
 def test_stories_bad_gwt_and_two_blocks(tmp_path: Path) -> None:
     page = tmp_path / "docs" / "user-stories.md"
     page.parent.mkdir()
-    page.write_text(
-        "# S\n\n## Index\n\n| Id | Goal |\n| --- | --- |\n| US-1 | g |\n\n## US-1: g\n\n"
-        "```yaml\nid: US-1\nactor: a\ngoal: g\nstatus: planned\naccept:\n  - gwt: it works\n```\n\n"
-        "```yaml\nid: US-1\n```\n",
+    index = "# S\n\n## Index\n\n| Id | Goal |\n| --- | --- |\n| US-1 | g |\n\n## US-1: g\n\n"
+    block = "```yaml\nid: US-1\nactor: a\ngoal: g\nstatus: planned\naccept:\n  - gwt: it works\n```\n\n"
+    dup = "```yaml\nid: US-1\n```\n"
+    _ = page.write_text(
+        f"{index}{block}{dup}",
         encoding="utf-8",
     )
     assert "2 yaml blocks" in CHECKS["stories"](tmp_path).message
-    page.write_text(page.read_text(encoding="utf-8").split("\n\n```yaml\nid: US-1\n```")[0], encoding="utf-8")
+    _ = page.write_text(
+        page.read_text(encoding="utf-8").split("\n\n```yaml\nid: US-1\n```")[0], encoding="utf-8"
+    )
     result = CHECKS["stories"](tmp_path)
     assert result.status is Status.FAIL
     assert "not Given / when / then" in result.message
@@ -74,11 +96,9 @@ def test_empty_repo_is_unknown(name: str, tmp_path: Path) -> None:
 
 
 def test_missing_tool_is_unknown(tmp_path: Path) -> None:
-    (tmp_path / "dossier.yaml").write_text(
-        "schema: 1\nkind: cli\nparts: {}\nboundaries:\n  cmd: [no-such-tool-xyz]\n"
-        "generated:\n  - path: a.txt\n    cmd: [no-such-tool-xyz]\n",
-        encoding="utf-8",
-    )
+    boundaries = "schema: 1\nkind: cli\nparts: {}\nboundaries:\n  cmd: [no-such-tool-xyz]\n"
+    generated = "generated:\n  - path: a.txt\n    cmd: [no-such-tool-xyz]\n"
+    _ = (tmp_path / "dossier.yaml").write_text(f"{boundaries}{generated}", encoding="utf-8")
     assert CHECKS["boundaries"](tmp_path).status is Status.UNKNOWN
     assert CHECKS["contracts"](tmp_path).status is Status.UNKNOWN
 
@@ -96,7 +116,7 @@ def test_new_writes_then_keeps(part: str, tmp_path: Path) -> None:
 
 
 def test_new_reasoning_uses_slug_and_passes(tmp_path: Path) -> None:
-    runner.invoke(app, ["new", "reasoning", "--root", str(tmp_path), "--slug", "pick-yaml"])
+    _ = runner.invoke(app, ["new", "reasoning", "--root", str(tmp_path), "--slug", "pick-yaml"])
     assert (tmp_path / "docs" / "decisions" / "D-261125-pick-yaml.md").is_file()
     assert CHECKS["decisions"](tmp_path).status is Status.OK
 
@@ -104,15 +124,15 @@ def test_new_reasoning_uses_slug_and_passes(tmp_path: Path) -> None:
 def test_new_dry_run_writes_nothing_and_json(tmp_path: Path) -> None:
     dry = runner.invoke(app, ["new", "design", "--root", str(tmp_path), "--dry-run", "--json"])
     assert dry.exit_code == 0, dry.output
-    data = json.loads(dry.output)
+    data = _obj(dry.output)
     assert data["schema_version"] == 1
     assert data["dry_run"] is True
-    assert [f["action"] for f in data["files"]] == ["would write", "would write"]
+    assert [f["action"] for f in _rows(data["files"])] == ["would write", "would write"]
     assert not any(tmp_path.iterdir())
-    runner.invoke(app, ["new", "design", "--root", str(tmp_path)])
-    kept = json.loads(runner.invoke(app, ["new", "design", "--root", str(tmp_path), "--json"]).output)
+    _ = runner.invoke(app, ["new", "design", "--root", str(tmp_path)])
+    kept = _obj(runner.invoke(app, ["new", "design", "--root", str(tmp_path), "--json"]).output)
     assert kept["exit_code"] == 1
-    assert {f["action"] for f in kept["files"]} == {"kept"}
+    assert {f["action"] for f in _rows(kept["files"])} == {"kept"}
 
 
 def test_agent_help_lists_commands_exit_codes_and_json() -> None:
@@ -136,23 +156,21 @@ def test_new_refuses_untemplated_part(part: str, tmp_path: Path) -> None:
 
 def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
     """The installed tool, as a subprocess, in a repo with no HQ files: templates pass their own checks."""
-    (tmp_path / "README.md").write_text(
-        "# demo\n\nDemo is a small tool that prints a greeting for the user.\n\nStatus: experimental\n\n"
-        "## Quick start\n\n```bash\ndemo\n```\n\n"
-        "[Why](WHY.md) [Design](ARCHITECTURE.md) [Security](SECURITY.md) [Help](CONTRIBUTING.md)\n",
-        encoding="utf-8",
-    )
-    (tmp_path / "pyproject.toml").write_text(
+    intro = "# demo\n\nDemo is a small tool that prints a greeting for the user.\n\nStatus: experimental\n\n"
+    quick = "## Quick start\n\n```bash\ndemo\n```\n\n"
+    links = "[Why](WHY.md) [Design](ARCHITECTURE.md) [Security](SECURITY.md) [Help](CONTRIBUTING.md)\n"
+    _ = (tmp_path / "README.md").write_text(f"{intro}{quick}{links}", encoding="utf-8")
+    _ = (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "demo"\nversion = "0.3.0"\n', encoding="utf-8"
     )
     tool = [sys.executable, "-m", "dossier"]
     for part in scaffold.PARTS:
-        subprocess.run([*tool, "new", part], cwd=tmp_path, check=True, capture_output=True)  # noqa: S603
+        _ = subprocess.run([*tool, "new", part], cwd=tmp_path, check=True, capture_output=True)  # noqa: S603
     run = subprocess.run(  # noqa: S603
         [*tool, "check", "--json"], cwd=tmp_path, capture_output=True, text=True, check=False
     )
-    data = json.loads(run.stdout)
-    status = {r["check"]: r["status"] for r in data["results"]}
+    data = _obj(run.stdout)
+    status = {r["check"]: r["status"] for r in _rows(data["results"])}
     assert status.pop("boundaries") == "unknown"
     assert set(status.values()) == {"ok"}, data["results"]
     assert run.returncode == 2
@@ -160,14 +178,12 @@ def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
 
 def _block_repo(root: Path, page: str) -> str:
     python = json.dumps(sys.executable)
-    (root / "dossier.yaml").write_text(
-        "schema: 1\nkind: cli\nparts: {}\ngenerated:\n"
-        f"  - path: README.md\n    block: list\n    cmd: [{python}, -c, \"print('- a')\"]\n",
-        encoding="utf-8",
-    )
-    (root / "README.md").write_text(page, encoding="utf-8")
-    (root / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
-    (root / "CHANGELOG.md").write_text("## 1.0.0\n", encoding="utf-8")
+    head = "schema: 1\nkind: cli\nparts: {}\ngenerated:\n"
+    entry = f"  - path: README.md\n    block: list\n    cmd: [{python}, -c, \"print('- a')\"]\n"
+    _ = (root / "dossier.yaml").write_text(f"{head}{entry}", encoding="utf-8")
+    _ = (root / "README.md").write_text(page, encoding="utf-8")
+    _ = (root / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
+    _ = (root / "CHANGELOG.md").write_text("## 1.0.0\n", encoding="utf-8")
     return CHECKS["contracts"](root).line()
 
 
@@ -195,7 +211,7 @@ def test_generated_block_missing_marker_fails(page: str, tmp_path: Path) -> None
 
 
 def test_generated_block_name_is_validated(tmp_path: Path) -> None:
-    (tmp_path / "dossier.yaml").write_text(
+    _ = (tmp_path / "dossier.yaml").write_text(
         "schema: 1\nkind: cli\nparts: {}\ngenerated:\n  - {path: a, block: 'A b', cmd: [x]}\n",
         encoding="utf-8",
     )

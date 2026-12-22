@@ -12,7 +12,7 @@ MARK = quickstart.MARKER
 
 
 def _readme(tmp_path: Path, text: str) -> Path:
-    (tmp_path / "README.md").write_text(text, encoding="utf-8")
+    _ = (tmp_path / "README.md").write_text(text, encoding="utf-8")
     return tmp_path
 
 
@@ -43,17 +43,17 @@ def test_blank_line_between_marker_and_fence_is_fine() -> None:
 
 def test_marker_without_a_block_is_an_error() -> None:
     with pytest.raises(quickstart.QuickstartError, match="line 1"):
-        quickstart.parse(f"{MARK}\nplain text\n")
+        _ = quickstart.parse(f"{MARK}\nplain text\n")
 
 
 def test_non_shell_block_is_an_error() -> None:
     with pytest.raises(quickstart.QuickstartError, match="shell"):
-        quickstart.parse(f"{MARK}\n```python\nprint(1)\n```\n")
+        _ = quickstart.parse(f"{MARK}\n```python\nprint(1)\n```\n")
 
 
 def test_unclosed_block_is_an_error() -> None:
     with pytest.raises(quickstart.QuickstartError, match="never closed"):
-        quickstart.parse(f"{MARK}\n```bash\ntrue\n")
+        _ = quickstart.parse(f"{MARK}\n```bash\ntrue\n")
 
 
 def test_run_ok(tmp_path: Path) -> None:
@@ -101,5 +101,5 @@ def test_cli_exit_codes(tmp_path: Path) -> None:
     out = runner.invoke(app, ["quickstart", "--root", str(root)])
     assert out.exit_code == 1
     assert "exit 1" in out.output
-    (root / "README.md").write_text(f"{MARK}\n```bash\ntrue\n```\n", encoding="utf-8")
+    _ = (root / "README.md").write_text(f"{MARK}\n```bash\ntrue\n```\n", encoding="utf-8")
     assert runner.invoke(app, ["quickstart", "--root", str(root)]).exit_code == 0
