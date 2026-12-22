@@ -78,6 +78,66 @@ def test_stories_bad_gwt_and_two_blocks(tmp_path: Path) -> None:
     assert "not Given / when / then" in result.message
 
 
+def _stories_repo(root: Path, test: str, files: dict[str, str]) -> Path:
+    page = root / "docs" / "user-stories.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        "# S\n\n## Index\n\n| Id | Goal |\n| --- | --- |\n| US-1 | g |\n\n## US-1: g\n\n"
+        "```yaml\nid: US-1\nactor: a\ngoal: g\nstatus: built\naccept:\n"
+        f"  - gwt: Given x, when y, then z.\n    test: {test}\n```\n",
+        encoding="utf-8",
+    )
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    return root
+
+
+_INLINE_RS = "#[cfg(test)]\nmod t {\n    #[sqlx::test]\n    async fn stores_row(pool: Pool) {}\n}\n"
+
+
+def test_stories_inline_sqlx_test_in_src_passes(tmp_path: Path) -> None:
+    root = _stories_repo(tmp_path, "stores_row", {"src/db.rs": _INLINE_RS})
+    assert CHECKS["stories"](root).status is Status.OK
+
+
+@pytest.mark.parametrize("attr", ["#[test]", "#[tokio::test]", '#[tokio::test(flavor = "multi_thread")]'])
+def test_stories_rust_test_attributes_count(attr: str, tmp_path: Path) -> None:
+    root = _stories_repo(tmp_path, "works", {"src/lib.rs": f"{attr}\nfn works() {{}}\n"})
+    assert CHECKS["stories"](root).status is Status.OK
+
+
+def test_stories_plain_fn_in_src_is_not_a_test(tmp_path: Path) -> None:
+    root = _stories_repo(tmp_path, "helper", {"src/lib.rs": "fn helper() {}\n"})
+    result = CHECKS["stories"](root)
+    assert result.status is Status.FAIL
+    assert "test helper not found" in result.message
+
+
+def test_stories_missing_fn_names_it(tmp_path: Path) -> None:
+    root = _stories_repo(tmp_path, "no_such_fn", {"src/db.rs": _INLINE_RS})
+    result = CHECKS["stories"](root)
+    assert result.status is Status.FAIL
+    assert "test no_such_fn not found" in result.message
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("src/a.rs", "#[test]\n#[ignore]\nfn skipped_one() {}\n"),
+        ("src/a.rs", '#[sqlx::test]\n#[ignore = "slow"]\nasync fn skipped_one() {}\n'),
+        ("tests/test_a.py", "import pytest\n\n@pytest.mark.skip(reason='x')\ndef skipped_one():\n    pass\n"),
+        ("tests/a.test.ts", "it.skip('skipped_one', () => {});\n"),
+        ("tests/a.test.ts", "it.todo('skipped_one');\n"),
+    ],
+)
+def test_stories_skipped_or_ignored_test_fails_with_name(name: str, text: str, tmp_path: Path) -> None:
+    root = _stories_repo(tmp_path, "skipped_one", {name: text})
+    result = CHECKS["stories"](root)
+    assert result.status is Status.FAIL
+    assert "test skipped_one is skipped or ignored" in result.message
+
+
 def test_freshness_fail_names_age_and_future() -> None:
     msg = _msg("freshness")
     assert "days old" in msg
