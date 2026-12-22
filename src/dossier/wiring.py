@@ -28,11 +28,27 @@ OWNER = "evocaslab"
 _CONFIGS = (".pre-commit-config.yaml", ".pre-commit-config.yml")
 JUSTFILES = ("justfile", "Justfile", ".justfile")
 _CI_EVENTS = frozenset({"push", "pull_request", "merge_group", "schedule"})
-_SWALLOWS = re.compile(r"\|\|\s*(?:true|:|exit 0)\b|(?:^|\s)--warn\b")
-_SPLIT = re.compile(r"&&|\|\||\||;")
+_SEPARATORS = ("&&", "||", "|", ";")
 _ENV = re.compile(r"^[A-Za-z_]\w*=")
-_VALUE_FLAGS = frozenset({"--from", "--spec", "--with", "--python", "-p", "--exclude-newer"})
-_RECIPE = re.compile(r"^@?(?P<name>[A-Za-z_][\w-]*)(?:\s+[^:=]*)?:(?!=)(?P<deps>[^#]*)")
+_VALUE_FLAGS = frozenset(
+    {
+        "--from",
+        "--spec",
+        "--with",
+        "--python",
+        "-p",
+        "--exclude-newer",
+        "--project",
+        "--directory",
+        "--group",
+        "--extra",
+    }
+)
+# Flags that make a subcommand write instead of check.
+_WRITES = frozenset({"--write", "--update"})
+_PARAM = r"""\s+[*+$]?\w[\w-]*(?:=(?:"[^"]*"|'[^']*'|[^\s:"']+))?"""
+_RECIPE = re.compile(rf"^@?(?P<name>[A-Za-z_][\w-]*)(?:{_PARAM})*\s*:(?!=)(?P<deps>[^#]*)")
+_FALSE = re.compile(r"^\$\{\{\s*false\s*\}\}$|^false$", re.IGNORECASE)
 
 
 def _yaml(path: Path) -> dict[Any, Any]:
@@ -83,28 +99,69 @@ def _command(words: list[str]) -> list[str]:
     return rest[j:]
 
 
+def _segments(line: str) -> list[tuple[str, str]]:
+    """Split a line on `&&`, `||`, `|` and `;` outside quotes: (segment, separator); `#` ends it."""
+    out: list[tuple[str, str]] = []
+    quote = ""
+    start = i = 0
+    while i < len(line):
+        char = line[i]
+        if quote:
+            if char == "\\" and quote == '"':
+                i += 1
+            elif char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif char == "\\":
+            i += 1
+        elif char == "#" and (i == 0 or line[i - 1].isspace()):
+            break
+        else:
+            sep = next((s for s in _SEPARATORS if line.startswith(s, i)), "")
+            if sep:
+                out.append((line[start:i], sep))
+                i += len(sep)
+                start = i
+                continue
+        i += 1
+    out.append((line[start : min(i, len(line))], ""))
+    return out
+
+
+def _swallows(words: list[str]) -> bool:
+    """Tell whether `words` (after `||`) make the failure of the command before it harmless."""
+    return bool(words) and (words[0] in {"true", ":", "echo", "printf"} or words[:2] == ["exit", "0"])
+
+
 def _commands(line: str) -> Iterator[list[str]]:
-    line = line.lstrip("@-")
-    if _SWALLOWS.search(line):
+    line = line.lstrip("@")
+    if line.startswith("-"):  # just: a leading `-` ignores the exit status
         return
-    for segment in _SPLIT.split(line):
-        command = _command(_words(segment))
+    segments = _segments(line)
+    for n, (segment, sep) in enumerate(segments):
+        words = _words(segment)
+        if "--warn" in words:
+            continue
+        if sep == "||" and n + 1 < len(segments) and _swallows(_words(segments[n + 1][0])):
+            continue
+        command = _command(words)
         if command:
             yield command
 
 
 def _recipes(root: Path) -> dict[str, list[str]]:
     """Recipe name to its lines; a dependency becomes a `just <name>` line."""
-    files = [root / name for name in JUSTFILES if (root / name).is_file()]
-    if (root / "just").is_dir():
-        files.extend(sorted((root / "just").glob("*.just")))
     out: dict[str, list[str]] = {}
-    for path in files:
+    for path in _imported(root):
         current: list[str] | None = None
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             if line[:1] in {" ", "\t"}:
                 if current is not None:
-                    current.append(line.strip())
+                    if current and current[-1].endswith("\\"):
+                        current[-1] = f"{current[-1][:-1]} {line.strip()}"
+                    else:
+                        current.append(line.strip())
                 continue
             match = _RECIPE.match(line)
             if match:
@@ -119,6 +176,27 @@ _IMPORT = re.compile(r"""^(?:import|mod)\??\s+(?:[\w-]+\s+)?['"](?P<path>[^'"]+)
 _HEAD = re.compile(r"^@?(?P<name>[A-Za-z_][\w-]*)(?:\s+[^:]*)?:(?!=)")
 _ALIAS = re.compile(r"^alias\s+(?P<name>[\w-]+)\s*:=")
 _MOD = re.compile(r"^mod\??\s+(?P<name>[\w-]+)")
+
+
+def _imported(root: Path) -> list[Path]:
+    """List the justfile and the files it reaches through `import` and `mod`, not every `just/*.just`."""
+    pending = [root / name for name in JUSTFILES]
+    seen: list[Path] = []
+    while pending:
+        path = pending.pop(0)
+        if path in seen or not path.is_file():
+            continue
+        seen.append(path)
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if match := _IMPORT.match(line):
+                pending.append(path.parent / match["path"])
+            elif match := _MOD.match(line):
+                name = match["name"]
+                pending.extend(
+                    path.parent / candidate
+                    for candidate in (f"{name}.just", f"{name}/mod.just", f"{name}/justfile")
+                )
+    return seen
 
 
 def recipe_names(folder: Path) -> frozenset[str]:
@@ -144,10 +222,11 @@ def recipe_names(folder: Path) -> frozenset[str]:
 def _hooks(root: Path) -> Iterator[tuple[str, str]]:
     """(`tool`, name) for a published ecosystem hook, or (`run`, line) for a local one."""
     for name in _CONFIGS:
-        for repo in _dicts(_yaml(root / name).get("repos")):
+        config = _yaml(root / name)
+        for repo in _dicts(config.get("repos")):
             url = str(repo.get("repo", "")).removesuffix("/").removesuffix(".git")
             for hook in _dicts(repo.get("hooks")):
-                stages = hook.get("stages")
+                stages = hook.get("stages") or config.get("default_stages")
                 args = [str(a) for a in hook.get("args") or []]
                 if stages == ["manual"] or "--warn" in args:
                     continue
@@ -159,6 +238,11 @@ def _hooks(root: Path) -> Iterator[tuple[str, str]]:
                     yield "tool", tool
 
 
+def _disabled(condition: object) -> bool:
+    """Tell whether an `if:` is always false: the YAML boolean, `false` or `${{ false }}`."""
+    return condition is False or (isinstance(condition, str) and bool(_FALSE.match(condition.strip())))
+
+
 def _steps(root: Path) -> Iterator[tuple[str, str]]:
     """Yield the same pairs for the steps of the workflows that run on their own."""
     folder = root / ".github" / "workflows"
@@ -167,15 +251,17 @@ def _steps(root: Path) -> Iterator[tuple[str, str]]:
     for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]):
         data = _yaml(path)
         on = data.get("on", data.get(True))  # YAML 1.1 reads a bare `on` key as true
-        events = {on} if isinstance(on, str) else set(on or ())
+        events = (
+            {on} if isinstance(on, str) else {str(e) for e in on} if isinstance(on, list | dict) else set()
+        )
         if not events & _CI_EVENTS:
             continue
         jobs = data.get("jobs")
         for job in _dicts(list(jobs.values()) if isinstance(jobs, dict) else []):
-            if job.get("continue-on-error") or job.get("if") is False:
+            if job.get("continue-on-error") or _disabled(job.get("if")):
                 continue
             for step in _dicts(job.get("steps")):
-                if step.get("continue-on-error") or step.get("if") is False:
+                if step.get("continue-on-error") or _disabled(step.get("if")):
                     continue
                 uses = str(step.get("uses", "")).partition("@")[0]
                 options = step.get("with")
@@ -204,6 +290,11 @@ def wired(root: Path) -> frozenset[str]:
                     if name in recipes and name not in seen:
                         seen.add(name)
                         pending.extend(("run", line) for line in recipes[name])
-            elif head in TOOLS and len(command) > 1 and command[1] in TOOLS[head]:
+            elif (
+                head in TOOLS
+                and len(command) > 1
+                and command[1] in TOOLS[head]
+                and not _WRITES & set(command)
+            ):
                 found.add(head)
     return frozenset(found & TOOLS.keys())

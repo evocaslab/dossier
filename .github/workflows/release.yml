@@ -21,6 +21,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # No cache where the published package is built: zizmor cache-poisoning.
+          enable-cache: false
       - name: Tag equals the package version
         env:
           TAG: ${{ github.ref_name }}
@@ -38,6 +41,7 @@ jobs:
         with:
           name: dist
           path: dist/
+          retention-days: 14
   github-release:
     needs: build
     runs-on: ubuntu-latest
@@ -45,6 +49,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
@@ -52,7 +59,17 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "See CHANGELOG.md."
+        run: |
+          version="${TAG#v}"
+          awk -v prefix="## ${version} - " '
+            index($0, prefix) == 1 { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "See CHANGELOG.md." > release-notes.md
+          fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file release-notes.md
   pypi:
     needs: build
     if: vars.PUBLISH_PYPI == 'true'

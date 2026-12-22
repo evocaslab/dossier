@@ -27,18 +27,29 @@ Needs: `git`, `uv`, `just`
   CI and in a commit hook in seconds. A check that cannot tell says `unknown`, which never passes.
 - **How.** Add `dossier.yaml`, run `dossier check`, and use `dossier new <part>` for the files you lack.
 
+## In plain words
+
+Imagine handing someone the keys to a house without a welcome note, a map of
+the fuse box, or a list of recent repairs. `dossier` is an automated checklist
+that makes sure every software project ships with its essential paperwork in
+place before anyone gets lost. On every change, it checks that the front-door
+README, the notes explaining past decisions, the user stories, the change log,
+and every link between them are all present, current, and working. When a page
+is missing, broken, or past its review date, it points out the exact gap right
+away instead of letting the project's instructions quietly go stale.
+
 Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
 ```bash
-uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.3.0"
+uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.4.0"
 ```
 
 ## Use
 
 ```bash
-uvx --from git+https://github.com/evocaslab/dossier@v0.3.0 dossier check   # from any repo
+uvx --from git+https://github.com/evocaslab/dossier@v0.4.0 dossier check   # from any repo
 uvx --from . dossier check            # in a clone: all checks, one line each: ok / fail / unknown
 uvx --from . dossier check links --json
 uvx --from . dossier check --format check-result
@@ -72,7 +83,7 @@ As a prek or pre-commit hook:
 
 ```yaml
 - repo: https://github.com/evocaslab/dossier
-  rev: v0.3.0
+  rev: v0.4.0
   hooks: [{id: dossier}]
 ```
 
@@ -100,8 +111,10 @@ parts:               # identity purpose reasoning design contract trust help age
     exempt: no brand yet
 ```
 
-Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output) and `boundaries: {cmd}`
-(an import-rule tool). Commands are lists of words, run without a shell; a missing tool is `unknown`.
+Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output), `boundaries: {cmd}`
+(an import-rule tool) and `drift: {max_commits: N}` (fail `dossier check drift` when a page's `rests_on:` globs saw
+more than `N` commits after the page's last commit; default warns only). Commands are lists of words, run without a
+shell; a missing tool is `unknown`.
 
 With `block: NAME` a `generated` entry compares only the lines between two marker lines of a page, for example a
 command list in a README. Each marker is on its own line, once; a missing marker fails.
@@ -121,10 +134,16 @@ Checks:
   (none for an exempt part; SECURITY and CONTRIBUTING may link the owner's `.github` repository).
 - `links`: relative links and anchors in README, ARCHITECTURE and `docs/`.
 - `dossier`: every part the kind requires is listed with existing paths, or exempt with a reason.
+- `reachable`: every file listed under `parts` is at most two Markdown or HTML links from `README.md`; a folder part
+  counts when the folder or one of its files is linked. `AGENTS.md` and `LICENSE*` are exempt (meant for agents and
+  hosting, not readers).
 - `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
 - `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
   for `built` entries, an exact Index and no reused retired id.
 - `freshness`: "Reviewed against the code on DATE" at most 90 days old; WHY.md `Checked on` dates at most 180.
+- `drift`: pages carrying `rests_on:` globs (YAML front matter or `<!-- rests_on: ... -->`) whose globs saw git
+  commits after the page's last commit, reporting the count and newest commit; warns by default, fails above
+  `drift.max_commits` in `dossier.yaml`.
 - `contracts`: CHANGELOG.md names the declared version; `generated:` files (or marked blocks) equal a fresh render.
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 - `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
@@ -223,6 +242,12 @@ just release 1.2.3    # maintainer, on main: the gate, then tag v1.2.3 and push 
 
 CI runs the same recipe on every pull request:
 [![ci](https://github.com/evocaslab/dossier/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evocaslab/dossier/actions/workflows/ci.yml).
+
+## License
+
+Code and examples: licensed under either of the Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT
+license ([LICENSE-MIT](LICENSE-MIT)), at your option. Documentation: CC BY 4.0. The name and logo are not licensed;
+see [TRADEMARKS.md](TRADEMARKS.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Needs
 

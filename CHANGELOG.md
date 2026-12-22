@@ -4,6 +4,19 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **New check `drift`:** pages declaring `rests_on:` globs (in YAML front matter or a `<!-- rests_on: ... -->` comment)
+  are checked against git history for commits after the page's last commit, reporting count and newest commit. Warns by
+  default; set `drift: {max_commits: N}` in `dossier.yaml` to exit 1 above `N`. Shared matcher (`drift.parse_rests_on`,
+  `drift.commits_after`) can be reused by `decisions.py stale`.
+- **New check `reachable`:** a file listed under `parts` that no chain of at most two Markdown or HTML links from
+  `README.md` reaches fails and is named. A folder part is reached when the folder or one of its files is linked;
+  `AGENTS.md` and `LICENSE*` are exempt.
+
+## 0.4.0 - 2026-12-21
+
+- **Licence:** code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`), docs CC BY 4.0, name and logo reserved
+  (`TRADEMARKS.md`); `REUSE.toml` and `reuse lint` in the gate; `brand/` stays out of the sdist.
+
 - **Stricter:** in a repo with `dossier.yaml`, `check front-door` also wants an install and a usage section with a code
   block, a maturity line, and links to WHY.md, ARCHITECTURE.md, SECURITY.md and CONTRIBUTING.md (none for an exempt
   part). A repo without `dossier.yaml` is checked as before.
