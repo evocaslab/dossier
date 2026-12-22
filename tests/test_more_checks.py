@@ -81,15 +81,13 @@ def test_stories_bad_gwt_and_two_blocks(tmp_path: Path) -> None:
 def _stories_repo(root: Path, test: str, files: dict[str, str]) -> Path:
     page = root / "docs" / "user-stories.md"
     page.parent.mkdir(parents=True)
-    page.write_text(
-        "# S\n\n## Index\n\n| Id | Goal |\n| --- | --- |\n| US-1 | g |\n\n## US-1: g\n\n"
-        "```yaml\nid: US-1\nactor: a\ngoal: g\nstatus: built\naccept:\n"
-        f"  - gwt: Given x, when y, then z.\n    test: {test}\n```\n",
-        encoding="utf-8",
-    )
+    head = "# S\n\n## Index\n\n| Id | Goal |\n| --- | --- |\n| US-1 | g |\n\n## US-1: g\n\n"
+    block = "```yaml\nid: US-1\nactor: a\ngoal: g\nstatus: built\naccept:\n"
+    line = f"  - gwt: Given x, when y, then z.\n    test: {test}\n```\n"
+    _ = page.write_text(head + block + line, encoding="utf-8")
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_text(text, encoding="utf-8")
+        _ = (root / name).write_text(text, encoding="utf-8")
     return root
 
 
