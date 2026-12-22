@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **Contracts:** the declared version is also read from a manifest up to two folders down (`rust/Cargo.toml`,
+  `app/ui/package.json`); the root still wins, hidden, `node_modules` and `target` folders are skipped.
 - **Stories:** `check stories` finds a `built` entry's test when it is a Rust fn marked `#[test]`, `#[tokio::test]` or
   `#[sqlx::test]` anywhere in `*.rs`, inline modules in `src/` included, and fails with the name when the fn is missing
   or marked skipped or ignored (`#[ignore]`, `.skip`, `.todo`, `@pytest.mark.skip`).
