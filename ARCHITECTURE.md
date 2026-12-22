@@ -1,5 +1,7 @@
 # Architecture of dossier
 
+<!-- rests_on: src/dossier/checks.py, src/dossier/model.py, src/dossier/config.py -->
+
 Reviewed against the code on 2026-11-26.
 
 ## Context
