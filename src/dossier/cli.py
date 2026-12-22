@@ -109,6 +109,9 @@ def check(
     output_format: Annotated[
         CheckFormat | None, typer.Option("--format", help="Write check-result/1 JSON Lines.")
     ] = None,
+    skip: Annotated[
+        list[str] | None, typer.Option("--skip", help="Do not run this check (repeatable).")
+    ] = None,
 ) -> None:
     """Run the checks: one line each (ok, fail, unknown). Exit 0 all ok, 1 a fail, 2 an unknown."""
     if as_json and output_format is not None:
@@ -117,7 +120,14 @@ def check(
     if name is not None and name not in CHECKS:
         msg = f"unknown check '{name}'; choose from {', '.join(CHECKS)}"
         raise typer.BadParameter(msg, param_hint="NAME")
-    selected = [name] if name else list(CHECKS)
+    skipped = set(skip or ())
+    if unknown_names := sorted(skipped - set(CHECKS)):
+        msg = f"unknown check '{unknown_names[0]}'; choose from {', '.join(CHECKS)}"
+        raise typer.BadParameter(msg, param_hint="--skip")
+    if name in skipped:
+        msg = f"'{name}' is both named and skipped"
+        raise typer.BadParameter(msg, param_hint="--skip")
+    selected = [n for n in ([name] if name else CHECKS) if n not in skipped]
     root = root.resolve()
     results = [CHECKS[n](root) for n in selected]
     code = exit_code(results)
@@ -128,6 +138,9 @@ def check(
     else:
         for r in results:
             typer.echo(r.line())
+        for n in CHECKS:
+            if n in skipped:
+                typer.echo(f"skip    {n}: not run (--skip)")
     raise typer.Exit(code)
 
 
@@ -246,8 +259,9 @@ AGENT_HELP = """\
 dossier {version}: check that a repo carries the documents that explain it. No LLM, no network.
 
 COMMANDS
-  dossier check [NAME] [--root DIR] [--json | --format check-result]
+  dossier check [NAME] [--root DIR] [--skip CHECK]... [--json | --format check-result]
       Run all checks, or one: {checks}.
+      --skip leaves a check out (repeatable): it prints "skip" and does not change the exit code.
       Default: "<status> <check>: <message>" per check, status ok | fail | unknown.
       --format check-result emits one check-result/1 JSON record per line with the same exit codes.
   dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]

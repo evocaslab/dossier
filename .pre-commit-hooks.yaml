@@ -2,6 +2,8 @@
   name: dossier
   description: Check that the repo carries its dossier (one line per check; a fail or an unknown stops the commit).
   entry: dossier check
+  # The hook's own environment has none of the project's tools, so `boundaries` would be `unknown` there.
+  args: [--skip, boundaries]
   language: python
   pass_filenames: false
   always_run: true

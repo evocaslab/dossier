@@ -71,7 +71,7 @@ The commands (this block is printed by the CLI and checked by `generated:` below
 <!-- dossier:commands:start -->
 
 ```text
-dossier check [NAME] [--root DIR] [--json | --format check-result]
+dossier check [NAME] [--root DIR] [--skip CHECK]... [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
 dossier quickstart [--root DIR]
@@ -95,6 +95,10 @@ As a prek or pre-commit hook:
   rev: v0.4.0
   hooks: [{id: dossier}]
 ```
+
+The hook runs in its own virtualenv, without your project's tools, so it passes `--skip boundaries`; run that check
+where the project environment exists (`dossier check boundaries`). `--skip <check>` is repeatable and prints a `skip`
+line. If your `generated:` commands need the project too, set `args: [--skip, boundaries, --skip, contracts]`.
 
 As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
 

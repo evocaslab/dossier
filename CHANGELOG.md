@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **`dossier check --skip <check>`** (repeatable). The prek hook now passes `--skip boundaries`, which its own
+  environment cannot run, so a complete repo no longer fails the hook with `unknown`.
 - **Action:** runs from `uv.lock` (`uv run --locked --no-dev`) with a pinned uv version, not a run-time `uvx`
   resolution; CI runs the action on this repo (`uses: $/`, the same-repo form).
 - **New check `drift`:** pages declaring `rests_on:` globs (in YAML front matter or a `<!-- rests_on: ... -->` comment)
