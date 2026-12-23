@@ -47,6 +47,10 @@ accept:
     test: test_reachable_folder_part_reached_by_folder_or_file_link
   - gwt: Given AGENTS.md or LICENSE listed as a part and linked nowhere, when dossier check reachable runs, then it passes.
     test: test_reachable_agents_and_license_are_exempt
+  - gwt: Given a docs/quality.md whose requirement breaks a rule, when dossier check quality runs, then it fails and names the requirement and the rule.
+    test: test_quality_each_rule_fails
+  - gwt: Given a repo without docs/quality.md that did not opt in, when dossier check quality runs, then it passes.
+    test: test_quality_opt_in
 proof:
   cmd: uv run dossier check
 ```

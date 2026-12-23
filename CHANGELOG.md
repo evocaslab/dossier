@@ -4,6 +4,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **New check `quality`** and command `dossier quality [--write]`: `docs/quality.md` states quality requirements as
+  keyed yaml blocks; measures, check references and links must resolve and the index must be current. Opt-in: a repo
+  without the page passes.
 - **Stories:** a `built` entry's test may be a shell function in a `*.sh` file of a test folder
   (`name() {` or `function name {`).
 - **Contracts:** the declared version is also read from a manifest up to two folders down (`rust/Cargo.toml`,
