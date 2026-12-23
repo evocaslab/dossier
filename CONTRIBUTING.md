@@ -12,6 +12,11 @@ just q-check   # uv sync, ruff, needs.yaml, zizmor, basedpyright, pytest, dossie
 
 All steps must pass; CI runs the same recipe on every pull request, and its `gate` job must be green before a merge.
 
+## External links
+
+The `links` workflow runs [lychee](https://github.com/lycheeverse/lychee) over `README.md` and `docs/` every Monday at
+03:17 UTC, and by hand with `gh workflow run links.yml`. A red run lists the dead links; it blocks nothing.
+
 ## Adding a check
 
 1. A module in `src/dossier/` with `NAME` and `check(root) -> Result`; register it in `CHECKS` (`checks.py`).
