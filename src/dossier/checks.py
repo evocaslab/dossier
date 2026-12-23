@@ -152,6 +152,19 @@ def links(root: Path) -> Result:
     return _ok(name, f"{message}; warning: {warning}" if warning else message)
 
 
+def _internal_problems(doc: config.Dossier) -> list[str]:
+    """In the internal profile `purpose` and `agents` cannot be exempt, and `agents` names AGENTS.md."""
+    out = [
+        f"part '{name}' cannot be exempt in the internal profile"
+        for name in config.INTERNAL_REQUIRED
+        if name in doc.parts and doc.parts[name].exempt
+    ]
+    agent_files = doc.parts.get("agents")
+    if agent_files and agent_files.present and "AGENTS.md" not in agent_files.present:
+        out.append("part 'agents' must list AGENTS.md in the internal profile")
+    return out
+
+
 def dossier(root: Path) -> Result:
     """`dossier.yaml` lists every part its kind requires, with existing paths or a reason."""
     name = "dossier"
@@ -160,8 +173,10 @@ def dossier(root: Path) -> Result:
     except config.ConfigError as exc:
         return _fail(name, str(exc))
     problems: list[str] = [
-        f"required part '{req}' is not listed" for req in config.REQUIRED[doc.kind] if req not in doc.parts
+        f"required part '{req}' is not listed" for req in doc.required if req not in doc.parts
     ]
+    if doc.internal:
+        problems.extend(_internal_problems(doc))
     for part in doc.parts.values():
         problems.extend(
             f"part '{part.name}': {rel} not found" for rel in part.present if not (root / rel).exists()
@@ -169,7 +184,8 @@ def dossier(root: Path) -> Result:
     if problems:
         return _fail(name, "; ".join(problems))
     exempt = sum(1 for p in doc.parts.values() if p.exempt)
-    return _ok(name, f"kind {doc.kind}: {len(doc.parts) - exempt} part(s) present, {exempt} exempt")
+    profile = ", internal profile" if doc.internal else ""
+    return _ok(name, f"kind {doc.kind}{profile}: {len(doc.parts) - exempt} part(s) present, {exempt} exempt")
 
 
 CHECKS: dict[str, Callable[[Path], Result]] = {

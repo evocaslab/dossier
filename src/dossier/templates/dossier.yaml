@@ -2,6 +2,7 @@
 # Each part: `present` with its paths, or `exempt` with a reason. `dossier new <part>` writes a template.
 schema: 1
 kind: cli # cli | library | web | service
+# profile: internal # a private repo: fewer required parts, plus `recovery` for a web app or service
 parts:
   identity:
     exempt: not written yet (a brand kit by brandforge)

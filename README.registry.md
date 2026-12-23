@@ -141,6 +141,35 @@ generated:
     cmd: [uv, run, --frozen, dossier, agent-help, --commands]
 ```
 
+### `profile`: a smaller set for private repos
+
+`profile: internal` asks for what the maintainer and an agent need. Without the key (or with `profile: public`) the
+rules below apply unchanged. A repo about to go public drops the key.
+
+```yaml
+schema: 1
+kind: service
+profile: internal    # public (default) | internal
+parts:
+  purpose:  {present: [README.md]}
+  agents:   {present: [AGENTS.md]}
+  design:   {present: [ARCHITECTURE.md]}
+  recovery: {present: [docs/runbook.md, docs/backup.md]}
+```
+
+| Asked for | `internal` |
+| --- | --- |
+| `purpose`, `agents` (with `AGENTS.md`) | required, no exemption |
+| `design`, `recovery` | required for `web` and `service` (present, or exempt with a reason) |
+| `reasoning`, stories, changelog | checked only when present |
+| `identity`, `trust`, `help`, `contract` | not asked |
+| README | title, sentence, maturity line, one run section (`## Quick start`, `## Run` or `## Usage`) with a code block |
+| README links | each listed `reasoning` and `design` page, and one `recovery` page |
+
+`recovery` (where it runs, runbook, backup) is a part name only in a file that has a `profile` key. In the internal
+profile `stories`, `decisions` and `contracts` pass when their file is absent; `freshness` and `boundaries` behave as
+for any repo (`--skip` them where they do not apply).
+
 Checks:
 
 - `front-door`: README title and opening sentence. In a repo with `dossier.yaml`, also: an install and a usage section
