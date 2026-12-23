@@ -75,6 +75,7 @@ The commands (this block is printed by the CLI and checked by `generated:` below
 dossier check [NAME] [--root DIR] [--skip CHECK]... [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
+dossier quality [--root DIR] [--write]
 dossier quickstart [--root DIR]
 dossier registry [--root DIR] [--write] [--live]
 dossier agent-help [--commands]
@@ -154,6 +155,9 @@ Checks:
 - `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
 - `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
   for `built` entries, an exact Index and no reused retired id.
+- `quality`: in a repo that has `docs/quality.md` (or opts in), each `## QA-n` requirement has one keyed yaml block,
+  its measure, check reference and links resolve, and the index table is current (`dossier quality --write`). It cannot
+  check whether a test means the requirement, whether the number is right, or whether a gate actually ran.
 - `freshness`: "Reviewed against the code on DATE" at most 90 days old; WHY.md `Checked on` dates at most 180.
 - `drift`: pages carrying `rests_on:` globs (YAML front matter or `<!-- rests_on: ... -->`) whose globs saw git
   commits after the page's last commit, reporting the count and newest commit; warns by default, fails above

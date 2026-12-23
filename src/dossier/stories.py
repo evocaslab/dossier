@@ -18,7 +18,8 @@ from pathlib import Path
 import yaml
 
 from dossier.model import Finding, Result, Status, as_list, as_map, parse_yaml
-from dossier.util import FENCE, HEADING, fail, ok, unknown
+from dossier.testindex import names
+from dossier.util import FENCE, HEADING, fail, ok, unknown, yaml_blocks
 
 NAME = "stories"
 PAGE = Path("docs/user-stories.md")
@@ -26,29 +27,6 @@ ID = re.compile(r"^[A-Z]{2,4}-[0-9]+$")
 ENTRY = re.compile(r"^([A-Z]{2,4}-[0-9]+):\s*(.+)$")
 STATUSES = ("built", "partial", "planned", "gap")
 REQUIRED = ("id", "actor", "goal", "status", "accept")
-_TEST_FILE = re.compile(r"(^test_.*\.py$|_test\.(py|go|rs)$|\.(test|spec)\.[cm]?[jt]sx?$)")
-_TEST_DIRS = ("tests", "test", "__tests__", "spec")
-_SKIP_DIRS = {".git", ".venv", "node_modules", "target", "dist", "build", ".worktrees"}
-
-
-def _blocks(lines: list[str]) -> list[str]:
-    """Contents of fenced ```yaml blocks in `lines`."""
-    out: list[str] = []
-    inside = False
-    is_yaml = False
-    current: list[str] = []
-    for line in lines:
-        if FENCE.match(line):
-            if not inside:
-                is_yaml = line.strip().lstrip("`~").strip() in {"yaml", "yml"}
-                current = []
-            elif is_yaml:
-                out.append("\n".join(current))
-            inside = not inside
-            continue
-        if inside:
-            current.append(line)
-    return out
 
 
 def _split(text: str) -> tuple[dict[str, list[str]], list[str], list[str], list[str]]:
@@ -86,82 +64,6 @@ def _split(text: str) -> tuple[dict[str, list[str]], list[str], list[str], list[
             target.append(line)
     bad.extend(f"{d} (duplicate)" for d in dupes)
     return entries, index, retired, bad
-
-
-_DEF = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:def|fn)\s+(\w+)")
-_RUST_TEST_ATTR = re.compile(r"#\[\s*(?:\w+::)*test\b")
-_SKIP_ATTR = re.compile(r"#\[\s*ignore\b|@pytest\.mark\.skip")
-_JS_CASE = re.compile(r"\b(?:it|test)(\.\w+)?\s*\(\s*(['\"`])(.+?)\2")
-_JS_SKIP = {".skip", ".todo"}
-_SHELL_DEF = re.compile(r"^[ \t]*(?:function[ \t]+([\w-]+)|([\w-]+)[ \t]*\(\))", re.MULTILINE)
-
-
-def _scan_defs(text: str, *, tests_only: bool) -> tuple[set[str], set[str]]:
-    """Names of fns/defs and whether each is skipped; `tests_only` keeps just fns marked as Rust tests."""
-    live: set[str] = set()
-    skipped: set[str] = set()
-    attrs: list[str] = []
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith(("#[", "@")):
-            attrs.append(stripped)
-            continue
-        m = _DEF.match(line)
-        if m:
-            marked = any(_RUST_TEST_ATTR.match(a) for a in attrs)
-            if marked or not tests_only:
-                (skipped if any(_SKIP_ATTR.match(a) for a in attrs) else live).add(m.group(1))
-        if stripped and not stripped.startswith(("//", "#")):
-            attrs = []
-    return live, skipped
-
-
-def _scan_cases(text: str) -> tuple[set[str], set[str]]:
-    """Names given to `it(...)`, `test(...)`; `.skip` and `.todo` ones are skipped."""
-    live: set[str] = set()
-    skipped: set[str] = set()
-    for m in _JS_CASE.finditer(text):
-        (skipped if m.group(1) in _JS_SKIP else live).add(m.group(3))
-    return live, skipped
-
-
-def _scan_shell(text: str) -> tuple[set[str], set[str]]:
-    """Names of shell functions; shell has no skip marker, so none is skipped."""
-    return {m.group(1) or m.group(2) for m in _SHELL_DEF.finditer(text)}, set()
-
-
-def _test_index(root: Path) -> tuple[set[str], set[str]]:
-    """Names of tests that run, and of tests that exist but are skipped or ignored.
-
-    In a test file (a test directory or a test file name) every fn counts; in any other `*.rs` file, such as
-    an inline `#[cfg(test)]` module in `src/`, only a fn marked `#[test]`, `#[tokio::test]` or
-    `#[sqlx::test]` does.
-    """
-    live: set[str] = set()
-    skipped: set[str] = set()
-    for path in root.rglob("*"):
-        if not path.is_file() or _SKIP_DIRS & set(path.relative_to(root).parts):
-            continue
-        in_test_dir = any(part in _TEST_DIRS for part in path.relative_to(root).parts[:-1])
-        is_test_file = bool(_TEST_FILE.search(path.name)) or (
-            in_test_dir and path.suffix in {".py", ".rs", ".ts", ".js", ".sh"}
-        )
-        if not is_test_file and path.suffix != ".rs":
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            continue
-        if path.suffix == ".sh":
-            found = [_scan_shell(text)]
-        else:
-            found = [_scan_defs(text, tests_only=not is_test_file)]
-            if is_test_file:
-                found.append(_scan_cases(text))
-        for lv, sk in found:
-            live |= lv
-            skipped |= sk
-    return live, skipped - live
 
 
 def _gwt_ok(text: str) -> bool:
@@ -219,7 +121,7 @@ def _check_accept(
 def _check_entry(
     sid: str, lines: list[str], root: Path, index: tuple[set[str], set[str]] | None
 ) -> list[Finding]:
-    blocks = _blocks(lines)
+    blocks = yaml_blocks(lines)
     if len(blocks) != 1:
         return [_story("yaml-blocks", sid, f"{len(blocks)} yaml blocks, want 1")]
     try:
@@ -255,7 +157,7 @@ def check(root: Path) -> Result:
         return fail(NAME, f"{PAGE} has no `## US-n: <goal>` entries")
     problems = [_page("heading", f"heading '{t}' is not `<ID>: <goal>`, Index or Retired") for t in bad]
     built = any("status: built" in "\n".join(lines) for lines in entries.values())
-    tests = _test_index(root) if built else None
+    tests = names(root) if built else None
     for sid, lines in entries.items():
         problems.extend(_check_entry(sid, lines, root, tests))
     listed = _index_ids(index)

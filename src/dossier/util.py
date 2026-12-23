@@ -115,6 +115,26 @@ def sections(text: str, level: int) -> list[tuple[str, str]]:
     return [(title, "\n".join(body)) for title, body in out if title]
 
 
+def yaml_blocks(lines: list[str]) -> list[str]:
+    """Contents of fenced ```yaml blocks in `lines`."""
+    out: list[str] = []
+    inside = False
+    is_yaml = False
+    current: list[str] = []
+    for line in lines:
+        if FENCE.match(line):
+            if not inside:
+                is_yaml = line.strip().lstrip("`~").strip() in {"yaml", "yml"}
+                current = []
+            elif is_yaml:
+                out.append("\n".join(current))
+            inside = not inside
+            continue
+        if inside:
+            current.append(line)
+    return out
+
+
 def rel(root: Path, path: Path) -> str:
     """`path` relative to `root`, for messages."""
     try:
