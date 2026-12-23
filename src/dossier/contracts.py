@@ -3,6 +3,8 @@
 - `CHANGELOG.md` has a `##` heading for the version the package declares (`pyproject.toml`, `Cargo.toml` or
   `package.json`, at the root or up to two folders down, e.g. `rust/Cargo.toml`); no version source is
   `unknown`. With `profile: internal` the changelog is checked only when `CHANGELOG.md` exists.
+  With `version: tag` in `dossier.yaml` the version is instead the highest `vX.Y.Z` (or `X.Y.Z`) git tag
+  merged into `HEAD`; no such tag (a shallow checkout without tags) is `unknown`.
 - Every `generated:` entry in `dossier.yaml` (`path` plus `cmd`, a list of words, run without a shell in the
   repo root, 60 s timeout) prints exactly the file's content: a reference page or schema that equals a fresh
   render. A command that is not installed is `unknown`. With `block: NAME` only the lines between
@@ -13,6 +15,7 @@ It runs only the commands the repo itself declares. It cannot check that the cha
 change, or semantic-version breaks (use cargo-semver-checks, oasdiff or api-extractor for those).
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -29,6 +32,7 @@ TIMEOUT_S = 60
 
 SKIP_DIRS = frozenset({"node_modules", "target", "venv", "vendor", "dist", "build", "site-packages"})
 MAX_DEPTH = 2
+SEMVER_TAG = re.compile(r"v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))")
 
 
 def _folder_version(folder: Path) -> tuple[str, str] | None:
@@ -58,13 +62,50 @@ def _subfolders(folder: Path) -> list[Path]:
     )
 
 
-def declared_version(root: Path) -> tuple[str, str] | None:
-    """(version, source file) from the first manifest that has one.
+def _tag_version(root: Path) -> tuple[str, str] | None:
+    """(version, "git tag NAME") of the highest release tag merged into `HEAD`; None when git has none."""
+    git = shutil.which("git")
+    if git is None:
+        return None
+    # a hook runs with GIT_DIR set, which would answer for another repo than `root`
+    env = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_WORK_TREE"}}
+    try:
+        run = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            [git, "tag", "--list", "--merged", "HEAD"],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_S,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return None
+    if run.returncode != 0:
+        return None
+    found = [(m[1], tag) for tag in run.stdout.split() if (m := SEMVER_TAG.fullmatch(tag))]
+    if not found:
+        return None
+    version, tag = max(found, key=lambda f: tuple(int(n) for n in f[0].split(".")))
+    return version, f"git tag {tag}"
 
-    The root wins; else the sub-folders are searched breadth first, `MAX_DEPTH` levels down (for example
-    `rust/Cargo.toml` or `app/ui/package.json`), alphabetically within a level. A sub-folder source is named
-    by its path relative to the root.
+
+def _takes_tag(root: Path) -> bool:
+    try:
+        return config.load(root).version == config.TAG_VERSION
+    except config.ConfigError:
+        return False
+
+
+def declared_version(root: Path) -> tuple[str, str] | None:
+    """(version, source): the release tag with `version: tag`, else the first manifest that has one.
+
+    The root manifest wins; else the sub-folders are searched breadth first, `MAX_DEPTH` levels down (for
+    example `rust/Cargo.toml` or `app/ui/package.json`), alphabetically within a level. A sub-folder source is
+    named by its path relative to the root.
     """
+    if _takes_tag(root):
+        return _tag_version(root)
     level = [root]
     for depth in range(MAX_DEPTH + 1):
         for folder in level:
@@ -84,7 +125,10 @@ def _changelog(root: Path) -> tuple[list[str], list[str]]:
         return [], []
     found = declared_version(root)
     if found is None:
-        return [], ["no version in pyproject.toml, Cargo.toml or package.json (root or two levels down)"]
+        if _takes_tag(root):
+            return [], ["version: tag, but no vX.Y.Z tag is merged into HEAD (fetch the tags)"]
+        manifests = "no version in pyproject.toml, Cargo.toml or package.json (root or two levels down)"
+        return [], [f"{manifests}; set `version: tag` in dossier.yaml when the tag is the only source"]
     version, source = found
     if not log.is_file():
         return [f"CHANGELOG.md not found (version {version} in {source})"], []

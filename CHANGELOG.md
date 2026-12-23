@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **`version: tag`** in `dossier.yaml`, for a repo whose release tag is its only version source: `check contracts`
+  reads the highest `vX.Y.Z` tag merged into `HEAD`, and is `unknown` when there is none.
 - **Docs:** the README keeps what a first user needs; the check list, `dossier.yaml` and the other commands moved to `docs/`.
 
 ## 0.5.0 - 2026-12-23
