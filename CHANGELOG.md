@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-23
+
 - **`profile: internal`** in `dossier.yaml`, a smaller set for private repos: `check dossier` and `check front-door`
   read it, `web` and `service` kinds need a `recovery` part linked from the README, and `stories`, `decisions` and
   `contracts` pass when their file is absent. Without the key nothing changes.
