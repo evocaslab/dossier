@@ -15,6 +15,12 @@ PARTS = ("identity", "purpose", "reasoning", "design", "contract", "trust", "hel
 # Parts a kind must list (present, or exempt with a reason). Every kind needs all eight today;
 # the table is per kind so a later release can relax one without changing the reader.
 REQUIRED: dict[str, tuple[str, ...]] = dict.fromkeys(KINDS, PARTS)
+# `profile: internal` (a private repo) asks for less; `recovery` is a part only with a `profile` key.
+PROFILES = ("public", "internal")
+RECOVERY = "recovery"
+OPERATED_KINDS = ("web", "service")
+INTERNAL_REQUIRED = ("purpose", "agents")
+INTERNAL_OPERATED = ("design", RECOVERY)
 FILE_NAME = "dossier.yaml"
 
 
@@ -84,6 +90,27 @@ class Dossier:
     boundaries: tuple[str, ...] = ()
     masthead: Masthead | None = None
     drift: Drift | None = None
+    profile: str = "public"
+
+    @property
+    def internal(self) -> bool:
+        """Whether the file selects the smaller set for private repos."""
+        return self.profile == "internal"
+
+    @property
+    def required(self) -> tuple[str, ...]:
+        """Parts this file must list, by profile and kind."""
+        if not self.internal:
+            return REQUIRED[self.kind]
+        return INTERNAL_REQUIRED + (INTERNAL_OPERATED if self.kind in OPERATED_KINDS else ())
+
+
+def is_internal(root: Path) -> bool:
+    """Whether `<root>/dossier.yaml` selects the internal profile; False when missing or broken."""
+    try:
+        return load(root).internal
+    except ConfigError:
+        return False
 
 
 def _argv(raw: object, where: str) -> tuple[str, ...]:
@@ -283,12 +310,18 @@ def load(root: Path) -> Dossier:
     if raw_parts is None:
         msg = "`parts` must be a mapping"
         raise ConfigError(msg)
-    unknown = sorted(str(k) for k in raw_parts if k not in PARTS)
+    profile = data.get("profile", "public")
+    if not isinstance(profile, str) or profile not in PROFILES:
+        msg = f"profile must be one of {', '.join(PROFILES)}, got {profile!r}"
+        raise ConfigError(msg)
+    known = (*PARTS, RECOVERY) if "profile" in data else PARTS
+    unknown = sorted(str(k) for k in raw_parts if k not in known)
     if unknown:
-        msg = f"unknown part(s): {', '.join(unknown)} (known: {', '.join(PARTS)})"
+        msg = f"unknown part(s): {', '.join(unknown)} (known: {', '.join(known)})"
         raise ConfigError(msg)
     return Dossier(
         kind=kind,
+        profile=profile,
         parts={str(n): _parse_part(str(n), r) for n, r in raw_parts.items()},
         generated=_parse_generated(data.get("generated")),
         boundaries=_parse_boundaries(data.get("boundaries")),

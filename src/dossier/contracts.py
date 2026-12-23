@@ -2,7 +2,7 @@
 
 - `CHANGELOG.md` has a `##` heading for the version the package declares (`pyproject.toml`, `Cargo.toml` or
   `package.json`, at the root or up to two folders down, e.g. `rust/Cargo.toml`); no version source is
-  `unknown`.
+  `unknown`. With `profile: internal` the changelog is checked only when `CHANGELOG.md` exists.
 - Every `generated:` entry in `dossier.yaml` (`path` plus `cmd`, a list of words, run without a shell in the
   repo root, 60 s timeout) prints exactly the file's content: a reference page or schema that equals a fresh
   render. A command that is not installed is `unknown`. With `block: NAME` only the lines between
@@ -79,11 +79,13 @@ def declared_version(root: Path) -> tuple[str, str] | None:
 
 def _changelog(root: Path) -> tuple[list[str], list[str]]:
     """(problems, unknowns) for the changelog."""
+    log = root / "CHANGELOG.md"
+    if not log.is_file() and config.is_internal(root):
+        return [], []
     found = declared_version(root)
     if found is None:
         return [], ["no version in pyproject.toml, Cargo.toml or package.json (root or two levels down)"]
     version, source = found
-    log = root / "CHANGELOG.md"
     if not log.is_file():
         return [f"CHANGELOG.md not found (version {version} in {source})"], []
     heads = [ln for ln in log.read_text(encoding="utf-8").splitlines() if ln.startswith("## ")]
@@ -166,4 +168,7 @@ def check(root: Path) -> Result:
         return fail(NAME, "; ".join(problems + unknowns))
     if unknowns:
         return unknown(NAME, "; ".join(unknowns))
-    return ok(NAME, f"changelog names the version; {len(entries)} generated file(s) current")
+    log_note = "changelog names the version"
+    if not (root / "CHANGELOG.md").is_file():
+        log_note = "no CHANGELOG.md (optional in the internal profile)"
+    return ok(NAME, f"{log_note}; {len(entries)} generated file(s) current")

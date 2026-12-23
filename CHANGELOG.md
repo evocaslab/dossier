@@ -4,6 +4,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **`profile: internal`** in `dossier.yaml`, a smaller set for private repos: `check dossier` and `check front-door`
+  read it, `web` and `service` kinds need a `recovery` part linked from the README, and `stories`, `decisions` and
+  `contracts` pass when their file is absent. Without the key nothing changes.
 - **New check `quality`** and command `dossier quality [--write]`: `docs/quality.md` states quality requirements as
   keyed yaml blocks; measures, check references and links must resolve and the index must be current. Opt-in: a repo
   without the page passes.

@@ -18,6 +18,7 @@ and command that prove it. Status: `built` (every line names a test that exists)
 | US-7 | publish a README with no dead link on a package registry | maintainer | built |
 | US-8 | find stale paths and commands in agent files | maintainer | built |
 | US-9 | keep a generated block inside a page current | maintainer | built |
+| US-10 | check a private repo against a smaller set | maintainer | built |
 
 ## US-1: see which dossier parts fail
 
@@ -206,6 +207,26 @@ accept:
     test: test_generated_block_missing_marker_fails
 proof:
   cmd: uv run dossier check contracts
+```
+
+## US-10: check a private repo against a smaller set
+
+```yaml
+schema: 1
+id: US-10
+actor: maintainer
+goal: check a private repo against a smaller set
+why: so that a private repo is asked only for what its maintainer and agents use
+status: built
+accept:
+  - gwt: Given a private service with profile internal and a linked recovery page, when the dossier and front-door checks run, then both pass.
+    test: test_internal_service_passes
+  - gwt: Given that service without a recovery link, when dossier check front-door runs, then it fails and names the recovery part.
+    test: test_internal_service_without_recovery_link_fails
+  - gwt: Given a dossier.yaml without the profile key, when the checks run, then they behave as before and recovery is an unknown part.
+    test: test_without_profile_key_behaves_as_before
+proof:
+  cmd: uv run dossier check dossier
 ```
 
 ## Retired
