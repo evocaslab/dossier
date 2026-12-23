@@ -18,6 +18,8 @@ REQUIRED: dict[str, tuple[str, ...]] = dict.fromkeys(KINDS, PARTS)
 # `profile: internal` (a private repo) asks for less; `recovery` is a part only with a `profile` key.
 PROFILES = ("public", "internal")
 RECOVERY = "recovery"
+# `version: tag`: the release tag is the only version source (a repo with no manifest)
+TAG_VERSION = "tag"
 OPERATED_KINDS = ("web", "service")
 INTERNAL_REQUIRED = ("purpose", "agents")
 INTERNAL_OPERATED = ("design", RECOVERY)
@@ -91,6 +93,7 @@ class Dossier:
     masthead: Masthead | None = None
     drift: Drift | None = None
     profile: str = "public"
+    version: str = ""
 
     @property
     def internal(self) -> bool:
@@ -281,6 +284,14 @@ def _parse_masthead(raw: object) -> Masthead | None:
     )
 
 
+def _parse_version(data: dict[object, object]) -> str:
+    version = data.get("version", "")
+    if version not in ("", TAG_VERSION):
+        msg = f"version must be {TAG_VERSION} or absent, got {version!r}"
+        raise ConfigError(msg)
+    return str(version)
+
+
 def load(root: Path) -> Dossier:
     """Read and validate `<root>/dossier.yaml`."""
     path = root / FILE_NAME
@@ -314,6 +325,7 @@ def load(root: Path) -> Dossier:
     if not isinstance(profile, str) or profile not in PROFILES:
         msg = f"profile must be one of {', '.join(PROFILES)}, got {profile!r}"
         raise ConfigError(msg)
+    version = _parse_version(data)
     known = (*PARTS, RECOVERY) if "profile" in data else PARTS
     unknown = sorted(str(k) for k in raw_parts if k not in known)
     if unknown:
@@ -322,6 +334,7 @@ def load(root: Path) -> Dossier:
     return Dossier(
         kind=kind,
         profile=profile,
+        version=version,
         parts={str(n): _parse_part(str(n), r) for n, r in raw_parts.items()},
         generated=_parse_generated(data.get("generated")),
         boundaries=_parse_boundaries(data.get("boundaries")),

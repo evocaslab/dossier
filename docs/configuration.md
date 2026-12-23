@@ -27,6 +27,17 @@ generated:
     cmd: [uv, run, --frozen, dossier, agent-help, --commands]
 ```
 
+### `version: tag`: the release tag is the version
+
+For a repo with no manifest, where the release tag is the only version source. `check contracts` then takes the highest
+`vX.Y.Z` (or `X.Y.Z`) git tag merged into `HEAD`, pre-releases ignored, and asks `CHANGELOG.md` for its heading; a
+manifest is not read. No such tag is `unknown`, so a CI checkout must fetch the tags (`actions/checkout` with
+`fetch-depth: 0`).
+
+```yaml
+version: tag
+```
+
 ### `profile`: a smaller set for private repos
 
 `profile: internal` asks for what the maintainer and an agent need. Without the key (or with `profile: public`) the
