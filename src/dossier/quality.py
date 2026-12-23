@@ -143,6 +143,8 @@ def _test_ref_ok(root: Path, ref: str) -> bool:
     path = _inside(root, name.strip()) if sep else None
     if path is None:
         return ref in testindex.names(root)[0]
+    if path.suffix == ".sh":
+        return test.strip() in testindex.scan_shell(_read(path))[0]
     live, skipped = testindex.scan_defs(
         _read(path), tests_only=path.suffix == ".rs" and "tests" not in path.parts
     )
@@ -211,12 +213,17 @@ def _link_problems(root: Path, rid: str, data: dict[object, object]) -> list[Fin
     page = _read(root / "docs" / "user-stories.md")
     known = {m.group(2).split(":")[0] for line in page.splitlines() if (m := HEADING.match(line))}
     problems.extend(
-        _finding("link", rid, f"story {s} is not in docs/user-stories.md")
-        for s in as_list(data.get("stories")) or []
-        if s not in known
+        _finding("link", rid, f"{key} must be a list, got {data.get(key)!r}")
+        for key in ("stories", "decisions")
+        if data.get(key) is not None and as_list(data.get(key)) is None
     )
     problems.extend(
-        _finding("link", rid, f"decision {d} is not in docs/decisions/")
+        _finding("link", rid, f"story {s!r} is not in docs/user-stories.md")
+        for s in as_list(data.get("stories")) or []
+        if not (isinstance(s, str) and s in known)
+    )
+    problems.extend(
+        _finding("link", rid, f"decision {d!r} is not in docs/decisions/")
         for d in as_list(data.get("decisions")) or []
         if not (isinstance(d, str) and _inside(root, f"docs/decisions/{d}.md"))
     )

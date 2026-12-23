@@ -96,10 +96,21 @@ def test_quality_other_valid_forms_pass(tmp_path: Path, old: str, new: str) -> N
         ('source: "AGENTS.md:1"', 'source: "AGENTS.md:99"', "link"),
         ("stories: [US-1]", "stories: [US-9]", "link"),
         ("decisions: [D-261101-bundles]", "decisions: [D-261101-gone]", "link"),
+        ("stories: [US-1]", "stories: [{id: US-1}]", "link"),
+        ("stories: [US-1]", "stories: US-999", "link"),
+        ("decisions: [D-261101-bundles]", "decisions: [{id: D-261101-bundles}]", "link"),
+        ("decisions: [D-261101-bundles]", "decisions: D-261101-bundles", "link"),
     ],
 )
 def test_quality_each_rule_fails(tmp_path: Path, old: str, new: str, rule: str) -> None:
     assert rule in _rules(_repo(tmp_path, ENTRY.replace(old, new)))
+
+
+@pytest.mark.parametrize(("function", "passes"), [("restore_works", True), ("restore_gone", False)])
+def test_quality_shell_function_with_its_file(tmp_path: Path, function: str, *, passes: bool) -> None:
+    _put(tmp_path, "tests/restore.sh", "restore_works() {\n  true\n}\n")
+    entry = ENTRY.replace("tests/test_restore.py: test_restore", f"tests/restore.sh: {function}")
+    assert (quality.check(_repo(tmp_path, entry)).status is Status.OK) is passes
 
 
 @pytest.mark.parametrize(("last", "passes"), [("2026-11-01", True), ("2026-01-01", False), ("never", False)])
