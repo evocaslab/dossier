@@ -1,6 +1,6 @@
 # Architecture of dossier
 
-<!-- rests_on: src/dossier/checks.py, src/dossier/model.py, src/dossier/config.py -->
+<!-- rests_on: src/dossier/checks.py, src/dossier/cli.py, src/dossier/model.py, src/dossier/config.py -->
 
 Reviewed against the code on 2026-11-26.
 
@@ -9,6 +9,8 @@ Reviewed against the code on 2026-11-26.
 A maintainer, a CI job or a commit hook runs `dossier check` in a repo. dossier reads files under the repo root and,
 only when the repo's `dossier.yaml` or `pyproject.toml` declares one, runs a command there (`generated:` renderers,
 the `boundaries` tool). It writes nothing during a check; `dossier new` writes template files.
+`dossier quickstart` is the other way commands run: it executes the README shell blocks marked
+`<!-- dossier:run -->`, for a CI job.
 
 ## Containers
 
@@ -25,8 +27,9 @@ One Python package, `src/dossier/`, in layers (import-linter enforces them, `[to
 
 `front-door` is `frontdoor.py`; `links` and `dossier` live in `checks.py` itself.
 
-The `drift` check is `drift.py`, one of the checks layer. So is the `quality` check, `quality.py`; it and
-`stories` read the names of a repo's tests through `testindex.py`, in the base layer.
+The `drift` check is `drift.py` and the `reachable` check is `reachable.py`, both of the checks layer. The `quality`
+check, `quality.py`, is a layer of its own just above the other checks; it and `stories` read the names of a repo's
+tests through `testindex.py`, in the base layer. `quickstart.py` backs the command of that name and is not in `CHECKS`.
 
 ## Invariants
 
