@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **Docs:** the README keeps what a first user needs; the check list, `dossier.yaml` and the other commands moved to `docs/`.
+
 ## 0.5.0 - 2026-12-23
 
 - **`profile: internal`** in `dossier.yaml`, a smaller set for private repos: `check dossier` and `check front-door`

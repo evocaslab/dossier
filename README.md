@@ -66,7 +66,7 @@ uv run dossier check links
 
 Exit 0 all ok, 1 a check failed, 2 a check could not tell (`unknown` is never a pass) or bad usage.
 
-The commands (this block is printed by the CLI and checked by `generated:` below):
+The commands (this block is printed by the CLI and checked by [`generated:`](docs/configuration.md#dossieryaml)):
 
 <!-- dossier:commands:start -->
 
@@ -113,171 +113,11 @@ As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
 `masthead-check` fails the job when the README masthead drifts from `dossier.yaml`; `masthead-update` rewrites it in
 the workspace, and a later step (for example a pull-request action) commits it.
 
-## `dossier.yaml`
+## Reference
 
-```yaml
-schema: 1
-kind: cli            # cli | library | web | service
-parts:               # identity purpose reasoning design contract trust help agents
-  purpose:
-    present: [README.md, WHY.md]
-  identity:
-    exempt: no brand yet
-```
-
-Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output), `boundaries: {cmd}`
-(an import-rule tool) and `drift: {max_commits: N}` (fail `dossier check drift` when a page's `rests_on:` globs saw
-more than `N` commits after the page's last commit; default warns only). Commands are lists of words, run without a
-shell; a missing tool is `unknown`.
-
-With `block: NAME` a `generated` entry compares only the lines between two marker lines of a page, for example a
-command list in a README. Each marker is on its own line, once; a missing marker fails.
-
-```yaml
-generated:
-  - path: README.md
-    block: commands # <!-- dossier:commands:start --> ... :end -->
-    cmd: [uv, run, --frozen, dossier, agent-help, --commands]
-```
-
-### `profile`: a smaller set for private repos
-
-`profile: internal` asks for what the maintainer and an agent need. Without the key (or with `profile: public`) the
-rules below apply unchanged. A repo about to go public drops the key.
-
-```yaml
-schema: 1
-kind: service
-profile: internal    # public (default) | internal
-parts:
-  purpose:  {present: [README.md]}
-  agents:   {present: [AGENTS.md]}
-  design:   {present: [ARCHITECTURE.md]}
-  recovery: {present: [docs/runbook.md, docs/backup.md]}
-```
-
-| Asked for | `internal` |
-| --- | --- |
-| `purpose`, `agents` (with `AGENTS.md`) | required, no exemption |
-| `design`, `recovery` | required for `web` and `service` (present, or exempt with a reason) |
-| `reasoning`, stories, changelog | checked only when present |
-| `identity`, `trust`, `help`, `contract` | not asked |
-| README | title, sentence, maturity line, one run section (`## Quick start`, `## Run` or `## Usage`) with a code block |
-| README links | each listed `reasoning` and `design` page, and one `recovery` page |
-
-`recovery` (where it runs, runbook, backup) is a part name only in a file that has a `profile` key. In the internal
-profile `stories`, `decisions` and `contracts` pass when their file is absent; `freshness` and `boundaries` behave as
-for any repo (`--skip` them where they do not apply).
-
-Checks:
-
-- `front-door`: README title and opening sentence. In a repo with `dossier.yaml`, also: an install and a usage section
-  with a code block (`## Quick start` answers both), a maturity line (`Status: stable`, `beta`, `experimental`, `in use`,
-  `archived`, ...; or a repostatus.org badge), and a link to WHY.md, ARCHITECTURE.md, SECURITY.md and CONTRIBUTING.md
-  (none for an exempt part; SECURITY and CONTRIBUTING may link the owner's `.github` repository).
-- `links`: relative links and anchors in README, ARCHITECTURE and `docs/`.
-- `dossier`: every part the kind requires is listed with existing paths, or exempt with a reason.
-- `reachable`: every file listed under `parts` is at most two Markdown or HTML links from `README.md`; a folder part
-  counts when the folder or one of its files is linked. `AGENTS.md` and `LICENSE*` are exempt (meant for agents and
-  hosting, not readers).
-- `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
-- `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
-  for `built` entries, an exact Index and no reused retired id.
-- `quality`: in a repo that has `docs/quality.md` (or opts in), each `## QA-n` requirement has one keyed yaml block,
-  its measure, check reference and links resolve, and the index table is current (`dossier quality --write`). It cannot
-  check whether a test means the requirement, whether the number is right, or whether a gate actually ran.
-- `freshness`: "Reviewed against the code on DATE" at most 90 days old; WHY.md `Checked on` dates at most 180.
-- `drift`: pages carrying `rests_on:` globs (YAML front matter or `<!-- rests_on: ... -->`) whose globs saw git
-  commits after the page's last commit, reporting the count and newest commit; warns by default, fails above
-  `drift.max_commits` in `dossier.yaml`.
-- `contracts`: CHANGELOG.md names the declared version; `generated:` files (or marked blocks) equal a fresh render.
-- `boundaries`: the declared boundary tool (or import-linter) passes.
-- `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
-- `claims`: every `uses` badge of the masthead names a checker the repo really runs, and the README block is current.
-- `agents`: what `AGENTS.md`, `CLAUDE.md` and nested agent files name exists: links and backticked paths, `just`
-  recipes, `scripts/` files (executable when run directly). Each finding has file and line. A nested file with another
-  gate command or `Test layers:` value is a warning. Names the text attributes to another repo or to `~/`, and paths
-  `.gitignore` covers are not checked.
-
-## The registry README
-
-Package registries resolve relative links against the wrong folder, or not at all. Name `README.registry.md` as the
-`readme` in `Cargo.toml` or `pyproject.toml` and run `dossier registry --write`: it copies the `README.md` beside it with
-every relative target made a URL of the release tag `v<version>` (images from the raw host). The repository comes from
-`masthead.repo` or the manifest's `repository`. `dossier check` fails when the copy is out of date, so a version bump
-rewrites it. `dossier registry --live` also asks those URLs (network) and fails on a dead one; run it after the tag.
-
-## The quick start, run
-
-`dossier quickstart` runs the README's own quick start so it cannot rot. Put `<!-- dossier:run -->` on the line
-directly above a fenced shell block; the command runs that block line by line in the repo root and fails on the first
-line that exits non-zero, printing the line and the end of its output. It is opt-in and meant for a CI job in a clean
-checkout, never for the commit hook (it runs real commands, with no network guard).
-
-````markdown
-<!-- dossier:run -->
-```bash
-uv sync
-uv run my-tool --version
-```
-````
-
-- An unmarked block is never run, and a marker inside another fenced block is only documentation.
-- A marked block must be safe to run in CI: no `sudo`, no secrets, nothing that deploys or deletes outside the checkout.
-- Comments, blank lines and a leading `$ ` are skipped; a trailing `\` joins lines; each line gets 300 seconds.
-- Exit 0 all lines passed, 1 a line failed, 2 no marked block or a marker with no shell block under it.
-
-## The masthead
-
-`dossier masthead` keeps the top block of the README in step with a `masthead:` section of `dossier.yaml`. Put two
-markers in the README (`<!-- dossier:masthead:start -->` and `<!-- dossier:masthead:end -->`); `dossier masthead
---write` fills between them, plain `dossier masthead` exits 1 on drift (2 when markers or section are missing).
-
-```yaml
-masthead:
-  logo: brand/logo.svg            # required
-  logo_dark: brand/logo-dark.svg  # optional: a prefers-color-scheme: dark source
-  logo_animated: brand/logo.webp  # optional <source>, shown unless the reader prefers reduced motion (see below)
-  logo_animated_dark: brand/logo-dark.webp  # optional: the animation for dark themes
-  alt: "my logo"
-  height: 64
-  tagline: One sentence.
-  repo: owner/name                # for the ci and license badges
-  registry: pypi:name             # pypi | crates | npm, for the version badge
-  badges: [ci, version, license]
-  uses: [tierline, dossier]       # static "uses X" badges, only for checkers the repo runs (see below)
-  links: [{text: Changelog, url: CHANGELOG.md}]
-  needs: true                     # a "Needs:" line of the required run/develop tools in needs.yaml
-```
-
-Badge URLs are built from `repo` and `registry`, never fetched. Per-platform variants (PyPI, crates.io, npm) and SVG
-conversion are not built yet.
-
-**Animation and dark themes.** `logo_animated` comes before `logo_dark`, so it is what a dark-theme reader sees
-too: use a file that follows `prefers-color-scheme` itself, or name a dark one in `logo_animated_dark` (a WebP or GIF
-cannot adapt).
-
-**An animated logo on package pages.** PyPI drops `<source>` elements, so `logo_animated` and `logo_dark` show only
-where `<picture>` works. To animate everywhere, make `logo` an SVG that animates with CSS inside
-`@media (prefers-reduced-motion: no-preference)` and whose unanimated state is the full logo
-([brandforge](https://github.com/evocaslab/brandforge) writes such files), and leave `logo_animated` unset.
-
-**`uses` badges** name a checker, not a result: the badge says `uses tierline`, never "passing". Names:
-`brandforge`, `dossier`, `needs`, `ommascore`, `public-ready`, `svgward`, `tierline`. Each needs evidence in the repo,
-or `dossier masthead` and the `claims` check fail: a pre-commit hook (not a manual one), a step of a workflow that a
-push, pull request or schedule starts, or a just recipe one of these calls, running the tool's check (`tierline check`,
-`ommascore verdict`, ...). A line that swallows the failure (`|| true`, `--warn`, `continue-on-error`) does not count,
-and a script file that a recipe calls is not read.
-
-## Start the files
-
-```bash
-dossier new purpose          # WHY.md; also: dossier reasoning design contract trust help agents
-dossier new reasoning --slug pick-a-db
-```
-
-Writes templates that pass their own checks; keeps an existing file unless `--force` (exit 1 when one was kept).
-`identity` has no template: the brand kit comes from brandforge. `--dry-run` prints what it would write.
+- [The checks](docs/checks.md): what each check of `dossier check` asks for.
+- [Configuration](docs/configuration.md): `dossier.yaml`, the `internal` profile for private repos and the generated top block.
+- [The other commands](docs/commands.md): the registry README, the quick start run and `dossier new`.
 
 ## Use with AI agents
 
@@ -297,17 +137,6 @@ commands, flags, exit codes and the machine-readable formats on one plain-text p
 | Trust | [SECURITY.md](SECURITY.md), [LICENSE](LICENSE) |
 | Help | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Agents | [AGENTS.md](AGENTS.md), [skills/dossier/SKILL.md](skills/dossier/SKILL.md) |
-
-## Develop
-
-```bash
-prek install          # once per clone: the commit hooks (file checks, secret scan, ruff)
-just q-check          # uv sync, ruff, needs.yaml, zizmor, basedpyright, pytest, dossier check
-just release 1.2.3    # maintainer, on main: the gate, then tag v1.2.3 and push it
-```
-
-CI runs the same recipe on every pull request:
-[![ci](https://github.com/evocaslab/dossier/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evocaslab/dossier/actions/workflows/ci.yml).
 
 ## License
 
