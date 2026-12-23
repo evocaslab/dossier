@@ -11,6 +11,9 @@ import yaml
 from dossier import NAME, PACKAGE, __version__, config, masthead, registry, scaffold
 from dossier.checks import CHECKS
 from dossier.model import Result, Status, as_map, exit_code, parse_yaml
+from dossier.quality import PAGE as QUALITY_PAGE
+from dossier.quality import check as check_quality
+from dossier.quality import write as write_quality
 from dossier.quickstart import run as run_quickstart
 
 JSON_SCHEMA_VERSION = 1
@@ -109,6 +112,9 @@ def check(
     output_format: Annotated[
         CheckFormat | None, typer.Option("--format", help="Write check-result/1 JSON Lines.")
     ] = None,
+    skip: Annotated[
+        list[str] | None, typer.Option("--skip", help="Do not run this check (repeatable).")
+    ] = None,
 ) -> None:
     """Run the checks: one line each (ok, fail, unknown). Exit 0 all ok, 1 a fail, 2 an unknown."""
     if as_json and output_format is not None:
@@ -117,7 +123,14 @@ def check(
     if name is not None and name not in CHECKS:
         msg = f"unknown check '{name}'; choose from {', '.join(CHECKS)}"
         raise typer.BadParameter(msg, param_hint="NAME")
-    selected = [name] if name else list(CHECKS)
+    skipped = set(skip or ())
+    if unknown_names := sorted(skipped - set(CHECKS)):
+        msg = f"unknown check '{unknown_names[0]}'; choose from {', '.join(CHECKS)}"
+        raise typer.BadParameter(msg, param_hint="--skip")
+    if name in skipped:
+        msg = f"'{name}' is both named and skipped"
+        raise typer.BadParameter(msg, param_hint="--skip")
+    selected = [n for n in ([name] if name else CHECKS) if n not in skipped]
     root = root.resolve()
     results = [CHECKS[n](root) for n in selected]
     code = exit_code(results)
@@ -128,6 +141,9 @@ def check(
     else:
         for r in results:
             typer.echo(r.line())
+        for n in CHECKS:
+            if n in skipped:
+                typer.echo(f"skip    {n}: not run (--skip)")
     raise typer.Exit(code)
 
 
@@ -201,6 +217,33 @@ def masthead_cmd(
     raise typer.Exit(exit_code([result]))
 
 
+@app.command("quality")
+def quality_cmd(
+    *,
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
+    write: Annotated[
+        bool, typer.Option("--write", help="Rewrite the index of docs/quality.md instead of checking.")
+    ] = False,
+) -> None:
+    """Check (default) docs/quality.md or rewrite its index. Exit 0 ok, 1 a problem, 2 cannot tell.
+
+    It cannot check whether a test means the requirement, whether the number is right, or whether a gate
+    actually ran.
+    """
+    root = root.resolve()
+    if write:
+        try:
+            changed = write_quality(root)
+        except ValueError as exc:
+            typer.echo(f"fail quality: {exc}")
+            raise typer.Exit(1) from exc
+        typer.echo(f"wrote {QUALITY_PAGE}" if changed else f"unchanged {QUALITY_PAGE}")
+        raise typer.Exit(0)
+    result = check_quality(root)
+    typer.echo(result.line())
+    raise typer.Exit(exit_code([result]))
+
+
 @app.command("quickstart")
 def quickstart_cmd(
     *,
@@ -246,8 +289,9 @@ AGENT_HELP = """\
 dossier {version}: check that a repo carries the documents that explain it. No LLM, no network.
 
 COMMANDS
-  dossier check [NAME] [--root DIR] [--json | --format check-result]
+  dossier check [NAME] [--root DIR] [--skip CHECK]... [--json | --format check-result]
       Run all checks, or one: {checks}.
+      --skip leaves a check out (repeatable): it prints "skip" and does not change the exit code.
       Default: "<status> <check>: <message>" per check, status ok | fail | unknown.
       --format check-result emits one check-result/1 JSON record per line with the same exit codes.
   dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
@@ -258,6 +302,11 @@ COMMANDS
       of dossier.yaml (exit 1 on drift); --write rewrites it. Fields: logo, logo_dark, logo_animated, alt,
       height, tagline, repo, registry (pypi|crates|npm:<name>), badges (ci, version, license),
       uses (static "uses X" badges, only for checkers the repo runs), links [{{text, url}}], needs.
+  dossier quality [--root DIR] [--write]
+      Check docs/quality.md (opt-in: the page, a dossier.yaml part listing it, or `Conformance:
+      quality-requirements` in AGENTS.md): one yaml block per `## QA-n`, resolving measures, checks and links,
+      a current index; --write rewrites the index. It cannot check whether a test means the requirement,
+      whether the number is right, or whether a gate actually ran.
   dossier quickstart [--root DIR]
       Run, line by line in the repo root, each fenced shell block that follows a `<!-- dossier:run -->`
       line in README.md. Opt-in, for a CI job in a clean checkout, never a commit hook. Unmarked blocks are

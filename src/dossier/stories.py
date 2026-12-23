@@ -4,7 +4,9 @@ Checks: each `## <ID>: <goal>` heading has exactly one fenced `yaml` block whose
 and `^[A-Z]{2,4}-[0-9]+$`; a retired id (listed under `## Retired`) is never used again; required keys (id,
 actor, goal, status, accept with at least one line); `status` in built, partial, planned, gap; each `gwt`
 starts with Given and has when and then; in a `built` entry every line names a `test` that exists in a tracked
-test file; `proof.screen` names an existing file; the Index table lists exactly the entries.
+test file (a Rust fn marked `#[test]`, `#[tokio::test]` or `#[sqlx::test]` counts anywhere in `*.rs`,
+inline modules in `src/` included; a skipped or ignored test does not); `proof.screen` names an existing file;
+the Index table lists exactly the entries.
 
 It cannot check whether a test passes or means the line, whether the actor is real, or whether `proof.cmd`
 works.
@@ -16,7 +18,8 @@ from pathlib import Path
 import yaml
 
 from dossier.model import Finding, Result, Status, as_list, as_map, parse_yaml
-from dossier.util import FENCE, HEADING, fail, ok, unknown
+from dossier.testindex import names
+from dossier.util import FENCE, HEADING, fail, ok, unknown, yaml_blocks
 
 NAME = "stories"
 PAGE = Path("docs/user-stories.md")
@@ -24,29 +27,6 @@ ID = re.compile(r"^[A-Z]{2,4}-[0-9]+$")
 ENTRY = re.compile(r"^([A-Z]{2,4}-[0-9]+):\s*(.+)$")
 STATUSES = ("built", "partial", "planned", "gap")
 REQUIRED = ("id", "actor", "goal", "status", "accept")
-_TEST_FILE = re.compile(r"(^test_.*\.py$|_test\.(py|go|rs)$|\.(test|spec)\.[cm]?[jt]sx?$)")
-_TEST_DIRS = ("tests", "test", "__tests__", "spec")
-_SKIP_DIRS = {".git", ".venv", "node_modules", "target", "dist", "build", ".worktrees"}
-
-
-def _blocks(lines: list[str]) -> list[str]:
-    """Contents of fenced ```yaml blocks in `lines`."""
-    out: list[str] = []
-    inside = False
-    is_yaml = False
-    current: list[str] = []
-    for line in lines:
-        if FENCE.match(line):
-            if not inside:
-                is_yaml = line.strip().lstrip("`~").strip() in {"yaml", "yml"}
-                current = []
-            elif is_yaml:
-                out.append("\n".join(current))
-            inside = not inside
-            continue
-        if inside:
-            current.append(line)
-    return out
 
 
 def _split(text: str) -> tuple[dict[str, list[str]], list[str], list[str], list[str]]:
@@ -86,27 +66,6 @@ def _split(text: str) -> tuple[dict[str, list[str]], list[str], list[str], list[
     return entries, index, retired, bad
 
 
-def _test_names(root: Path) -> str:
-    """All text of tracked-looking test files, for a name search."""
-    chunks: list[str] = []
-    for path in root.rglob("*"):
-        if not path.is_file() or _SKIP_DIRS & set(path.relative_to(root).parts):
-            continue
-        in_test_dir = any(part in _TEST_DIRS for part in path.relative_to(root).parts[:-1])
-        if _TEST_FILE.search(path.name) or (in_test_dir and path.suffix in {".py", ".rs", ".ts", ".js"}):
-            try:
-                chunks.append(path.read_text(encoding="utf-8"))
-            except (UnicodeDecodeError, OSError):
-                continue
-    return "\n".join(chunks)
-
-
-def _test_exists(name: str, corpus: str) -> bool:
-    q = re.escape(name)
-    pattern = rf"(\bdef\s+{q}\s*\(|\bfn\s+{q}\s*\(|\b(it|test)\s*\(\s*['\"`]{q}['\"`])"
-    return re.search(pattern, corpus) is not None
-
-
 def _gwt_ok(text: str) -> bool:
     low = text.lower()
     return text.startswith("Given ") and " when " in low and " then " in low
@@ -122,7 +81,22 @@ def _page(rule: str, message: str) -> Finding:
     return Finding(rule, str(PAGE), message)
 
 
-def _check_accept(sid: str, data: dict[object, object], root: Path, corpus: str | None) -> list[Finding]:
+def _test_problem(sid: str, test: object, index: tuple[set[str], set[str]] | None, i: int) -> list[Finding]:
+    """Check the `test` of accept line `i` in a built entry."""
+    if not isinstance(test, str) or not test:
+        return [_story("test-unnamed", sid, f"built, but accept line {i} names no test")]
+    if index is None:
+        return []
+    if test in index[1]:
+        return [_story("test-skipped", sid, f"test {test} is skipped or ignored")]
+    if test not in index[0]:
+        return [_story("test-not-found", sid, f"test {test} not found in the test files")]
+    return []
+
+
+def _check_accept(
+    sid: str, data: dict[object, object], root: Path, index: tuple[set[str], set[str]] | None
+) -> list[Finding]:
     problems: list[Finding] = []
     accept = as_list(data.get("accept"))
     if not accept:
@@ -135,12 +109,8 @@ def _check_accept(sid: str, data: dict[object, object], root: Path, corpus: str 
             continue
         if not _gwt_ok(gwt):
             problems.append(_story("gwt-form", sid, f"accept line {i} is not Given / when / then"))
-        test = line.get("test")
         if data.get("status") == "built":
-            if not isinstance(test, str) or not test:
-                problems.append(_story("test-unnamed", sid, f"built, but accept line {i} names no test"))
-            elif corpus is not None and not _test_exists(test, corpus):
-                problems.append(_story("test-not-found", sid, f"test {test} not found in the test files"))
+            problems.extend(_test_problem(sid, line.get("test"), index, i))
     proof = as_map(data.get("proof"))
     screen = None if proof is None else proof.get("screen")
     if isinstance(screen, str) and "/" in screen and not (root / screen.split("#")[0]).exists():
@@ -148,8 +118,10 @@ def _check_accept(sid: str, data: dict[object, object], root: Path, corpus: str 
     return problems
 
 
-def _check_entry(sid: str, lines: list[str], root: Path, corpus: str | None) -> list[Finding]:
-    blocks = _blocks(lines)
+def _check_entry(
+    sid: str, lines: list[str], root: Path, index: tuple[set[str], set[str]] | None
+) -> list[Finding]:
+    blocks = yaml_blocks(lines)
     if len(blocks) != 1:
         return [_story("yaml-blocks", sid, f"{len(blocks)} yaml blocks, want 1")]
     try:
@@ -163,7 +135,7 @@ def _check_entry(sid: str, lines: list[str], root: Path, corpus: str | None) -> 
         problems.append(_story("id-mismatch", sid, f"block id {data.get('id')!r} differs from the heading"))
     if data.get("status") not in STATUSES:
         problems.append(_story("status", sid, f"status {data.get('status')!r} not in {', '.join(STATUSES)}"))
-    return problems + _check_accept(sid, data, root, corpus)
+    return problems + _check_accept(sid, data, root, index)
 
 
 def _index_ids(lines: list[str]) -> set[str]:
@@ -185,9 +157,9 @@ def check(root: Path) -> Result:
         return fail(NAME, f"{PAGE} has no `## US-n: <goal>` entries")
     problems = [_page("heading", f"heading '{t}' is not `<ID>: <goal>`, Index or Retired") for t in bad]
     built = any("status: built" in "\n".join(lines) for lines in entries.values())
-    corpus = _test_names(root) if built else None
+    tests = names(root) if built else None
     for sid, lines in entries.items():
-        problems.extend(_check_entry(sid, lines, root, corpus))
+        problems.extend(_check_entry(sid, lines, root, tests))
     listed = _index_ids(index)
     if listed != set(entries):
         missing, extra = sorted(set(entries) - listed), sorted(listed - set(entries))

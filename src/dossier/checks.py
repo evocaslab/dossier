@@ -1,6 +1,7 @@
 """The checks. Each takes the repo root and returns one `Result`. No network, no LLM."""
 
 import re
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from dossier import (
     freshness,
     frontdoor,
     masthead,
+    quality,
     reachable,
     registry,
     stories,
@@ -90,8 +92,28 @@ def _markdown_files(root: Path) -> list[Path]:
     files = [p for p in (root / n for n in names) if p.is_file()]
     docs = root / "docs"
     if docs.is_dir():
-        files.extend(sorted(docs.rglob("*.md")))
+        files.extend(_not_ignored(root, sorted(docs.rglob("*.md"))))
     return files
+
+
+def _not_ignored(root: Path, paths: list[Path]) -> list[Path]:
+    """Drop the paths git ignores (a vendored `node_modules`); keep all of them outside a git repo."""
+    if not paths:
+        return paths
+    try:
+        done = subprocess.run(  # noqa: S603
+            ["git", "-C", str(root), "check-ignore", "--stdin", "-z"],  # noqa: S607
+            input="\0".join(str(p) for p in paths) + "\0",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return paths
+    if done.returncode not in (0, 1):
+        return paths
+    ignored = {s for s in done.stdout.split("\0") if s}
+    return [p for p in paths if str(p) not in ignored]
 
 
 def _check_target(source: Path, target: str) -> str:
@@ -157,6 +179,7 @@ CHECKS: dict[str, Callable[[Path], Result]] = {
     "reachable": reachable.check,
     "decisions": decisions.check,
     "stories": stories.check,
+    "quality": quality.check,
     "freshness": freshness.check,
     "drift": drift.check,
     "contracts": contracts.check,

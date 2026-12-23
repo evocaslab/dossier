@@ -4,6 +4,18 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **New check `quality`** and command `dossier quality [--write]`: `docs/quality.md` states quality requirements as
+  keyed yaml blocks; measures, check references and links must resolve and the index must be current. Opt-in: a repo
+  without the page passes.
+- **Stories:** a `built` entry's test may be a shell function in a `*.sh` file of a test folder
+  (`name() {` or `function name {`).
+- **Contracts:** the declared version is also read from a manifest up to two folders down (`rust/Cargo.toml`,
+  `app/ui/package.json`); the root still wins, hidden, `node_modules` and `target` folders are skipped.
+- **Stories:** `check stories` finds a `built` entry's test when it is a Rust fn marked `#[test]`, `#[tokio::test]` or
+  `#[sqlx::test]` anywhere in `*.rs`, inline modules in `src/` included, and fails with the name when the fn is missing
+  or marked skipped or ignored (`#[ignore]`, `.skip`, `.todo`, `@pytest.mark.skip`).
+- **`dossier check --skip <check>`** (repeatable). The prek hook now passes `--skip boundaries`, which its own
+  environment cannot run, so a complete repo no longer fails the hook with `unknown`.
 - **Action:** runs from `uv.lock` (`uv run --locked --no-dev`) with a pinned uv version, not a run-time `uvx`
   resolution; CI runs the action on this repo (`uses: $/`, the same-repo form).
 - **New check `drift`:** pages declaring `rests_on:` globs (in YAML front matter or a `<!-- rests_on: ... -->` comment)

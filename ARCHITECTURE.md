@@ -25,7 +25,8 @@ One Python package, `src/dossier/`, in layers (import-linter enforces them, `[to
 
 `front-door` is `frontdoor.py`; `links` and `dossier` live in `checks.py` itself.
 
-The `drift` check is `drift.py`, one of the checks layer.
+The `drift` check is `drift.py`, one of the checks layer. So is the `quality` check, `quality.py`; it and
+`stories` read the names of a repo's tests through `testindex.py`, in the base layer.
 
 ## Invariants
 
