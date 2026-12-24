@@ -245,7 +245,9 @@ def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
     data = _obj(run.stdout)
     status = {r["check"]: r["status"] for r in _rows(data["results"])}
     assert status.pop("boundaries") == "unknown"
+    # The template dossier.yaml lists only README.md as present, so `reachable` has nothing to reach.
     assert {name for name, state in status.items() if state == "n-a"} == {
+        "reachable",
         "quality",
         "drift",
         "claims",
