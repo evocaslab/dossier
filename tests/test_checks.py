@@ -250,7 +250,7 @@ def test_cli_check_result(
             "subject": subject if subject is not None else root.name,
             "check": previous["check"],
             "checker": f"dossier {__version__}",
-            "outcome": {"ok": "pass", "fail": "fail", "unknown": "unknown"}[str(previous["status"])],
+            "outcome": {"ok": "pass"}.get(str(previous["status"]), previous["status"]),
             "evidence": previous["message"],
             "confidence": 0 if previous["status"] == "unknown" else 100,
             "weight": 50,
