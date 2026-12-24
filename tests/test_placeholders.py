@@ -60,6 +60,62 @@ def test_a_quoted_placeholder_does_not_fail(tmp_path: Path, text: str) -> None:
     assert code == 0, output
 
 
+def _page(root: Path, name: str, text: str) -> tuple[int, str]:
+    page = root / name
+    page.parent.mkdir(parents=True, exist_ok=True)
+    _ = page.write_text(text, encoding="utf-8")
+    return _check(root)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "```yaml\nwhy: render `<state>` as text\n```\n",
+        '```yaml\ncmd: "tool check <file>"\n```\n',
+        "```yaml\n- cmd: cat <file>\n```\n",
+    ],
+)
+def test_a_quoted_or_command_argument_in_a_story_does_not_fail(tmp_path: Path, text: str) -> None:
+    code, output = _page(tmp_path, "docs/user-stories.md", f"# Stories\n\n{text}")
+    assert code == 0, output
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Write `tool new\n<part>` to start.\n",
+        "Write \\<who> there.\n",
+        "> ```\n> <who>\n> ```\n",
+        "<!-- <who> -->\n",
+        "<!--\n\n<who>\n-->\n",
+        "| a | ... | b |\n",
+    ],
+)
+def test_more_quoted_text_does_not_fail(tmp_path: Path, text: str) -> None:
+    code, output = _page(tmp_path, "WHY.md", f"# Why\n\n{text}")
+    assert code == 0, output
+
+
+@pytest.mark.parametrize(
+    ("text", "line"),
+    [
+        ("For <the main reason, with a\nnumber or a fact>.\n", 3),
+        ("- item\n\n    - <who>\n", 5),
+        ("A stray ` here.\n- <who>\n- and ` there.\n", 4),
+        ("> ```\n> x\n> ```\n<who>\n", 6),
+    ],
+)
+def test_a_placeholder_that_looks_hidden_is_found(tmp_path: Path, text: str, line: int) -> None:
+    code, output = _page(tmp_path, "WHY.md", f"# Why\n\n{text}")
+    assert code == 1, output
+    assert f"WHY.md:{line} <" in output
+
+
+def test_a_decision_page_keeps_its_empty_cells(tmp_path: Path) -> None:
+    code, output = _page(tmp_path, "docs/decisions/D-1.md", "# Choice\n\n| a | ... | b |\n")
+    assert code == 1, output
+
+
 def test_no_page_to_read_is_unknown(tmp_path: Path) -> None:
     code, output = _check(tmp_path)
     assert code == 2, output
