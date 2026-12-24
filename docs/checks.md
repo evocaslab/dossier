@@ -13,7 +13,9 @@
 - `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
   for `built` entries, an exact Index and no reused retired id.
 - `placeholders`: no page `dossier new` writes (WHY, architecture, decisions, user stories, security, contributing,
-  agents) still holds a `<...>` of its template, outside code; each one left is named with file and line.
+  agents) still holds a `<...>` of its template, outside code, HTML comments and `\<` escapes (`<file>` in a
+  story's `cmd:` is the command's argument), and no decision page holds a `...` cell; each one left is named with
+  file and line.
 - `quality`: in a repo that has `docs/quality.md` (or opts in), each `## QA-n` requirement has one keyed yaml block,
   its measure, check reference and links resolve, and the index table is current (`dossier quality --write`). It cannot
   check whether a test means the requirement, whether the number is right, or whether a gate actually ran.
