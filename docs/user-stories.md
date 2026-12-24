@@ -38,6 +38,8 @@ accept:
     test: test_cli_unknown_exit_2
   - gwt: Given a dead image, reference-style, HTML href, src or srcset target, or one in CONTRIBUTING, SECURITY, CHANGELOG or WHY, when dossier check links runs, then it fails and names the file and line.
     test: test_links_dead_target_in_each_form_names_file_and_line
+  - gwt: Given a link written inside inline code or a fenced block, when dossier check links runs, then it is not checked.
+    test: test_links_in_code_are_not_checked
   - gwt: Given a README over 150 lines, when dossier check links runs, then it passes with a size warning.
     test: test_links_long_readme_warns_but_passes
   - gwt: Given a built story naming a Rust test inline in src/ or a skipped or ignored test, when dossier check stories runs, then the inline one passes and the skipped one fails with its name.

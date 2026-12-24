@@ -33,7 +33,6 @@ _MIN_SECTIONS = 3
 _LONG_SECTION_LINES = 40
 ROOT_PAGES = ("CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "WHY.md")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
-_FENCE = re.compile(r"^\s*(```|~~~)")
 
 
 def _slug(heading: str) -> str:
@@ -54,18 +53,6 @@ def _anchors(path: Path) -> set[str]:
             seen[base] = n + 1
             anchors.add(base if n == 0 else f"{base}-{n}")
     return anchors
-
-
-def _outside_fences(text: str) -> list[tuple[int, str]]:
-    """Lines of `text` outside fenced code blocks, with their 1-based line numbers."""
-    out: list[tuple[int, str]] = []
-    fenced = False
-    for number, line in enumerate(text.splitlines(), start=1):
-        if _FENCE.match(line):
-            fenced = not fenced
-        elif not fenced:
-            out.append((number, line))
-    return out
 
 
 def _size_warning(readme: Path) -> str:
@@ -137,7 +124,8 @@ def links(root: Path) -> Result:
     broken: list[str] = []
     count = 0
     for md in files:
-        for number, line in _outside_fences(md.read_text(encoding="utf-8")):
+        lines = placeholders.without_code(md.read_text(encoding="utf-8"))
+        for number, line in enumerate(lines, start=1):
             for target in _targets(line):
                 if _SCHEME.match(target) or target.startswith("//"):
                     continue

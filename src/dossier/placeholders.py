@@ -70,8 +70,8 @@ def _story_line(line: str) -> str:
     return _COMMAND.sub(lambda found: found[1].replace("<file>", ""), _STORY_SPAN.sub("", line))
 
 
-def _outside_code(text: str, *, yaml_is_data: bool) -> Iterator[str]:
-    """Yield one line per line of the page, empty where it is code."""
+def _outside_code(text: str, *, yaml_is_data: bool, indented: bool = True) -> Iterator[str]:
+    """Yield one line per line of the page, empty where it is code (`indented`: indented blocks too)."""
     fence = info = quote = ""
     may_indent = True  # an indented code block starts after a blank line
     in_list = False
@@ -89,7 +89,7 @@ def _outside_code(text: str, *, yaml_is_data: bool) -> Iterator[str]:
             fence, info, quote = mark["fence"], mark["info"].strip(), mark["quote"]
         else:
             item = _ITEM.match(line) is not None
-            if not (may_indent and line.startswith(_INDENTED)) or (in_list and item):
+            if not (indented and may_indent and line.startswith(_INDENTED)) or (in_list and item):
                 may_indent = not line.strip()
                 if item or (line.strip() and not line.startswith(_INDENTED)):
                     in_list = item
@@ -101,6 +101,17 @@ def _written(text: str, *, yaml_is_data: bool) -> str:
     """Return the page's own words, line numbers kept: code, comments and escapes removed."""
     outside = "\n".join(_outside_code(text, yaml_is_data=yaml_is_data))
     return _QUOTED.sub(lambda found: "\n" * found[0].count("\n"), outside)
+
+
+def without_code(text: str) -> list[str]:
+    """Return the page's lines with fenced blocks emptied and inline code spans blanked, line numbers kept.
+
+    Indented lines stay: a list item's own paragraph is indented too, and its text is not code.
+    """
+    outside = "\n".join(_outside_code(text, yaml_is_data=False, indented=False))
+    # Group 1 is a code span's backticks; an escape or a comment matches without it and stays as it is.
+    blank = _QUOTED.sub(lambda found: "``" + "\n" * found[0].count("\n") if found[1] else found[0], outside)
+    return blank.split("\n")
 
 
 def _left(text: str, *, decision: bool) -> list[tuple[int, str]]:
