@@ -45,6 +45,11 @@ def unknown(check: str, message: str) -> Result:
     return Result(check, Status.UNKNOWN, message)
 
 
+def not_applicable(check: str, message: str) -> Result:
+    """Return an `n-a` line: there was nothing for the check to check; never a pass."""
+    return Result(check, Status.NOT_APPLICABLE, message)
+
+
 def today() -> dt.date:
     """Today's date in UTC; tests pin it."""
     return dt.datetime.now(dt.UTC).date()

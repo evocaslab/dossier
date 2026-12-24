@@ -30,7 +30,7 @@ goal: see which dossier parts fail
 why: so that a gap is fixed before it is merged
 status: built
 accept:
-  - gwt: Given a repo whose parts all pass, when dossier check runs, then it prints one line per check and exits 0.
+  - gwt: Given a repo whose parts all pass, when dossier check runs, then it prints one line per check and a summary line, and exits 0.
     test: test_cli_pass_exit_0_one_line_per_check
   - gwt: Given a repo with a failing part, when dossier check runs, then it exits 1.
     test: test_cli_fail_exit_1
@@ -48,12 +48,16 @@ accept:
     test: test_reachable_three_links_away_fails_and_names_file
   - gwt: Given a folder part, when the folder or one of its files is linked from README.md, then reachable counts it as reached.
     test: test_reachable_folder_part_reached_by_folder_or_file_link
-  - gwt: Given AGENTS.md or LICENSE listed as a part and linked nowhere, when dossier check reachable runs, then it passes.
+  - gwt: Given AGENTS.md or LICENSE listed as a part and linked nowhere, when dossier check reachable runs, then it says n-a, as nothing has to be reached.
     test: test_reachable_agents_and_license_are_exempt
   - gwt: Given a docs/quality.md whose requirement breaks a rule, when dossier check quality runs, then it fails and names the requirement and the rule.
     test: test_quality_each_rule_fails
-  - gwt: Given a repo without docs/quality.md that did not opt in, when dossier check quality runs, then it passes.
+  - gwt: Given a repo without docs/quality.md that did not opt in, when dossier check quality runs, then it says n-a, not a pass.
     test: test_quality_opt_in
+  - gwt: Given a check with nothing to apply to, when dossier check runs in any format, then it says n-a with the reason and the exit code is 0.
+    test: test_check_with_nothing_to_apply_to_is_not_a_pass
+  - gwt: Given --skip, when dossier check runs, then the summary line counts the checks not run and each is named with its reason.
+    test: test_summary_line_counts_what_did_not_run
 proof:
   cmd: uv run dossier check
 ```
@@ -72,6 +76,10 @@ accept:
     test: test_cli_json
   - gwt: Given a repo, when dossier check --format check-result runs, then stdout has one check-result/1 JSON record per check and the exit code is unchanged.
     test: test_cli_check_result
+  - gwt: Given --skip, when dossier check --format check-result runs, then each skipped check has an info record with the reason.
+    test: test_skipped_check_has_an_info_record_with_the_reason
+  - gwt: Given --skip, when dossier check --json runs, then the skipped list names each check and its reason.
+    test: test_skipped_check_is_listed_in_json
   - gwt: Given a stories page with problems, when dossier check stories --format check-result runs, then each finding is its own record with check stories.<rule> and a file part naming the story.
     test: test_cli_check_result_names_rule_and_part_per_finding
   - gwt: Given both --format check-result and --json, when dossier check runs, then it exits 2 with a usage error.

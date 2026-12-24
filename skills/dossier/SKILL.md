@@ -8,7 +8,8 @@ allowed-tools: Bash(dossier check *) Bash(dossier agent-help) Bash(dossier --ver
 
 # dossier
 
-`dossier check` prints one line per check (`ok`, `fail`, `unknown`) and exits 0 (all ok), 1 (a fail) or 2 (an
+`dossier check` prints one line per check (`ok`, `fail`, `unknown`, `n-a`) and a summary, and exits 0 (all ok or
+n-a), 1 (a fail) or 2 (an
 unknown, or bad usage). `unknown` is never a pass. `dossier agent-help` prints every command, flag, exit code and the
 JSON shape; read it first.
 

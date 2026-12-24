@@ -84,7 +84,10 @@ dossier --version
 
 <!-- dossier:commands:end -->
 
-`--format check-result` writes one check-result/1 JSON record per line with the same exit codes.
+Each check is `ok`, `fail`, `unknown` or `n-a` (nothing to check, not a pass), and the text output ends with a
+`summary:` line that also counts the checks not run.
+`--format check-result` writes one check-result/1 JSON record per line with the same exit codes; a skipped check is an
+`info` record with the reason, so the set never hides it.
 Combining `--format` with `--json` is a usage error.
 
 As one self-contained file: copy [standalone/dossier.py](https://github.com/evocaslab/dossier/blob/v0.6.0/standalone/dossier.py) (pinned to this release's tag) into
@@ -99,8 +102,8 @@ As a prek or pre-commit hook:
 ```
 
 The hook runs in its own virtualenv, without your project's tools, so it passes `--skip boundaries`; run that check
-where the project environment exists (`dossier check boundaries`). `--skip <check>` is repeatable and prints a `skip`
-line. If your `generated:` commands need the project too, set `args: [--skip, boundaries, --skip, contracts]`.
+where the project environment exists (`dossier check boundaries`). `--skip <check>` is repeatable; the skipped check
+shows in every output format. If your `generated:` commands need the project too, set `args: [--skip, boundaries, --skip, contracts]`.
 
 As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
 

@@ -9,11 +9,12 @@ import yaml
 
 
 class Status(StrEnum):
-    """Outcome of one check. `unknown` is never a pass."""
+    """Outcome of one check. `unknown` is never a pass, and neither is `n-a` (nothing to check)."""
 
     OK = "ok"
     FAIL = "fail"
     UNKNOWN = "unknown"
+    NOT_APPLICABLE = "n-a"
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,7 @@ def dig(data: object, *keys: str) -> object:
 
 
 def exit_code(results: list[Result]) -> int:
-    """0 all ok, 1 any fail, 2 no fail but an unknown (or nothing ran)."""
+    """0 all ok or n-a, 1 any fail, 2 no fail but an unknown (or nothing selected)."""
     if any(r.status is Status.FAIL for r in results):
         return 1
     if not results or any(r.status is Status.UNKNOWN for r in results):

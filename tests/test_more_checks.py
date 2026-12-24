@@ -245,7 +245,13 @@ def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
     data = _obj(run.stdout)
     status = {r["check"]: r["status"] for r in _rows(data["results"])}
     assert status.pop("boundaries") == "unknown"
-    assert set(status.values()) == {"ok"}, data["results"]
+    assert {name for name, state in status.items() if state == "n-a"} == {
+        "quality",
+        "drift",
+        "claims",
+        "registry",
+    }
+    assert set(status.values()) == {"ok", "n-a"}, data["results"]
     assert run.returncode == 2
 
 

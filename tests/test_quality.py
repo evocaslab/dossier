@@ -139,7 +139,7 @@ def test_quality_duplicate_retired_and_stale_index_fail(tmp_path: Path) -> None:
 
 
 def test_quality_opt_in(tmp_path: Path) -> None:
-    assert quality.check(tmp_path).status is Status.OK
+    assert quality.check(tmp_path).status is Status.NOT_APPLICABLE
     _put(tmp_path, "AGENTS.md", "Conformance: quality-requirements\n")
     assert quality.check(tmp_path).status is Status.FAIL
 

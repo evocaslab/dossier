@@ -152,7 +152,7 @@ def test_drift_page_without_rests_on_is_skipped(tmp_path: Path) -> None:
     _ = _commit(repo, {"src/core.py": "x = 2\n"}, "change")
 
     result = drift.check(repo)
-    assert result.status is Status.OK
+    assert result.status is Status.NOT_APPLICABLE
     assert result.message == "no pages declare rests_on:"
 
 

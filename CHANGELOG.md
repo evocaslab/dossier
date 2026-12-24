@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **What did not run is visible** (changed output): a check with nothing to apply to (not opted in, nothing declared,
+  exempt or optional in the internal profile) is `n-a`, not `ok`; `--skip` writes an `info` record in
+  `--format check-result` and a `skipped` list in `--json`; the text output ends with a `summary:` line. Exit codes are
+  unchanged. A baseline for `ommascore diff` that holds a `pass` of such a check has to be taken again.
 - **New check `placeholders`** (stricter): a page `dossier new` writes that still holds a `<...>` of its template fails,
   each named with file and line. Fill in or delete what it lists; to quote a placeholder, put it in code; to postpone,
   pass `--skip placeholders`. Code, HTML comments, `\<` escapes and `<file>` in a story's `cmd:` do not count;

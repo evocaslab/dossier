@@ -68,7 +68,7 @@ def test_workspace_crates_and_maturin_share_one_copy(tmp_path: Path) -> None:
 def test_private_packages_are_not_published(tmp_path: Path) -> None:
     _ = (tmp_path / "README.md").write_text("[x](x.md)\n", encoding="utf-8")
     _ = (tmp_path / "Cargo.toml").write_text('[package]\nname = "a"\npublish = false\n', encoding="utf-8")
-    assert registry.check(tmp_path).status is Status.OK
+    assert registry.check(tmp_path).status is Status.NOT_APPLICABLE
 
 
 def test_probe_reports_dead_and_unasked(tmp_path: Path) -> None:

@@ -5,7 +5,7 @@ from urllib.parse import unquote
 
 from dossier import config
 from dossier.model import Result
-from dossier.util import fail, link_targets, strip_fences, unknown
+from dossier.util import fail, link_targets, not_applicable, strip_fences, unknown
 from dossier.util import ok as ok_
 
 NAME = "reachable"
@@ -83,4 +83,6 @@ def check(root: Path) -> Result:
             f"{len(missing)} part file(s) not reached from README.md in {MAX_HOPS} links: "
             + ", ".join(missing),
         )
+    if not checked:
+        return not_applicable(NAME, "dossier.yaml lists no part file that README.md has to reach")
     return ok_(NAME, f"{len(checked)} part file(s) reached from README.md in at most {MAX_HOPS} links")
