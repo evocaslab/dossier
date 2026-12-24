@@ -31,8 +31,9 @@ def test_each_placeholder_is_named_with_file_and_line(tmp_path: Path) -> None:
     for page in ("WHY.md", "ARCHITECTURE.md", "docs/user-stories.md", "SECURITY.md", "AGENTS.md"):
         lines = (tmp_path / page).read_text(encoding="utf-8").splitlines()
         for number, line in enumerate(lines, start=1):
-            for found in re.findall(r"<[^<>]+>", line):
-                assert f"{page}:{number} {found}" in output
+            tokens: list[str] = re.findall(r"<[^<>]+>", line)
+            for token in tokens:
+                assert f"{page}:{number} {token}" in output
 
 
 def test_new_purpose_leaves_the_check_date_open(tmp_path: Path) -> None:
