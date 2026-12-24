@@ -109,6 +109,27 @@ def test_links_live_targets_in_each_form_pass(tmp_path: Path) -> None:
     assert CHECKS["links"](tmp_path).status is Status.OK
 
 
+def test_links_in_code_are_not_checked(tmp_path: Path) -> None:
+    page = (
+        "# T\n\n`[x](#a/b)` and ``a ` [y](gone.md)`` and `a span\n[z](gone.md) wrapped`.\n\n"
+        "```md\n[f](gone.md)\n```\n\n````md\n```\n[n](gone.md)\n```\n````\n\n> ~~~\n> [q](gone.md)\n> ~~~\n"
+    )
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    result = CHECKS["links"](tmp_path)
+    assert result.status is Status.OK
+    assert result.message.startswith("0 relative link(s)")
+
+
+def test_links_beside_code_are_still_checked(tmp_path: Path) -> None:
+    page = "# T\n\n[`a`](one.md) `b`\n\n- item\n\n    more of it: [c](two.md)\n\n\\`[d](three.md)\\`\n"
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    message = CHECKS["links"](tmp_path).message
+    assert "3 broken" in message
+    assert "README.md:3: one.md" in message
+    assert "README.md:7: two.md" in message
+    assert "README.md:9: three.md" in message
+
+
 def test_links_skips_gitignored_folders(tmp_path: Path) -> None:
     _ = subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # noqa: S603, S607
     _ = (tmp_path / ".gitignore").write_text("node_modules/\n", encoding="utf-8")
