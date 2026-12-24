@@ -12,6 +12,17 @@ from dossier.wiring import TOOLS
 SCHEMA = 1
 KINDS = ("cli", "library", "web", "service")
 PARTS = ("identity", "purpose", "reasoning", "design", "contract", "trust", "help", "agents")
+# part -> (template file, destination); `{id}` in a destination is the decision id.
+TEMPLATES: dict[str, tuple[tuple[str, str], ...]] = {
+    "dossier": (("dossier.yaml", "dossier.yaml"),),
+    "purpose": (("WHY.md", "WHY.md"),),
+    "reasoning": (("decision.md", "docs/decisions/{id}.md"),),
+    "design": (("ARCHITECTURE.md", "ARCHITECTURE.md"), ("user-stories.md", "docs/user-stories.md")),
+    "contract": (("CHANGELOG.md", "CHANGELOG.md"),),
+    "trust": (("SECURITY.md", "SECURITY.md"),),
+    "help": (("CONTRIBUTING.md", "CONTRIBUTING.md"),),
+    "agents": (("AGENTS.md", "AGENTS.md"),),
+}
 # Parts a kind must list (present, or exempt with a reason). Every kind needs all eight today;
 # the table is per kind so a later release can relax one without changing the reader.
 REQUIRED: dict[str, tuple[str, ...]] = dict.fromkeys(KINDS, PARTS)
