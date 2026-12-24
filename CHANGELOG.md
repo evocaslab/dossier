@@ -8,6 +8,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
   each named with file and line. Fill in or delete what it lists; to quote a placeholder, put it in code; to postpone,
   pass `--skip placeholders`.
 - **`dossier new purpose`** leaves WHY.md `Checked on` open (`<date checked>`) instead of writing today's date.
+- Fixed: the `AGENTS.md` template was left out of git source archives (the GitHub Action among them) and of the
+  source distribution, so `dossier new agents` could not read it there.
 
 ## 0.6.0 - 2026-12-23
 

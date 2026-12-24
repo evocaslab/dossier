@@ -75,7 +75,8 @@ def _written_lines(text: str, *, yaml_is_data: bool) -> Iterator[tuple[int, str]
 
 def _left(line: str) -> list[str]:
     """Return the placeholders on one line."""
-    found = [token for token in _TOKEN.findall(line) if token in _known()]
+    tokens: list[str] = _TOKEN.findall(line)
+    found = [token for token in tokens if token in _known()]
     if _ELLIPSIS.search(line):
         found.append("...")
     return found

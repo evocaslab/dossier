@@ -1,3 +1,5 @@
 # Agent instructions are for working on the repo, not for the source archives it ships.
 AGENTS.md export-ignore
 CLAUDE.md export-ignore
+# The template of `dossier new agents` has the same name and ships.
+src/dossier/templates/AGENTS.md -export-ignore
