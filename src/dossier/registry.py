@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 from dossier import config
 from dossier.model import Result, as_list, as_map, dig
-from dossier.util import FENCE, fail, ok, rel, unknown
+from dossier.util import FENCE, fail, not_applicable, ok, rel, unknown
 
 NAME = "registry"
 SOURCE = "README.md"
@@ -261,7 +261,7 @@ def check(root: Path) -> Result:
     root = root.resolve()
     found = packages(root)
     if not found:
-        return ok(NAME, "no publishable package with a README")
+        return not_applicable(NAME, "no publishable package with a README")
     fresh, problems = _copies(root, found)
     for copy, text in fresh.items():
         if not copy.is_file() or copy.read_text(encoding="utf-8") != text:

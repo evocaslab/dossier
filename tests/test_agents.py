@@ -66,7 +66,7 @@ def test_clones_and_ignored_folders_are_not_read(tmp_path: Path) -> None:
 def test_no_agent_file_is_unknown_unless_exempt(tmp_path: Path) -> None:
     assert agents.check(tmp_path).status is Status.UNKNOWN
     config = "schema: 1\nkind: cli\nparts:\n  agents: {exempt: no agents work here}\n"
-    assert agents.check(_repo(tmp_path, **{"dossier.yaml": config})).status is Status.OK
+    assert agents.check(_repo(tmp_path, **{"dossier.yaml": config})).status is Status.NOT_APPLICABLE
 
 
 def test_recipe_names_cover_imports_modules_aliases_and_defaults(tmp_path: Path) -> None:

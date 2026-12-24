@@ -23,7 +23,18 @@ import yaml
 
 from dossier import testindex
 from dossier.model import Finding, Result, Status, as_list, as_map, parse_yaml
-from dossier.util import DATE, HEADING, fail, ok, parse_date, sections, today, unknown, yaml_blocks
+from dossier.util import (
+    DATE,
+    HEADING,
+    fail,
+    not_applicable,
+    ok,
+    parse_date,
+    sections,
+    today,
+    unknown,
+    yaml_blocks,
+)
 
 NAME = "quality"
 PAGE = Path("docs/quality.md")
@@ -358,7 +369,7 @@ def write(root: Path) -> bool:
 def check(root: Path) -> Result:
     """`docs/quality.md` has one valid keyed block per requirement, resolving checks and a current index."""
     if not _opted_in(root):
-        return ok(NAME, f"not opted in (no {PAGE})")
+        return not_applicable(NAME, f"not opted in (no {PAGE})")
     page = root / PAGE
     if not page.is_file():
         return fail(NAME, f"{PAGE} not found, but the repo opted in")

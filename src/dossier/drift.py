@@ -18,7 +18,7 @@ from pathlib import Path
 
 from dossier import config
 from dossier.model import Finding, Result, Status, as_list
-from dossier.util import front_matter, ok, rel, strip_fences, unknown
+from dossier.util import front_matter, not_applicable, ok, rel, strip_fences, unknown
 
 NAME = "drift"
 TIMEOUT_S = 30
@@ -208,32 +208,7 @@ def _format_drift(item: PageDrift) -> str:
     return f"{item.path}: {item.count} commit(s) (newest {label})"
 
 
-def check(root: Path) -> Result:
-    """Report pages whose `rests_on:` globs saw commits after the page's last commit."""
-    threshold: int | None = None
-    try:
-        loaded = config.load(root)
-        threshold = loaded.drift.max_commits if loaded.drift else None
-    except config.ConfigError as exc:
-        if (root / config.FILE_NAME).is_file():
-            return Result(NAME, Status.FAIL, f"{config.FILE_NAME}: {exc}")
-    declared: list[tuple[Path, tuple[str, ...]]] = []
-    for page in _pages(root):
-        globs = parse_rests_on(page.read_text(encoding="utf-8"))
-        if globs:
-            declared.append((page, globs))
-    if not declared:
-        return ok(NAME, "no pages declare rests_on:")
-    try:
-        exe = _git_bin()
-        prefix = _git(root, exe, "rev-parse", "--show-prefix").strip()
-        checked = [
-            item
-            for page, globs in declared
-            if (item := commits_after(root, page, globs, git_exe=exe, prefix=prefix)) is not None
-        ]
-    except GitError as exc:
-        return unknown(NAME, str(exc))
+def _report(checked: list[PageDrift], threshold: int | None) -> Result:
     drifted = [item for item in checked if item.count > 0]
     if threshold is not None:
         over = [item for item in drifted if item.count > threshold]
@@ -250,3 +225,34 @@ def check(root: Path) -> Result:
         detail = "; ".join(_format_drift(d) for d in drifted)
         return ok(NAME, f"{len(checked)} page(s) checked; warning: {len(drifted)} drifted: {detail}")
     return ok(NAME, f"{len(checked)} page(s) checked; no drift")
+
+
+def check(root: Path) -> Result:
+    """Report pages whose `rests_on:` globs saw commits after the page's last commit."""
+    threshold: int | None = None
+    try:
+        loaded = config.load(root)
+        threshold = loaded.drift.max_commits if loaded.drift else None
+    except config.ConfigError as exc:
+        if (root / config.FILE_NAME).is_file():
+            return Result(NAME, Status.FAIL, f"{config.FILE_NAME}: {exc}")
+    declared: list[tuple[Path, tuple[str, ...]]] = []
+    for page in _pages(root):
+        globs = parse_rests_on(page.read_text(encoding="utf-8"))
+        if globs:
+            declared.append((page, globs))
+    if not declared:
+        return not_applicable(NAME, "no pages declare rests_on:")
+    try:
+        exe = _git_bin()
+        prefix = _git(root, exe, "rev-parse", "--show-prefix").strip()
+        checked = [
+            item
+            for page, globs in declared
+            if (item := commits_after(root, page, globs, git_exe=exe, prefix=prefix)) is not None
+        ]
+    except GitError as exc:
+        return unknown(NAME, str(exc))
+    if not checked:
+        return not_applicable(NAME, f"{len(declared)} page(s) declare rests_on:, none is committed yet")
+    return _report(checked, threshold)

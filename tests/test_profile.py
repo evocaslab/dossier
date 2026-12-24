@@ -36,12 +36,22 @@ def _without(name: str) -> dict[str, str]:
     return {k: v for k, v in _PARTS.items() if k != name}
 
 
-@pytest.mark.parametrize("name", ["dossier", "front-door", "reachable", "stories", "decisions", "contracts"])
-def test_internal_service_passes(tmp_path: Path, name: str) -> None:
+@pytest.mark.parametrize(
+    ("name", "status"),
+    [
+        ("dossier", Status.OK),
+        ("front-door", Status.OK),
+        ("reachable", Status.OK),
+        ("stories", Status.NOT_APPLICABLE),
+        ("decisions", Status.NOT_APPLICABLE),
+        ("contracts", Status.NOT_APPLICABLE),
+    ],
+)
+def test_internal_service_passes(tmp_path: Path, name: str, status: Status) -> None:
     root = _repo(tmp_path)
     _ = (root / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
     result = CHECKS[name](root)
-    assert result.status is Status.OK, result.message
+    assert result.status is status, result.message
 
 
 def test_internal_service_without_recovery_link_fails(tmp_path: Path) -> None:

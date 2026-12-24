@@ -22,7 +22,7 @@ from pathlib import Path
 
 from dossier import config, wiring
 from dossier.model import Result
-from dossier.util import FENCE, HEADING, LINK, fail, ok, unknown
+from dossier.util import FENCE, HEADING, LINK, fail, not_applicable, ok, unknown
 
 NAME = "agents"
 _AGENT_FILES = ("AGENTS.md", "CLAUDE.md")
@@ -269,20 +269,23 @@ def _contradictions(files: list[Path], root: Path) -> Iterator[str]:
                 )
 
 
-def _exempt(root: Path) -> bool:
+def _exemption(root: Path) -> str:
+    """Why dossier.yaml exempts the agents part; empty when it does not."""
     try:
         part = config.load(root).parts.get(NAME)
     except config.ConfigError:
-        return False
-    return part is not None and bool(part.exempt)
+        return ""
+    return "" if part is None else part.exempt
 
 
 def check(root: Path) -> Result:
     """Check that the paths and commands the agent files name exist."""
     files = agent_files(root)
     if not files:
-        if _exempt(root):
-            return ok(NAME, "no AGENTS.md or CLAUDE.md; dossier.yaml exempts the agents part")
+        if reason := _exemption(root):
+            return not_applicable(
+                NAME, f"no AGENTS.md or CLAUDE.md; dossier.yaml exempts the agents part: {reason}"
+            )
         return unknown(NAME, "no AGENTS.md or CLAUDE.md to check")
     ignored = _Ignore(root)
     found = [

@@ -20,7 +20,7 @@ import yaml
 from dossier import config
 from dossier.model import Finding, Result, Status, as_list, as_map, parse_yaml
 from dossier.testindex import names
-from dossier.util import FENCE, HEADING, fail, ok, unknown, yaml_blocks
+from dossier.util import FENCE, HEADING, fail, not_applicable, ok, unknown, yaml_blocks
 
 NAME = "stories"
 PAGE = Path("docs/user-stories.md")
@@ -153,7 +153,7 @@ def check(root: Path) -> Result:
     page = root / PAGE
     if not page.is_file():
         if config.is_internal(root):
-            return ok(NAME, f"no {PAGE}: optional in the internal profile")
+            return not_applicable(NAME, f"no {PAGE}: optional in the internal profile")
         return unknown(NAME, f"{PAGE} not found")
     entries, index, retired, bad = _split(page.read_text(encoding="utf-8"))
     if not entries:

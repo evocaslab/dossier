@@ -24,7 +24,7 @@ from pathlib import Path
 
 from dossier import config
 from dossier.model import Result, dig, parse_json
-from dossier.util import fail, ok, unknown
+from dossier.util import fail, not_applicable, ok, unknown
 
 NAME = "contracts"
 TIMEOUT_S = 60
@@ -212,6 +212,8 @@ def check(root: Path) -> Result:
         return fail(NAME, "; ".join(problems + unknowns))
     if unknowns:
         return unknown(NAME, "; ".join(unknowns))
+    if not entries and not (root / "CHANGELOG.md").is_file():
+        return not_applicable(NAME, "no CHANGELOG.md or generated files: optional in the internal profile")
     log_note = "changelog names the version"
     if not (root / "CHANGELOG.md").is_file():
         log_note = "no CHANGELOG.md (optional in the internal profile)"

@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from dossier import masthead, wiring
+from dossier.checks import CHECKS
 from dossier.model import Status
 
 HOOK = """repos:
@@ -185,4 +186,4 @@ def test_the_ommascore_badge_is_its_own_image(tmp_path: Path) -> None:
 
 
 def test_a_repo_without_uses_claims_nothing(tmp_path: Path) -> None:
-    assert masthead.claims(tmp_path).status is Status.OK
+    assert CHECKS["claims"](tmp_path).status is Status.NOT_APPLICABLE

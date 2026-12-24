@@ -11,7 +11,7 @@ from pathlib import Path
 
 from dossier import config
 from dossier.model import Result
-from dossier.util import fail, front_matter, ok, parse_date, sections, unknown
+from dossier.util import fail, front_matter, not_applicable, ok, parse_date, sections, unknown
 
 NAME = "decisions"
 DIR = Path("docs/decisions")
@@ -69,7 +69,7 @@ def check(root: Path) -> Result:
     files = records(root)
     if not files:
         if config.is_internal(root):
-            return ok(NAME, f"no records in {DIR}/: optional in the internal profile")
+            return not_applicable(NAME, f"no records in {DIR}/: optional in the internal profile")
         return unknown(NAME, f"no records in {DIR}/")
     ids = {p.stem for p in files}
     broken = [f"{p.name}: {'; '.join(probs)}" for p in files if (probs := _check_record(p, ids))]

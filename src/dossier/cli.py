@@ -17,6 +17,7 @@ from dossier.quality import write as write_quality
 from dossier.quickstart import run as run_quickstart
 
 JSON_SCHEMA_VERSION = 1
+SKIP_REASON = "not run (--skip)"
 ROOT_DEFAULT = Path()
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Check that a repo carries its dossier.")
 
@@ -48,7 +49,7 @@ def main(
     _ = version
 
 
-def _render_json(root: Path, results: list[Result], code: int) -> str:
+def _render_json(root: Path, results: list[Result], skipped: list[str], code: int) -> str:
     return json.dumps(
         {
             "schema_version": JSON_SCHEMA_VERSION,
@@ -57,6 +58,7 @@ def _render_json(root: Path, results: list[Result], code: int) -> str:
             "root": str(root),
             "exit_code": code,
             "results": [{"check": r.check, "status": r.status.value, "message": r.message} for r in results],
+            "skipped": [{"check": name, "reason": SKIP_REASON} for name in skipped],
         },
         indent=2,
     )
@@ -76,18 +78,23 @@ def _check_subject(root: Path) -> str:
     return repo if isinstance(repo, str) and repo.strip() else fallback
 
 
-def _write_check_results(root: Path, results: list[Result]) -> None:
+def _record(subject: str, check: str, outcome: str, evidence: str) -> dict[str, object]:
+    return {
+        "subject": subject,
+        "check": check,
+        "checker": f"{NAME} {__version__}",
+        "outcome": outcome,
+        "evidence": evidence,
+        "confidence": 0 if outcome == Status.UNKNOWN.value else 100,
+        "weight": 50,
+    }
+
+
+def _write_check_results(root: Path, results: list[Result], skipped: list[str]) -> None:
     subject = _check_subject(root)
     for result in results:
-        base = {
-            "subject": subject,
-            "check": result.check,
-            "checker": f"{NAME} {__version__}",
-            "outcome": "pass" if result.status is Status.OK else result.status.value,
-            "evidence": result.message,
-            "confidence": 0 if result.status is Status.UNKNOWN else 100,
-            "weight": 50,
-        }
+        outcome = "pass" if result.status is Status.OK else result.status.value
+        base = _record(subject, result.check, outcome, result.message)
         if result.status is not Status.FAIL or not result.findings:
             typer.echo(json.dumps(base))
             continue
@@ -99,6 +106,14 @@ def _write_check_results(root: Path, results: list[Result]) -> None:
                 "part": {"kind": "file", "id": finding.part},
             }
             typer.echo(json.dumps(record))
+    # Left out by an option: `info`, so the set says what was not run and no number changes.
+    for name in skipped:
+        typer.echo(json.dumps(_record(subject, name, "info", SKIP_REASON)))
+
+
+def _summary(results: list[Result], skipped: list[str]) -> str:
+    counts = [f"{sum(r.status is status for r in results)} {status.value}" for status in Status]
+    return f"summary: {', '.join(counts)}, {len(skipped)} not run"
 
 
 @app.command()
@@ -116,7 +131,7 @@ def check(
         list[str] | None, typer.Option("--skip", help="Do not run this check (repeatable).")
     ] = None,
 ) -> None:
-    """Run the checks: one line each (ok, fail, unknown). Exit 0 all ok, 1 a fail, 2 an unknown."""
+    """Run the checks: a line each (ok, fail, unknown, n-a), a summary. Exit 0 ok, 1 a fail, 2 an unknown."""
     if as_json and output_format is not None:
         msg = "--format cannot be used with --json"
         raise typer.BadParameter(msg, param_hint="--format")
@@ -134,16 +149,17 @@ def check(
     root = root.resolve()
     results = [CHECKS[n](root) for n in selected]
     code = exit_code(results)
+    left_out = [n for n in CHECKS if n in skipped]
     if as_json:
-        typer.echo(_render_json(root, results, code))
+        typer.echo(_render_json(root, results, left_out, code))
     elif output_format is CheckFormat.CHECK_RESULT:
-        _write_check_results(root, results)
+        _write_check_results(root, results, left_out)
     else:
         for r in results:
             typer.echo(r.line())
-        for n in CHECKS:
-            if n in skipped:
-                typer.echo(f"skip    {n}: not run (--skip)")
+        for n in left_out:
+            typer.echo(f"skip    {n}: {SKIP_REASON}")
+        typer.echo(_summary(results, left_out))
     raise typer.Exit(code)
 
 
@@ -292,8 +308,10 @@ COMMANDS
   dossier check [NAME] [--root DIR] [--skip CHECK]... [--json | --format check-result]
       Run all checks, or one: {checks}.
       --skip leaves a check out (repeatable): it prints "skip" and does not change the exit code.
-      Default: "<status> <check>: <message>" per check, status ok | fail | unknown.
-      --format check-result emits one check-result/1 JSON record per line with the same exit codes.
+      Default: "<status> <check>: <message>" per check, status ok | fail | unknown | n-a (nothing to
+      check: not a pass), then "summary: N ok, N fail, N unknown, N n-a, N not run".
+      --format check-result emits one check-result/1 JSON record per line with the same exit codes;
+      a skipped check is an "info" record, one with nothing to check is "n-a".
   dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
       Write the templates of a part: {parts}.
       Keeps an existing file unless --force. --dry-run writes nothing. --slug names a decision record.
@@ -323,12 +341,12 @@ COMMANDS
       Name, version, package and schema versions.
 
 EXIT CODES
-  check: 0 all ok; 1 a check failed; 2 a check could not tell (unknown is never a pass) or bad usage.
+  check: 0 all ok or n-a; 1 a check failed; 2 a check could not tell (unknown is never a pass) or bad usage.
   new:   0 all written; 1 a file existed and was kept; 2 bad usage (unknown part, identity).
 
 JSON (schema_version {schema})
   check --json: {{"schema_version", "tool", "version", "root", "exit_code",
-                 "results": [{{"check", "status", "message"}}]}}
+                 "results": [{{"check", "status", "message"}}], "skipped": [{{"check", "reason"}}]}}
   new --json:   {{"schema_version", "tool", "version", "part", "dry_run", "exit_code",
                  "files": [{{"path", "action": "wrote" | "would write" | "kept"}}]}}
 

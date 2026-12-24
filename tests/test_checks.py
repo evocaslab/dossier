@@ -188,7 +188,7 @@ def test_cli_pass_exit_0_one_line_per_check() -> None:
     result = runner.invoke(app, ["check", "dossier", "--root", str(root)])
     assert result.exit_code == 0
     assert result.output.startswith("ok")
-    assert len(result.output.strip().splitlines()) == 1
+    assert len(result.output.strip().splitlines()) == 2  # the check and the summary
 
 
 def test_cli_fail_exit_1() -> None:
@@ -250,7 +250,7 @@ def test_cli_check_result(
             "subject": subject if subject is not None else root.name,
             "check": previous["check"],
             "checker": f"dossier {__version__}",
-            "outcome": {"ok": "pass", "fail": "fail", "unknown": "unknown"}[str(previous["status"])],
+            "outcome": {"ok": "pass"}.get(str(previous["status"]), previous["status"]),
             "evidence": previous["message"],
             "confidence": 0 if previous["status"] == "unknown" else 100,
             "weight": 50,
@@ -289,7 +289,7 @@ def test_cli_check_result_with_json_is_usage_error() -> None:
 
 def test_check_all_runs_every_check(tmp_path: Path) -> None:
     result = runner.invoke(app, ["check", "--root", str(tmp_path)])
-    assert len(result.output.strip().splitlines()) == len(CHECKS)
+    assert len(result.output.strip().splitlines()) == len(CHECKS) + 1  # and the summary
     assert result.exit_code == 1
 
 
@@ -353,7 +353,7 @@ parts:
     _ = (tmp_path / "README.md").write_text("# R\n", encoding="utf-8")
     _ = (tmp_path / "AGENTS.md").write_text("# A\n", encoding="utf-8")
     _ = (tmp_path / "LICENSE-MIT").write_text("MIT\n", encoding="utf-8")
-    assert CHECKS["reachable"](tmp_path).status is Status.OK
+    assert CHECKS["reachable"](tmp_path).status is Status.NOT_APPLICABLE
 
 
 def test_reachable_without_readme_or_config_is_unknown(tmp_path: Path) -> None:
