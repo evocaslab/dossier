@@ -22,6 +22,7 @@ from dossier.util import ok, rel, unknown
 NAME = "placeholders"
 _STORIES = Path("docs/user-stories.md")
 _TOKEN = re.compile(r"<[^<>\n]+>")
+_VARIABLE = re.compile(r"\$\{?[a-z_]+\}?")
 _ELLIPSIS = re.compile(r"\|\s*\.\.\.\s*(?=\|)|^- (?:Good|Bad): \.\.\.\s*$")
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})([^`]*)$")
 _SPAN = re.compile(r"(`+).+?\1")
@@ -29,15 +30,16 @@ _INDENTED = ("    ", "\t")
 
 
 @cache
-def _known() -> frozenset[str]:
-    """Every `<...>` text of the Markdown templates."""
+def _known() -> re.Pattern[str]:
+    """Match any `<...>` text of the Markdown templates, whatever `new` put for a `$variable` inside it."""
     found: set[str] = set()
     for pairs in config.TEMPLATES.values():
         for template, _ in pairs:
             if template.endswith(".md"):
                 text = files("dossier").joinpath("templates", template).read_text(encoding="utf-8")
                 found.update(_TOKEN.findall(text))
-    return frozenset(found)
+    patterns = (r"[^<>\n]+?".join(map(re.escape, _VARIABLE.split(token))) for token in sorted(found))
+    return re.compile("|".join(patterns))
 
 
 def _pages(root: Path) -> list[Path]:
@@ -76,7 +78,7 @@ def _written_lines(text: str, *, yaml_is_data: bool) -> Iterator[tuple[int, str]
 def _left(line: str) -> list[str]:
     """Return the placeholders on one line."""
     tokens: list[str] = _TOKEN.findall(line)
-    found = [token for token in tokens if token in _known()]
+    found = [token for token in tokens if _known().fullmatch(token)]
     if _ELLIPSIS.search(line):
         found.append("...")
     return found
