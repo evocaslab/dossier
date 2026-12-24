@@ -25,7 +25,8 @@ One Python package, `src/dossier/`, in layers (import-linter enforces them, `[to
 | wiring | `wiring.py` | which ecosystem checkers the repo's hooks, workflows and recipes run (the `uses` badges) |
 | model | `model.py` | `Result`, `Status`, the exit code rule |
 
-`front-door` is `frontdoor.py`; `links` and `dossier` live in `checks.py` itself.
+`front-door` is `frontdoor.py`; `links` and `dossier` live in `checks.py` itself. `placeholders.py` is a layer of
+its own between the checks and the base: it reads the templates' table from `config.py`.
 
 The `drift` check is `drift.py` and the `reachable` check is `reachable.py`, both of the checks layer. The `quality`
 check, `quality.py`, is a layer of its own just above the other checks; it and `stories` read the names of a repo's

@@ -14,8 +14,8 @@ For <who> who <need>, $name is a <category> that <benefit>. Unlike <alternative>
 
 | Alternative | Best at | Pick it instead when | Checked on |
 | --- | --- | --- | --- |
-| <real analog> | <what it does better> | <when to pick it> | $date: <search queries used> |
-| doing it by hand | no new tool | <when that is enough> | $date |
+| <real analog> | <what it does better> | <when to pick it> | <date checked>: <search queries used> |
+| doing it by hand | no new tool | <when that is enough> | <date checked> |
 
 ## Decisions
 

@@ -58,6 +58,7 @@ layers = [
   "checks | scaffold",
   "quality",
   "agents | boundaries | masthead | contracts | decisions | freshness | frontdoor | registry | stories",
+  "placeholders",
   "config | testindex | util",
   "wiring",
   "model",

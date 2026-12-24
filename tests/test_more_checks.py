@@ -11,6 +11,7 @@ from dossier import __version__, freshness, scaffold
 from dossier.checks import CHECKS
 from dossier.cli import app
 from dossier.model import Status, as_list, as_map, parse_json
+from filled import fill_templates
 
 FIXTURES = Path(__file__).parent / "fixtures"
 runner = CliRunner()
@@ -226,7 +227,7 @@ def test_new_refuses_untemplated_part(part: str, tmp_path: Path) -> None:
 
 
 def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
-    """The installed tool, as a subprocess, in a repo with no HQ files: templates pass their own checks."""
+    """The installed tool, as a subprocess, in a repo with no HQ files: filled templates pass their checks."""
     intro = "# demo\n\nDemo is a small tool that prints a greeting for the user.\n\nStatus: experimental\n\n"
     quick = "## Quick start\n\n```bash\ndemo\n```\n\n"
     links = "[Why](WHY.md) [Design](ARCHITECTURE.md) [Security](SECURITY.md) [Help](CONTRIBUTING.md)\n"
@@ -237,6 +238,7 @@ def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
     tool = [sys.executable, "-m", "dossier"]
     for part in scaffold.PARTS:
         _ = subprocess.run([*tool, "new", part], cwd=tmp_path, check=True, capture_output=True)  # noqa: S603
+    fill_templates(tmp_path)
     run = subprocess.run(  # noqa: S603
         [*tool, "check", "--json"], cwd=tmp_path, capture_output=True, text=True, check=False
     )

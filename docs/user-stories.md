@@ -90,7 +90,7 @@ status: built
 accept:
   - gwt: Given an empty repo, when dossier new runs for a part, then it writes the files, and a second run keeps them and exits 1.
     test: test_new_writes_then_keeps
-  - gwt: Given a bare repo, when dossier new runs for every part and then dossier check, then no check fails.
+  - gwt: Given a bare repo, when dossier new runs for every part and then dossier check, then only placeholders fails, and once they are filled in no check fails.
     test: test_runs_in_a_bare_temp_repo
   - gwt: Given the identity part, when dossier new runs, then it refuses with exit 2.
     test: test_new_refuses_untemplated_part

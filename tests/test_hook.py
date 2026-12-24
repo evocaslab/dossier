@@ -7,6 +7,7 @@ from typer.testing import CliRunner
 
 from dossier.cli import app
 from dossier.model import as_list, as_map, parse_yaml
+from filled import fill_templates
 
 REPO = Path(__file__).resolve().parent.parent
 runner = CliRunner()
@@ -34,6 +35,7 @@ demo --help
 def _complete_repo(root: Path) -> None:
     for part in ("purpose", "reasoning", "design", "contract", "trust", "help", "agents"):
         assert runner.invoke(app, ["new", part, "--root", str(root)]).exit_code == 0, part
+    fill_templates(root)
     present = {
         "purpose": "WHY.md",
         "reasoning": "docs/decisions",

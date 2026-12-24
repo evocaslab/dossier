@@ -5,22 +5,13 @@ from importlib.resources import files
 from pathlib import Path
 from string import Template
 
+from dossier import config
 from dossier.contracts import declared_version
 from dossier.util import today
 
 DEFAULT_VERSION = "0.1.0"
 
-# part -> (template file, destination); `{id}` in a destination is the decision id.
-PARTS: dict[str, tuple[tuple[str, str], ...]] = {
-    "dossier": (("dossier.yaml", "dossier.yaml"),),
-    "purpose": (("WHY.md", "WHY.md"),),
-    "reasoning": (("decision.md", "docs/decisions/{id}.md"),),
-    "design": (("ARCHITECTURE.md", "ARCHITECTURE.md"), ("user-stories.md", "docs/user-stories.md")),
-    "contract": (("CHANGELOG.md", "CHANGELOG.md"),),
-    "trust": (("SECURITY.md", "SECURITY.md"),),
-    "help": (("CONTRIBUTING.md", "CONTRIBUTING.md"),),
-    "agents": (("AGENTS.md", "AGENTS.md"),),
-}
+PARTS = config.TEMPLATES
 NOT_TEMPLATED = {
     "identity": "the brand kit is built by brandforge, not from a template",
 }
