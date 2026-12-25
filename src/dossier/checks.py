@@ -33,11 +33,17 @@ _MIN_SECTIONS = 3
 _LONG_SECTION_LINES = 40
 ROOT_PAGES = ("CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "WHY.md")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+# A code span (kept whole), or an underscore emphasis pair; an underscore inside a word is neither.
+_EMPHASIS = re.compile(
+    r"""(?P<code> `[^`]*` )
+    | (?<!\w) (?P<mark> _{1,3} ) (?=[^\s_]) (?P<text> .+? ) (?<=[^\s_]) (?P=mark) (?!\w)""",
+    re.VERBOSE,
+)
 
 
 def _slug(heading: str) -> str:
     """GitHub-style anchor for a heading."""
-    text = re.sub(r"[`*_]", "", heading.lower())
+    text = _EMPHASIS.sub(lambda m: m["code"] or m["text"], heading.lower())
     text = re.sub(r"[^\w\- ]", "", text)
     return text.strip().replace(" ", "-")
 
