@@ -130,6 +130,16 @@ def test_links_beside_code_are_still_checked(tmp_path: Path) -> None:
     assert "README.md:9: three.md" in message
 
 
+def test_links_anchor_keeps_underscores_inside_words(tmp_path: Path) -> None:
+    page = (
+        "# T\n\n[a](#ui_icons-uiiconskey) [b](#an-emphasised-word) [c](#_slug-helper)\n\n"
+        "## UI_ICONS, uiIconsKey\n\n## An _emphasised_ __word__\n\n## `_slug` helper\n"
+    )
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    result = CHECKS["links"](tmp_path)
+    assert result.status is Status.OK, result.message
+
+
 def test_links_skips_gitignored_folders(tmp_path: Path) -> None:
     _ = subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # noqa: S603, S607
     _ = (tmp_path / ".gitignore").write_text("node_modules/\n", encoding="utf-8")

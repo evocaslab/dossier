@@ -14,6 +14,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
   `...` counts on decision pages only.
 - Fixed: `check links` no longer checks a link written inside inline code, or inside a fenced block that is quoted or
   holds a shorter fence.
+- Fixed: `check links` keeps an underscore inside a word (and inside code) in a heading's anchor, as GitHub does, so a
+  correct link to such a heading no longer reads as broken.
 - **`dossier new purpose`** leaves WHY.md `Checked on` open (`<date checked>`) instead of writing today's date.
 - Fixed: the `AGENTS.md` template was left out of git source archives (the GitHub Action among them) and of the
   source distribution, so `dossier new agents` could not read it there.
