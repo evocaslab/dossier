@@ -1,6 +1,8 @@
 """Typer entry point for dossier."""
 
+import contextlib
 import json
+import sys
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -8,7 +10,7 @@ from typing import Annotated
 import typer
 import yaml
 
-from dossier import NAME, PACKAGE, __version__, config, masthead, registry, scaffold
+from dossier import NAME, PACKAGE, __version__, config, fix, masthead, registry, scaffold
 from dossier.checks import CHECKS
 from dossier.model import Result, Status, as_map, exit_code, parse_yaml
 from dossier.quality import PAGE as QUALITY_PAGE
@@ -116,8 +118,39 @@ def _summary(results: list[Result], skipped: list[str]) -> str:
     return f"summary: {', '.join(counts)}, {len(skipped)} not run"
 
 
+def _report(  # noqa: PLR0913 (the parts of one report)
+    root: Path,
+    results: list[Result],
+    skipped: list[str],
+    code: int,
+    *,
+    as_json: bool,
+    output_format: CheckFormat | None,
+) -> None:
+    if as_json:
+        typer.echo(_render_json(root, results, skipped, code))
+    elif output_format is CheckFormat.CHECK_RESULT:
+        _write_check_results(root, results, skipped)
+    else:
+        for r in results:
+            typer.echo(r.line())
+        for n in skipped:
+            typer.echo(f"skip    {n}: {SKIP_REASON}")
+        typer.echo(_summary(results, skipped))
+
+
+def _apply_fixes(root: Path, selected: list[str]) -> None:
+    for change in fix.plan(root, selected):
+        try:
+            fix.write(change)
+        except OSError as exc:
+            typer.echo(f"not fixed {change.name}: {exc}", err=True)
+        else:
+            typer.echo(f"fixed {change.name} ({', '.join(change.checks)})", err=True)
+
+
 @app.command()
-def check(
+def check(  # noqa: PLR0913 (one keyword per CLI option)
     name: Annotated[
         str | None, typer.Argument(help=f"One check ({', '.join(CHECKS)}); default: all.")
     ] = None,
@@ -130,8 +163,20 @@ def check(
     skip: Annotated[
         list[str] | None, typer.Option("--skip", help="Do not run this check (repeatable).")
     ] = None,
+    apply: Annotated[
+        bool, typer.Option("--fix", help="Write the safe fixes, then check the result.")
+    ] = False,
+    diff: Annotated[
+        bool,
+        typer.Option(
+            "--diff", help="Print the safe fixes as a patch, write nothing; the report goes to stderr."
+        ),
+    ] = False,
 ) -> None:
     """Run the checks: a line each (ok, fail, unknown, n-a), a summary. Exit 0 ok, 1 a fail, 2 an unknown."""
+    if apply and diff:
+        msg = "--fix cannot be used with --diff"
+        raise typer.BadParameter(msg, param_hint="--diff")
     if as_json and output_format is not None:
         msg = "--format cannot be used with --json"
         raise typer.BadParameter(msg, param_hint="--format")
@@ -147,19 +192,17 @@ def check(
         raise typer.BadParameter(msg, param_hint="--skip")
     selected = [n for n in ([name] if name else CHECKS) if n not in skipped]
     root = root.resolve()
+    if apply:
+        _apply_fixes(root, selected)
+    elif diff:
+        for change in fix.plan(root, selected):
+            typer.echo(fix.patch(change), nl=False)
     results = [CHECKS[n](root) for n in selected]
     code = exit_code(results)
     left_out = [n for n in CHECKS if n in skipped]
-    if as_json:
-        typer.echo(_render_json(root, results, left_out, code))
-    elif output_format is CheckFormat.CHECK_RESULT:
-        _write_check_results(root, results, left_out)
-    else:
-        for r in results:
-            typer.echo(r.line())
-        for n in left_out:
-            typer.echo(f"skip    {n}: {SKIP_REASON}")
-        typer.echo(_summary(results, left_out))
+    # with --diff, stdout holds the patch and nothing else
+    with contextlib.redirect_stdout(sys.stderr if diff else sys.stdout):
+        _report(root, results, left_out, code, as_json=as_json, output_format=output_format)
     raise typer.Exit(code)
 
 
@@ -305,8 +348,12 @@ AGENT_HELP = """\
 dossier {version}: check that a repo carries the documents that explain it. No LLM, no network.
 
 COMMANDS
-  dossier check [NAME] [--root DIR] [--skip CHECK]... [--json | --format check-result]
+  dossier check [NAME] [--root DIR] [--skip CHECK]... [--fix | --diff] [--json | --format check-result]
       Run all checks, or one: {checks}.
+      --fix writes the safe fixes of the checks that run, then checks; --diff prints them as a patch on stdout
+      and writes nothing (the report goes to stderr). Safe means only derived text changes: marked
+      `generated:` blocks (contracts), the masthead block behind `uses` badges (claims), the index of
+      docs/quality.md (quality) and README.registry.md (registry). Everything else is only reported.
       --skip leaves a check out (repeatable): it prints "skip" and does not change the exit code.
       Default: "<status> <check>: <message>" per check, status ok | fail | unknown | n-a (nothing to
       check: not a pass), then "summary: N ok, N fail, N unknown, N n-a, N not run".

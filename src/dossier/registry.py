@@ -202,8 +202,8 @@ def _collector(found: list[str]) -> Callable[[str], str]:
     return collect
 
 
-def render(root: Path, source: Path, version: str, repo: str) -> str:
-    """Render the registry copy of `source`: relative targets become URLs of the tag `v<version>`."""
+def render(root: Path, source: Path, version: str, repo: str, text: str | None = None) -> str:
+    """Render the registry copy of `source` (or of `text`): relative targets become URLs of `v<version>`."""
     base = source.parent.relative_to(root).as_posix()
 
     def absolute(target: str) -> str:
@@ -217,11 +217,13 @@ def render(root: Path, source: Path, version: str, repo: str) -> str:
             return f"https://raw.githubusercontent.com/{repo}/v{version}/{full}{mark}{fragment}"
         return f"https://github.com/{repo}/blob/v{version}/{full}{mark}{fragment}"
 
-    return HEADER + _walk_targets(source.read_text(encoding="utf-8"), absolute)
+    return HEADER + _walk_targets(source.read_text(encoding="utf-8") if text is None else text, absolute)
 
 
-def _copies(root: Path, found: list[Package]) -> tuple[dict[Path, str], list[str]]:
-    """Fresh content per generated copy, and why one cannot be built."""
+def copies(
+    root: Path, found: list[Package], texts: dict[Path, str] | None = None
+) -> tuple[dict[Path, str], list[str]]:
+    """Fresh content per generated copy, and why one cannot be built; `texts` stand in for source files."""
     wanted: dict[Path, set[tuple[str, str]]] = {}
     for p in found:
         if p.readme.name == COPY:
@@ -240,14 +242,14 @@ def _copies(root: Path, found: list[Package]) -> tuple[dict[Path, str], list[str
             if not version or not repo:
                 problems.append(f"{name}: needs a version and a GitHub `repository` in the manifest")
             else:
-                fresh[copy] = render(root, source, version, repo)
+                fresh[copy] = render(root, source, version, repo, (texts or {}).get(source))
     return fresh, problems
 
 
 def write(root: Path) -> tuple[list[str], list[str]]:
     """Write every registry copy: (files changed, problems)."""
     root = root.resolve()
-    fresh, problems = _copies(root, packages(root))
+    fresh, problems = copies(root, packages(root))
     changed: list[str] = []
     for copy, text in fresh.items():
         if not copy.is_file() or copy.read_text(encoding="utf-8") != text:
@@ -262,7 +264,7 @@ def check(root: Path) -> Result:
     found = packages(root)
     if not found:
         return not_applicable(NAME, "no publishable package with a README")
-    fresh, problems = _copies(root, found)
+    fresh, problems = copies(root, found)
     for copy, text in fresh.items():
         if not copy.is_file() or copy.read_text(encoding="utf-8") != text:
             problems.append(f"{rel(root, copy)}: out of date (run `dossier registry --write`)")

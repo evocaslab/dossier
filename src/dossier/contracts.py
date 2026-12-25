@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 
 from dossier import config
@@ -138,43 +139,84 @@ def _changelog(root: Path) -> tuple[list[str], list[str]]:
     return [], []
 
 
+@dataclass(frozen=True)
+class Render:
+    """What a `generated:` command gave: its output, else the problem or the reason it is unknown."""
+
+    output: str | None = None
+    problem: str = ""
+    unknown: str = ""
+
+
+def render(root: Path, entry: config.Generated) -> Render:
+    """Run the command the repo declares for `entry`: argv, no shell, with a timeout."""
+    exe = shutil.which(entry.cmd[0], path=None)
+    if exe is None:
+        return Render(unknown=f"{entry.path}: command {entry.cmd[0]} not installed")
+    try:
+        run = subprocess.run(  # noqa: S603 - argv from the repo's own dossier.yaml, no shell
+            [exe, *entry.cmd[1:]],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_S,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return Render(unknown=f"{entry.path}: {' '.join(entry.cmd)} timed out")
+    if run.returncode != 0:
+        return Render(problem=f"{entry.path}: {' '.join(entry.cmd)} exited {run.returncode}")
+    return Render(output=run.stdout)
+
+
 def _generated(root: Path, entries: tuple[config.Generated, ...]) -> tuple[list[str], list[str]]:
     problems: list[str] = []
     unknowns: list[str] = []
     for entry in entries:
-        exe = shutil.which(entry.cmd[0], path=None)
-        if exe is None:
-            unknowns.append(f"{entry.path}: command {entry.cmd[0]} not installed")
-            continue
-        try:
-            run = subprocess.run(  # noqa: S603 - argv from the repo's own dossier.yaml, no shell
-                [exe, *entry.cmd[1:]],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=TIMEOUT_S,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            unknowns.append(f"{entry.path}: {' '.join(entry.cmd)} timed out")
-            continue
-        if run.returncode != 0:
-            problems.append(f"{entry.path}: {' '.join(entry.cmd)} exited {run.returncode}")
-            continue
-        problem = _compare(root, entry, run.stdout)
+        made = render(root, entry)
+        if made.unknown:
+            unknowns.append(made.unknown)
+        problem = made.problem if made.output is None else _compare(root, entry, made.output)
         if problem:
             problems.append(problem)
     return problems, unknowns
 
 
-def _block(text: str, name: str) -> str | None:
-    """Return the lines between the markers of `name`; None unless there is one start, then one end."""
-    lines = text.splitlines()
+def _span(lines: list[str], name: str) -> tuple[int, int] | None:
+    """Line numbers of the two markers of `name`; None unless there is one start, then one end."""
     marker = re.compile(rf"<!-- dossier:{re.escape(name)}:(start|end)\b.*-->")
     found = [(m.group(1), i) for i, ln in enumerate(lines) if (m := marker.fullmatch(ln.strip()))]
     if [kind for kind, _ in found] != ["start", "end"]:
         return None
-    return "\n".join(lines[found[0][1] + 1 : found[1][1]])
+    return found[0][1], found[1][1]
+
+
+def _block(text: str, name: str) -> str | None:
+    """Return the lines between the markers of `name`; None without a proper pair of markers."""
+    lines = text.splitlines()
+    span = _span(lines, name)
+    return None if span is None else "\n".join(lines[span[0] + 1 : span[1]])
+
+
+def with_block(text: str, name: str, rendered: str) -> str:
+    """`text` with the block `name` holding `rendered`; the blank lines around the old content stay.
+
+    `text` comes back unchanged when the block is already current, has no proper pair of markers, or when
+    the output is empty or would itself break the markers: a fix never blanks or unbalances a block.
+    """
+    lines = text.splitlines(keepends=True)
+    span = _span(lines, name)
+    body = rendered.strip("\n")
+    old = _block(text, name)
+    if span is None or old is None or not body.strip() or old.strip("\n") == body:
+        return text
+    inner = lines[span[0] + 1 : span[1]]
+    filled = [i for i, ln in enumerate(inner) if ln.strip()]
+    before = filled[0] if filled else 1
+    after = len(inner) - filled[-1] - 1 if filled else 1
+    new = "".join([*lines[: span[0] + 1], "\n" * before, f"{body}\n", "\n" * after, *lines[span[1] :]])
+    written = _block(new, name)
+    return new if written is not None and written.strip("\n") == body else text
 
 
 def _compare(root: Path, entry: config.Generated, rendered: str) -> str:

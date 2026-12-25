@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **`check --fix` and `--diff`**: the safe fixes of `contracts` (marked `generated:` blocks), `claims`, `quality` and
+  `registry`; only derived text is rewritten, a second run changes nothing.
 - **What did not run is visible** (changed output): a check with nothing to apply to (not opted in, nothing declared,
   exempt or optional in the internal profile) is `n-a`, not `ok`; `--skip` writes an `info` record in
   `--format check-result` and a `skipped` list in `--json`; the text output ends with a `summary:` line. Exit codes are
