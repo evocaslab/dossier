@@ -19,6 +19,7 @@ and command that prove it. Status: `built` (every line names a test that exists)
 | US-8 | find stale paths and commands in agent files | maintainer | built |
 | US-9 | keep a generated block inside a page current | maintainer | built |
 | US-10 | check a private repo against a smaller set | maintainer | built |
+| US-11 | repair derived text without a hand edit | maintainer | built |
 
 ## US-1: see which dossier parts fail
 
@@ -237,6 +238,30 @@ accept:
     test: test_without_profile_key_behaves_as_before
 proof:
   cmd: uv run dossier check dossier
+```
+
+## US-11: repair derived text without a hand edit
+
+```yaml
+schema: 1
+id: US-11
+actor: maintainer
+goal: repair derived text without a hand edit
+why: so that a stale generated part costs one command and nothing written by hand changes
+status: built
+accept:
+  - gwt: Given stale derived parts, when dossier check --fix runs, then they are rewritten and a whole generated file is left alone.
+    test: test_fix_writes_each_safe_fix_and_leaves_the_rest
+  - gwt: Given a fixed repo, when dossier check --fix runs again, then no file changes.
+    test: test_a_second_run_changes_nothing
+  - gwt: Given parts that are current, when dossier check --fix runs, then no file is rewritten.
+    test: test_current_files_are_untouched
+  - gwt: Given stale derived parts, when dossier check --diff runs, then it prints a patch that git applies and writes nothing.
+    test: test_diff_prints_a_patch_that_applies_and_writes_nothing
+  - gwt: Given a check left out or not named, when dossier check --fix runs, then its parts are not fixed.
+    test: test_skipped_and_unselected_checks_are_never_fixed
+proof:
+  cmd: uv run pytest -q tests/test_fix.py
 ```
 
 ## Retired

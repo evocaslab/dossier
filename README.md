@@ -66,12 +66,14 @@ uv run dossier check links
 
 Exit 0 all ok, 1 a check failed, 2 a check could not tell (`unknown` is never a pass) or bad usage.
 
+`dossier check --diff` shows the [safe fixes](docs/checks.md#safe-fixes) as a patch; `--fix` writes them.
+
 The commands (this block is printed by the CLI and checked by [`generated:`](docs/configuration.md#dossieryaml)):
 
 <!-- dossier:commands:start -->
 
 ```text
-dossier check [NAME] [--root DIR] [--skip CHECK]... [--json | --format check-result]
+dossier check [NAME] [--root DIR] [--skip CHECK]... [--fix | --diff] [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
 dossier quality [--root DIR] [--write]

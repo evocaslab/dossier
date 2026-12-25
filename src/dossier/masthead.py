@@ -141,7 +141,8 @@ def splice(text: str, block: str) -> str:
     return "".join(lines[:start]) + block + "".join(lines[end + 1 :])
 
 
-def _expected(root: Path) -> tuple[str, str]:
+def expected(root: Path, readme_text: str | None = None) -> tuple[str, str]:
+    """Return (current, wanted) README text; `readme_text` stands in for the file."""
     try:
         cfg = config.load(root).masthead
     except config.ConfigError as exc:
@@ -156,19 +157,19 @@ def _expected(root: Path) -> tuple[str, str]:
     if not readme.is_file():
         msg = f"{README} not found"
         raise MastheadError(msg)
-    current = readme.read_text(encoding="utf-8")
+    current = readme.read_text(encoding="utf-8") if readme_text is None else readme_text
     return current, splice(current, render(root, cfg))
 
 
 def check(root: Path) -> Result:
     """`ok` when the README block matches `dossier.yaml`; `fail` on drift; `unknown` when it cannot tell."""
     try:
-        current, expected = _expected(root)
+        current, wanted = expected(root)
     except UnearnedError as exc:
         return fail(NAME, str(exc))
     except MastheadError as exc:
         return unknown(NAME, str(exc))
-    if current == expected:
+    if current == wanted:
         return ok(NAME, "README masthead matches dossier.yaml")
     return fail(NAME, "README masthead differs from dossier.yaml; run `dossier masthead --write`")
 
@@ -192,8 +193,8 @@ def claims(root: Path) -> Result:
 
 def write(root: Path) -> bool:
     """Rewrite the README block; True when the file changed."""
-    current, expected = _expected(root)
-    if current == expected:
+    current, wanted = expected(root)
+    if current == wanted:
         return False
-    _ = (root / README).write_text(expected, encoding="utf-8")
+    _ = (root / README).write_text(wanted, encoding="utf-8")
     return True

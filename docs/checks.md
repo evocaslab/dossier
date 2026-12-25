@@ -31,3 +31,20 @@
   recipes, `scripts/` files (executable when run directly). Each finding has file and line. A nested file with another
   gate command or `Test layers:` value is a warning. Names the text attributes to another repo or to `~/`, and paths
   `.gitignore` covers are not checked.
+
+## Safe fixes
+
+`dossier check --fix` writes them, then checks the result; `--diff` prints them as a patch for `git apply` and writes
+nothing (the report goes to stderr). A fix is safe when it only rewrites text derived from another source.
+
+| Check | Fix |
+| --- | --- |
+| `contracts` | a marked `generated:` block gets the declared command's output |
+| `claims` | the README masthead block behind `uses` badges is rendered from `dossier.yaml` |
+| `quality` | the index of `docs/quality.md` is rendered from its entries |
+| `registry` | `README.registry.md` is generated from `README.md` |
+
+Never fixed: a whole `generated:` file (a schema that differs is a contract change to look at), anything that states a
+decision or a record (exempt reasons, statuses, dates, `uses` names, thresholds), a check left out with `--skip` or not
+named, a file with CR line ends, a file outside the repo. A badge nothing earns is never written, an empty command
+output never blanks a block, and a second run changes nothing. Each file is replaced in one step.

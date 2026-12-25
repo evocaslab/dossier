@@ -352,6 +352,25 @@ def _markers(text: str) -> tuple[int, int] | None:
     return (opened + len("-->"), end) if end >= 0 else None
 
 
+def _indexed(text: str, span: tuple[int, int]) -> str:
+    return f"{text[: span[0]]}\n\n{_render(_entries(text))}\n\n{text[span[1] :]}"
+
+
+def fixed(root: Path, text: str) -> str:
+    """`text` of the page with a current index, for `check --fix`.
+
+    Unchanged when the repo did not opt in, there are no markers or entries, an entry cannot be read (its
+    row would come out blank), or the index differs only in the blank lines around it.
+    """
+    span = _markers(text)
+    entries = _entries(text)
+    if not _opted_in(root) or span is None or not entries:
+        return text
+    if any(isinstance(_load(body), str) for _, _, body in entries):
+        return text
+    return text if text[span[0] : span[1]].strip() == _render(entries) else _indexed(text, span)
+
+
 def write(root: Path) -> bool:
     """Rewrite the index between the markers; True when the page changed. ValueError when there is none."""
     page = root / PAGE
@@ -360,7 +379,7 @@ def write(root: Path) -> bool:
     if span is None:
         msg = f"{PAGE} has no `{START} -->` and `{END}` markers"
         raise ValueError(msg)
-    new = f"{text[: span[0]]}\n\n{_render(_entries(text))}\n\n{text[span[1] :]}"
+    new = _indexed(text, span)
     if new != text:
         _ = page.write_text(new, encoding="utf-8")
     return new != text
