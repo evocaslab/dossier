@@ -5,4 +5,4 @@ parent: dossier
 tech: "GitHub Actions"
 sources:
   - {kind: file, ref: .github/workflows/ci.yml}
-description: "On a pull request autofix.yml commits what the fixer hooks, lint fixes and regeneration change, runs the gate on that commit and reports it as the required check."
+description: "On a pull request autofix.yml commits what the fixer hooks, lint fixes and regeneration change, runs the gate on that commit and reports it as the required check. autofix.yml never commits a change under .github/, whatever the file name."
