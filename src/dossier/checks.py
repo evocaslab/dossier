@@ -35,8 +35,9 @@ ROOT_PAGES = ("CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "WHY.md")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 # A code span (kept whole), or an underscore emphasis pair; an underscore inside a word is neither.
 _EMPHASIS = re.compile(
-    r"(?P<code>`[^`]*`)"
-    r"|(?<!\w)(?P<mark>_{1,3})(?=[^\s_])(?P<text>.+?)(?<=[^\s_])(?P=mark)(?!\w)"
+    r"""(?P<code> `[^`]*` )
+    | (?<!\w) (?P<mark> _{1,3} ) (?=[^\s_]) (?P<text> .+? ) (?<=[^\s_]) (?P=mark) (?!\w)""",
+    re.VERBOSE,
 )
 
 
