@@ -2,7 +2,7 @@
 
 <!-- rests_on: src/dossier/checks.py, src/dossier/cli.py, src/dossier/model.py, src/dossier/config.py -->
 
-Reviewed against the code on 2026-11-26.
+Reviewed against the code on 2026-12-25.
 
 ## Context
 
@@ -19,7 +19,7 @@ One Python package, `src/dossier/`, in layers (import-linter enforces them, `[to
 | Layer | Modules | Role |
 | --- | --- | --- |
 | entry | `cli.py`, `__main__.py` | Typer commands `check`, `new`, `registry`, text and `--json` output, exit codes |
-| registry | `checks.py`, `scaffold.py` | `CHECKS` maps a name to a check; `scaffold` writes templates from `templates/` |
+| registry | `checks.py`, `fix.py`, `scaffold.py` | `CHECKS` maps a name to a check; `fix` plans and writes the safe fixes; `scaffold` writes templates from `templates/` |
 | checks | `decisions.py`, `stories.py`, `freshness.py`, `contracts.py`, `boundaries.py`, `masthead.py`, `registry.py`, `agents.py` | one check each, `check(root) -> Result` |
 | base | `config.py`, `util.py` | `dossier.yaml` reader; result helpers, fences, headings, front matter, dates |
 | wiring | `wiring.py` | which ecosystem checkers the repo's hooks, workflows and recipes run (the `uses` badges) |
@@ -35,6 +35,7 @@ tests through `testindex.py`, in the base layer. `quickstart.py` backs the comma
 ## Invariants
 
 - A check never writes and never uses the network ([D-261124-deterministic-checks](docs/decisions/D-261124-deterministic-checks.md)).
+  Only `check --fix` writes, and only text derived from another source ([safe fixes](docs/checks.md#safe-fixes)).
 - A missing input or tool gives `unknown`; `unknown` exits 2 and is never a pass.
 - Commands come only from the repo's own files, as argv lists with no shell, with a timeout.
 
