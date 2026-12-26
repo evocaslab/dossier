@@ -21,7 +21,8 @@ def _git(repo: Path, *args: str) -> str:
         [exe, *args],
         cwd=repo,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="surrogateescape",
         check=True,
     )
     return run.stdout.strip()
