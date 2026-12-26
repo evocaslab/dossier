@@ -42,6 +42,14 @@ _EMPHASIS = re.compile(
 )
 
 
+# An anchor written as HTML: any tag's `id`, or the older `<a name="x">`.
+_HTML_ANCHOR = re.compile(
+    r"""<(?: a\b [^>]*? \s name | [a-z][a-z0-9]* \b [^>]*? \s id )
+    \s*=\s* (?P<q>["']) (?P<id>[^"'>]+) (?P=q)""",
+    re.VERBOSE | re.IGNORECASE,
+)
+
+
 def _slug(heading: str) -> str:
     """GitHub-style anchor for a heading."""
     text = _EMPHASIS.sub(lambda m: m["code"] or m["text"], heading.lower())
@@ -52,13 +60,16 @@ def _slug(heading: str) -> str:
 def _anchors(path: Path) -> set[str]:
     seen: dict[str, int] = {}
     anchors: set[str] = set()
-    for line in _strip_fences(path.read_text(encoding="utf-8")):
+    text = path.read_text(encoding="utf-8")
+    for line in _strip_fences(text):
         m = _HEADING.match(line)
         if m:
             base = _slug(m.group(2))
             n = seen.get(base, 0)
             seen[base] = n + 1
             anchors.add(base if n == 0 else f"{base}-{n}")
+    for line in placeholders.without_code(text):
+        anchors.update(str(m["id"]).lower() for m in _HTML_ANCHOR.finditer(line))
     return anchors
 
 
@@ -111,8 +122,8 @@ def _not_ignored(root: Path, paths: list[Path]) -> list[Path]:
     return [p for p in paths if str(p) not in ignored]
 
 
-def _check_target(root: Path, source: Path, target: str) -> str:
-    """Empty string when the link resolves, else the reason."""
+def _check_target(root: Path, source: Path, target: str, known: dict[Path, set[str]]) -> str:
+    """Empty string when the link resolves, else the reason. `known` keeps the anchors already read."""
     path_part, _, fragment = target.partition("#")
     path_part = unquote(path_part.partition("?")[0])
     if path_part.startswith("/"):  # the repo's root, as GitHub reads it
@@ -121,8 +132,12 @@ def _check_target(root: Path, source: Path, target: str) -> str:
         dest = source if not path_part else (source.parent / path_part)
     if not dest.exists():
         return "file not found"
-    if fragment and dest.suffix == ".md" and dest.is_file() and fragment.lower() not in _anchors(dest):
-        return "heading not found"
+    if fragment and dest.suffix == ".md" and dest.is_file():
+        page = dest.resolve()
+        if page not in known:
+            known[page] = _anchors(page)
+        if fragment.lower() not in known[page]:
+            return "heading not found"
     return ""
 
 
@@ -133,6 +148,7 @@ def links(root: Path) -> Result:
     if not files:
         return Result(name, Status.UNKNOWN, "no README.md, ARCHITECTURE.md or docs/*.md to check")
     broken: list[str] = []
+    known: dict[Path, set[str]] = {}
     count = 0
     for md in files:
         lines = placeholders.without_code(md.read_text(encoding="utf-8"))
@@ -141,7 +157,7 @@ def links(root: Path) -> Result:
                 if _SCHEME.match(target) or target.startswith("//"):
                     continue
                 count += 1
-                problem = _check_target(root, md, target)
+                problem = _check_target(root, md, target, known)
                 if problem:
                     broken.append(f"{md.relative_to(root)}:{number}: {target} ({problem})")
     if broken:

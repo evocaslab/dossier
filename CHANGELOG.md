@@ -4,6 +4,11 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **`check drift` is faster on a large repo**: it reads the history once for all pages, and only below the folders
+  their `rests_on:` paths can match.
+- Fixed: `check drift` counts a file moved out of the watched paths, and sees paths with non-ASCII letters. A page may
+  report more commits than before.
+- Fixed: `check links` accepts a link to an HTML anchor (`<a id="x">`, `<a name="x">`, any tag's `id`).
 - Fixed: `quality --write` and `check --fix` put the index between the marker lines, not inside a sentence or code
   block that only mentions the markers.
 - Fixed: `contracts` and `boundaries` look up a command such as `./scripts/gen.sh` in the checked repo, also when

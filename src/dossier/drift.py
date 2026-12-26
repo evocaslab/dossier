@@ -123,7 +123,8 @@ def _git_bin() -> str:
     return exe
 
 
-def _git(root: Path, git_exe: str, *args: str) -> str:
+def _git(root: Path, git_exe: str, *args: str, no_match: bool = False) -> str:
+    """Run git and return its output; with `no_match`, a silent exit 1 is an empty answer."""
     try:
         run = subprocess.run(  # noqa: S603 - fixed git argv, no shell, timeout
             [git_exe, *args],
@@ -136,6 +137,8 @@ def _git(root: Path, git_exe: str, *args: str) -> str:
     except subprocess.TimeoutExpired as exc:
         msg = f"git {args[0]} timed out after {TIMEOUT_S} s"
         raise GitError(msg) from exc
+    if no_match and run.returncode == 1 and not run.stderr.strip():
+        return ""
     if run.returncode != 0:
         detail = (run.stderr or run.stdout).strip().splitlines()
         msg = detail[0] if detail else f"git {args[0]} exited {run.returncode}"
@@ -143,34 +146,87 @@ def _git(root: Path, git_exe: str, *args: str) -> str:
     return run.stdout
 
 
-def _parse_commits(log_output: str, prefix: str, globs: tuple[str, ...]) -> tuple[int, str, str]:
-    regexes = [_glob_to_regex(g) for g in globs]
-    count = 0
-    newest_sha = ""
-    newest_subject = ""
-    for chunk in log_output.split("\x1e"):
+def _watched(glob: str) -> str:
+    """Return the longest path without a wildcard that holds all `glob` can match ("" is everything)."""
+    norm = _normalize_path(glob)
+    wild = re.search(r"[*?]", norm)
+    if wild is None:
+        return norm.rstrip("/")
+    return norm[: wild.start()].rpartition("/")[0]
+
+
+@dataclass(frozen=True)
+class _Commit:
+    """One commit: its hashes, its subject and the paths it touched below the checked folder."""
+
+    full: str
+    sha: str
+    subject: str
+    paths: tuple[str, ...]
+
+
+def _read_commits(root: Path, git_exe: str, prefix: str, bases: list[str], globs: set[str]) -> list[_Commit]:
+    """Return the commits, newest first, that are missing from at least one of `bases` and may match `globs`.
+
+    One read serves every page. The pathspecs only narrow it: `_glob_to_regex` decides what matches.
+    """
+    # A revision that every base holds: nothing behind it is new to any page. Unrelated histories have none.
+    common = _git(root, git_exe, "merge-base", "--octopus", *bases, no_match=True).strip()
+    revisions = f"{common}..HEAD" if common else "HEAD"
+    watched = {_watched(glob) for glob in globs}
+    specs = [] if "" in watched else [f":(top,literal){prefix}{path}" for path in sorted(watched)]
+    output = _git(
+        root,
+        git_exe,
+        # A path with other than ASCII letters is printed as it is, not quoted.
+        *("-c", "core.quotePath=false", "log", revisions, "--format=%x1e%H%x09%h%x09%s", "--name-only"),
+        # Every branch is walked, a merge itself is no change, and a moved file touches both of its paths.
+        *("--full-history", "--no-merges", "--no-renames", "--", *specs),
+    )
+    commits: list[_Commit] = []
+    for chunk in output.split("\x1e"):
         lines = [ln for ln in chunk.splitlines() if ln]
         if not lines:
             continue
-        sha, _, subject = lines[0].partition("\t")
-        matched = False
-        for raw_path in lines[1:]:
-            if prefix:
-                if not raw_path.startswith(prefix):
-                    continue
-                candidate = raw_path[len(prefix) :]
-            else:
-                candidate = raw_path
-            norm = _normalize_path(candidate)
-            if any(rx.match(norm) for rx in regexes):
-                matched = True
-                break
-        if matched:
-            count += 1
-            if count == 1:
-                newest_sha = sha
-                newest_subject = subject
-    return count, newest_sha, newest_subject
+        full, sha, subject = lines[0].split("\t", 2)
+        paths = tuple(ln[len(prefix) :] for ln in lines[1:] if ln.startswith(prefix))
+        commits.append(_Commit(full, sha, subject, paths))
+    return commits
+
+
+def _drift_of(
+    root: Path, git_exe: str, prefix: str, declared: list[tuple[Path, tuple[str, ...]]]
+) -> list[PageDrift]:
+    """Return the drift of each committed page of `declared`, in its order."""
+    pages: list[tuple[str, tuple[str, ...], str]] = []
+    for page, globs in declared:
+        page_rel = _normalize_path(rel(root, page))
+        if base := _git(root, git_exe, "log", "-1", "--format=%H", "--", page_rel).strip():
+            pages.append((page_rel, globs, base))
+    if not pages:
+        return []
+    bases = list(dict.fromkeys(base for _, _, base in pages))
+    commits = _read_commits(root, git_exe, prefix, bases, {glob for _, globs, _ in pages for glob in globs})
+    after = {base: set(_git(root, git_exe, "rev-list", f"{base}..HEAD").split()) for base in bases}
+    found: list[PageDrift] = []
+    for page_rel, globs, base in pages:
+        regexes = [_glob_to_regex(glob) for glob in globs]
+        hits = [
+            commit
+            for commit in commits
+            if commit.full in after[base] and any(rx.match(path) for path in commit.paths for rx in regexes)
+        ]
+        found.append(
+            PageDrift(
+                path=page_rel,
+                globs=globs,
+                page_commit=base,
+                count=len(hits),
+                newest_sha=hits[0].sha if hits else "",
+                newest_subject=hits[0].subject if hits else "",
+            )
+        )
+    return found
 
 
 def commits_after(
@@ -187,20 +243,7 @@ def commits_after(
     """
     exe = git_exe or _git_bin()
     show_prefix = _git(root, exe, "rev-parse", "--show-prefix").strip() if prefix is None else prefix
-    page_rel = _normalize_path(rel(root, page))
-    page_commit = _git(root, exe, "log", "-1", "--format=%H", "--", page_rel).strip()
-    if not page_commit:
-        return None
-    log_output = _git(root, exe, "log", f"{page_commit}..HEAD", "--format=%x1e%h%x09%s", "--name-only")
-    count, newest_sha, newest_subject = _parse_commits(log_output, show_prefix, globs)
-    return PageDrift(
-        path=page_rel,
-        globs=globs,
-        page_commit=page_commit,
-        count=count,
-        newest_sha=newest_sha,
-        newest_subject=newest_subject,
-    )
+    return next(iter(_drift_of(root, exe, show_prefix, [(page, globs)])), None)
 
 
 def _format_drift(item: PageDrift) -> str:
@@ -246,11 +289,7 @@ def check(root: Path) -> Result:
     try:
         exe = _git_bin()
         prefix = _git(root, exe, "rev-parse", "--show-prefix").strip()
-        checked = [
-            item
-            for page, globs in declared
-            if (item := commits_after(root, page, globs, git_exe=exe, prefix=prefix)) is not None
-        ]
+        checked = _drift_of(root, exe, prefix, declared)
     except GitError as exc:
         return unknown(NAME, str(exc))
     if not checked:
