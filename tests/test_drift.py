@@ -175,6 +175,71 @@ def test_drift_commits_after_shared_matcher(tmp_path: Path) -> None:
     assert info.newest_subject == "change a"
 
 
+def test_drift_reads_the_history_once_for_all_pages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _init_repo(tmp_path)
+    _ = _commit(repo, {f"src/{n}.py": "0\n" for n in "abc"}, "code")
+    for n in "abc":
+        _ = _commit(repo, {f"docs/{n}.md": f"# P\n\n<!-- rests_on: src/{n}.py -->\n"}, f"page {n}")
+        _ = _commit(repo, {f"src/{n}.py": "1\n"}, f"change {n}")
+    newest = _commit(repo, {"src/a.py": "2\n"}, "change a again")
+
+    trace = tmp_path / "trace.txt"
+    monkeypatch.setenv("GIT_TRACE", str(trace))
+    result = drift.check(repo)
+    reads = [ln for ln in trace.read_text(encoding="utf-8").splitlines() if "--name-only" in ln]
+    assert len(reads) == 1
+    assert f"docs/a.md: 2 commit(s) (newest {newest} change a again)" in result.message
+    assert "docs/b.md: 1 commit(s)" in result.message
+    assert "docs/c.md: 1 commit(s)" in result.message
+
+
+def test_drift_counts_a_side_branch_merged_after_the_page(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/ -->\n"
+    _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
+    _ = _git(repo, "checkout", "-q", "-b", "side")
+    side = _commit(repo, {"src/b.py": "1\n"}, "side change")
+    _ = _git(repo, "checkout", "-q", "main")
+    _ = _commit(repo, {"ARCHITECTURE.md": page + "\nMore.\n"}, "page again")
+    _ = _git(repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+
+    result = drift.check(repo)
+    assert f"ARCHITECTURE.md: 1 commit(s) (newest {side} side change)" in result.message
+
+
+def test_drift_sees_a_file_moved_out_and_a_non_ascii_path(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    accented = "src/caf\u00e9.txt"
+    _ = _commit(
+        repo,
+        {
+            "docs/moved.md": "# M\n\n<!-- rests_on: src/a.py -->\n",
+            "docs/name.md": "# N\n\n<!-- rests_on: src/*.txt -->\n",
+            "src/a.py": "one\ntwo\nthree\n",
+            accented: "1\n",
+        },
+        "init",
+    )
+    (repo / "lib").mkdir()
+    _ = _git(repo, "mv", "src/a.py", "lib/a.py")
+    _ = _git(repo, "commit", "-m", "move a")
+    _ = _commit(repo, {accented: "2\n"}, "change text")
+
+    message = drift.check(repo).message
+    assert "docs/moved.md: 1 commit(s)" in message
+    assert "docs/name.md: 1 commit(s)" in message
+
+
+def test_drift_in_a_subfolder_of_the_repo(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/**/*.py -->\n"
+    _ = _commit(repo, {"pkg/ARCHITECTURE.md": page, "pkg/src/a.py": "1\n", "src/a.py": "1\n"}, "init")
+    _ = _commit(repo, {"src/a.py": "2\n"}, "outside")
+    newest = _commit(repo, {"pkg/src/a.py": "2\n"}, "inside")
+
+    assert f"1 commit(s) (newest {newest} inside)" in drift.check(repo / "pkg").message
+
+
 def test_drift_not_a_git_repo_is_unknown(tmp_path: Path) -> None:
     _ = (tmp_path / "ARCHITECTURE.md").write_text("# Arch\n<!-- rests_on: src/ -->\n", encoding="utf-8")
     result = drift.check(tmp_path)
