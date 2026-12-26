@@ -2,6 +2,7 @@
 
 import datetime as dt
 import re
+import shutil
 from pathlib import Path
 
 import yaml
@@ -11,7 +12,7 @@ from dossier.model import Result, Status, as_map, parse_yaml
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
-LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+LINK = re.compile(r"(?<!!)\[(?:!\[[^\]]*\]\([^)]*\)|[^\]])*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _REF_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?")
 _HTML_ATTR = re.compile(r"""\b(?:href|src)\s*=\s*["']([^"']+)["']""")
@@ -28,6 +29,11 @@ def link_targets(line: str) -> list[str]:
     for srcset in srcsets:
         found.extend(item.split()[0] for item in srcset.split(",") if item.strip())
     return found
+
+
+def which(root: Path, command: str) -> str | None:
+    """`shutil.which` for a command run in `root`: one with a folder in it is looked up there."""
+    return shutil.which(str(root.resolve() / command) if "/" in command else command)
 
 
 def ok(check: str, message: str) -> Result:

@@ -259,7 +259,7 @@ def _parse_masthead(raw: object) -> Masthead | None:
         msg = "masthead `height` must be a positive integer"
         raise ConfigError(msg)
     badges = as_list(raw.get("badges", []))
-    if badges is None or not set(badges) <= set(BADGES):
+    if badges is None or not all(isinstance(b, str) and b in BADGES for b in badges):
         msg = f"masthead `badges` must be a list from: {', '.join(BADGES)}"
         raise ConfigError(msg)
     registry = _str(raw, "registry")

@@ -25,7 +25,7 @@ from pathlib import Path
 
 from dossier import config
 from dossier.model import Result, dig, parse_json
-from dossier.util import fail, not_applicable, ok, unknown
+from dossier.util import fail, not_applicable, ok, unknown, which
 
 NAME = "contracts"
 TIMEOUT_S = 60
@@ -119,17 +119,28 @@ def declared_version(root: Path) -> tuple[str, str] | None:
     return None
 
 
+def _version(root: Path) -> tuple[tuple[str, str] | None, str]:
+    """(`declared_version`, else why it is unknown)."""
+    try:
+        found = declared_version(root)
+    except (OSError, ValueError) as error:  # ValueError: bad TOML, JSON or encoding
+        return None, f"cannot read a version manifest: {error}"
+    if found is not None:
+        return found, ""
+    if _takes_tag(root):
+        return None, "version: tag, but no vX.Y.Z tag is merged into HEAD (fetch the tags)"
+    manifests = "no version in pyproject.toml, Cargo.toml or package.json (root or two levels down)"
+    return None, f"{manifests}; set `version: tag` in dossier.yaml when the tag is the only source"
+
+
 def _changelog(root: Path) -> tuple[list[str], list[str]]:
     """(problems, unknowns) for the changelog."""
     log = root / "CHANGELOG.md"
     if not log.is_file() and config.is_internal(root):
         return [], []
-    found = declared_version(root)
+    found, why = _version(root)
     if found is None:
-        if _takes_tag(root):
-            return [], ["version: tag, but no vX.Y.Z tag is merged into HEAD (fetch the tags)"]
-        manifests = "no version in pyproject.toml, Cargo.toml or package.json (root or two levels down)"
-        return [], [f"{manifests}; set `version: tag` in dossier.yaml when the tag is the only source"]
+        return [], [why]
     version, source = found
     if not log.is_file():
         return [f"CHANGELOG.md not found (version {version} in {source})"], []
@@ -150,7 +161,7 @@ class Render:
 
 def render(root: Path, entry: config.Generated) -> Render:
     """Run the command the repo declares for `entry`: argv, no shell, with a timeout."""
-    exe = shutil.which(entry.cmd[0], path=None)
+    exe = which(root, entry.cmd[0])
     if exe is None:
         return Render(unknown=f"{entry.path}: command {entry.cmd[0]} not installed")
     try:
