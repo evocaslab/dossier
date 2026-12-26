@@ -260,6 +260,8 @@ def test_drift_shows_a_subject_that_is_not_utf_8(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     page = "# Arch\n\n<!-- rests_on: src/ -->\n"
     _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
+    # Git recodes a message it takes for UTF-8; one in an encoding it does not know stays as it is.
+    _ = _git(repo, "config", "i18n.commitEncoding", "x-unknown")
     _ = _commit(repo, {"src/a.py": "2\n"}, "caf\udce9")
 
     result = runner.invoke(app, ["check", "drift", "--root", str(repo)])
