@@ -230,14 +230,15 @@ def test_drift_sees_a_file_moved_out_and_a_non_ascii_path(tmp_path: Path) -> Non
     assert "docs/name.md: 1 commit(s)" in message
 
 
-def test_drift_counts_a_path_that_is_not_utf_8(tmp_path: Path) -> None:
+@pytest.mark.parametrize("name", ["caf\udce9.py", "two\nlines.py"])
+def test_drift_counts_a_path_with_an_odd_name(tmp_path: Path, name: str) -> None:
     repo = _init_repo(tmp_path)
     page = "# Arch\n\n<!-- rests_on: src/ -->\n"
     _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
     blob = _git(repo, "rev-parse", "HEAD:src/a.py")
     # Through the index: not every file system can hold such a name.
-    _ = _git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},src/caf\udce9.py")
-    _ = _git(repo, "commit", "-m", "latin name")
+    _ = _git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},src/{name}")
+    _ = _git(repo, "commit", "-m", "odd name")
 
     assert "ARCHITECTURE.md: 1 commit(s)" in drift.check(repo).message
 

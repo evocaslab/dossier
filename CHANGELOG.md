@@ -8,7 +8,12 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
   their `rests_on:` paths can match.
 - Fixed: `check drift` counts a file moved out of the watched paths, and sees paths with non-ASCII letters. A page may
   report more commits than before.
-- Fixed: `check links` accepts a link to an HTML anchor (`<a id="x">`, `<a name="x">`, any tag's `id`).
+- Fixed: `check drift` reads a history with a path or a commit subject that is not UTF-8, or that holds control
+  characters.
+- Fixed: `check links` accepts a link to an HTML anchor (`<a id="x">`, `<a name="x">`, any opening tag's `id`; quoted or
+  not, over several lines too). One inside code or an HTML comment, or escaped with `\<`, does not count.
+- **`check links` is stricter**: a link to a file outside the repo fails, also when the file exists on this machine. In
+  a folder of a larger git repo, links to the rest of that repo still pass.
 - Fixed: `quality --write` and `check --fix` put the index between the marker lines, not inside a sentence or code
   block that only mentions the markers.
 - Fixed: `contracts` and `boundaries` look up a command such as `./scripts/gen.sh` in the checked repo, also when

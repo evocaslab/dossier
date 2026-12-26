@@ -114,6 +114,12 @@ def without_code(text: str) -> list[str]:
     return blank.split("\n")
 
 
+def html_source(text: str) -> str:
+    """Return the page without its code, HTML comments and escapes: a `<tag>` still in it is a real one."""
+    outside = "\n".join(_outside_code(text, yaml_is_data=False, indented=False))
+    return _QUOTED.sub(lambda found: "\n" * found[0].count("\n"), outside)
+
+
 def _left(text: str, *, decision: bool) -> list[tuple[int, str]]:
     """Return each placeholder left and the line it starts on."""
     found: list[tuple[int, str]] = []

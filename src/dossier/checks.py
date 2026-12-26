@@ -3,6 +3,7 @@
 import re
 import subprocess
 from collections.abc import Callable
+from html import unescape
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -42,12 +43,15 @@ _EMPHASIS = re.compile(
 )
 
 
-# An anchor written as HTML: any tag's `id`, or the older `<a name="x">`.
-_HTML_ANCHOR = re.compile(
-    r"""<(?: a\b [^>]*? \s name | [a-z][a-z0-9]* \b [^>]*? \s id )
-    \s*=\s* (?P<q>["']) (?P<id>[^"'>]+) (?P=q)""",
-    re.VERBOSE | re.IGNORECASE,
+# The parts of an opening HTML tag, over several lines too. The possessive `*+` and `++` never backtrack.
+_TAG_START = re.compile(r"<([A-Za-z][A-Za-z0-9-]*+)")
+_TAG_ATTRIBUTE = re.compile(
+    r"""\s++ (?P<name>[^\s"'<>/=]++)
+    (?: \s*+ = \s*+ (?: "(?P<double>[^"]*+)" | '(?P<single>[^']*+)' | (?P<bare>[^\s"'=<>`]++) ) )?+""",
+    re.VERBOSE,
 )
+_TAG_END = re.compile(r"\s*+/?>")
+_MAX_TAG = 10_000  # characters read for one tag, so that many open tags cannot make the check slow
 
 
 def _slug(heading: str) -> str:
@@ -68,9 +72,27 @@ def _anchors(path: Path) -> set[str]:
             n = seen.get(base, 0)
             seen[base] = n + 1
             anchors.add(base if n == 0 else f"{base}-{n}")
-    for line in placeholders.without_code(text):
-        anchors.update(str(m["id"]).lower() for m in _HTML_ANCHOR.finditer(line))
-    return anchors
+    return anchors | _html_anchors(placeholders.html_source(text))
+
+
+def _html_anchors(source: str) -> set[str]:
+    """Anchors written as HTML: any opening tag's `id`, and the older `<a name="x">`."""
+    found: set[str] = set()
+    at = 0
+    while tag := _TAG_START.search(source, at):
+        at = tag.end()
+        limit = tag.start() + _MAX_TAG
+        names = {"id", "name"} if tag[1].lower() == "a" else {"id"}
+        values: set[str] = set()
+        end = at
+        while item := _TAG_ATTRIBUTE.match(source, end, limit):
+            end = item.end()
+            if item["name"].lower() in names:
+                values.add(unescape(item["double"] or item["single"] or item["bare"] or "").lower())
+        if _TAG_END.match(source, end, limit):  # else it is no tag, and its text may hold one
+            at = end
+            found |= values
+    return found - {""}
 
 
 def _size_warning(readme: Path) -> str:
@@ -122,6 +144,12 @@ def _not_ignored(root: Path, paths: list[Path]) -> list[Path]:
     return [p for p in paths if str(p) not in ignored]
 
 
+def _repo_top(root: Path) -> Path:
+    """Return the git checkout that holds `root` (a package of a larger repo), else `root` itself."""
+    here = root.resolve()
+    return next((folder for folder in (here, *here.parents) if (folder / ".git").exists()), here)
+
+
 def _check_target(root: Path, source: Path, target: str, known: dict[Path, set[str]]) -> str:
     """Empty string when the link resolves, else the reason. `known` keeps the anchors already read."""
     path_part, _, fragment = target.partition("#")
@@ -132,6 +160,8 @@ def _check_target(root: Path, source: Path, target: str, known: dict[Path, set[s
         dest = source if not path_part else (source.parent / path_part)
     if not dest.exists():
         return "file not found"
+    if not dest.resolve().is_relative_to(_repo_top(root)):
+        return "outside the repo"
     if fragment and dest.suffix == ".md" and dest.is_file():
         page = dest.resolve()
         if page not in known:

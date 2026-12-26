@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass
+from itertools import takewhile
 from pathlib import Path
 
 from dossier import config
@@ -72,7 +73,7 @@ def _glob_to_regex(pattern: str) -> re.Pattern[str]:
             parts.append(re.escape(norm[i]))
             i += 1
     parts.append("$")
-    return re.compile("".join(parts))
+    return re.compile("".join(parts), re.DOTALL)  # a file name may hold a line break
 
 
 def matches_glob(path: str, pattern: str) -> bool:
@@ -130,7 +131,9 @@ def _git(root: Path, git_exe: str, *args: str, no_match: bool = False) -> str:
             [git_exe, *args],
             cwd=root,
             capture_output=True,
-            text=True,
+            # A path or a commit subject may hold any bytes.
+            encoding="utf-8",
+            errors="surrogateescape",
             timeout=TIMEOUT_S,
             check=False,
         )
@@ -141,9 +144,14 @@ def _git(root: Path, git_exe: str, *args: str, no_match: bool = False) -> str:
         return ""
     if run.returncode != 0:
         detail = (run.stderr or run.stdout).strip().splitlines()
-        msg = detail[0] if detail else f"git {args[0]} exited {run.returncode}"
+        msg = _printable(detail[0]) if detail else f"git {args[0]} exited {run.returncode}"
         raise GitError(msg)
     return run.stdout
+
+
+def _printable(text: str) -> str:
+    """Return git output with each byte that is not UTF-8 as U+FFFD, so that it can be printed."""
+    return text.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
 
 
 def _watched(glob: str) -> str:
@@ -178,19 +186,29 @@ def _read_commits(root: Path, git_exe: str, prefix: str, bases: list[str], globs
     output = _git(
         root,
         git_exe,
-        # A path with other than ASCII letters is printed as it is, not quoted.
-        *("-c", "core.quotePath=false", "log", revisions, "--format=%x1e%H%x09%h%x09%s", "--name-only"),
+        # NUL is the one character that neither a path nor a subject can hold; -z also leaves paths unquoted.
+        *("log", "-z", revisions, "--format=%x00%H%x00%h%x00%s", "--name-only"),
         # Every branch is walked, a merge itself is no change, and a moved file touches both of its paths.
         *("--full-history", "--no-merges", "--no-renames", "--", *specs),
     )
+    return _parse_commits(output, prefix)
+
+
+def _parse_commits(output: str, prefix: str) -> list[_Commit]:
+    """Parse the NUL-separated log: an empty field, full hash, short hash, subject, then the paths.
+
+    The hashes and the subject are taken by position, as a subject may be empty. A path never is, so the next
+    empty field ends the paths.
+    """
     commits: list[_Commit] = []
-    for chunk in output.split("\x1e"):
-        lines = [ln for ln in chunk.splitlines() if ln]
-        if not lines:
-            continue
-        full, sha, subject = lines[0].split("\t", 2)
-        paths = tuple(ln[len(prefix) :] for ln in lines[1:] if ln.startswith(prefix))
-        commits.append(_Commit(full, sha, subject, paths))
+    fields = iter(output.split("\0")[1:])
+    while full := next(fields, ""):
+        sha, subject = next(fields), next(fields)
+        names = list(takewhile(bool, fields))
+        if names:
+            names[0] = names[0].removeprefix("\n")  # git puts one before the first path
+        paths = tuple(name[len(prefix) :] for name in names if name.startswith(prefix))
+        commits.append(_Commit(full, sha, _printable(subject), paths))
     return commits
 
 
