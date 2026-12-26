@@ -4,6 +4,7 @@ import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import unquote
 
 from dossier import (
     agents,
@@ -110,10 +111,14 @@ def _not_ignored(root: Path, paths: list[Path]) -> list[Path]:
     return [p for p in paths if str(p) not in ignored]
 
 
-def _check_target(source: Path, target: str) -> str:
+def _check_target(root: Path, source: Path, target: str) -> str:
     """Empty string when the link resolves, else the reason."""
     path_part, _, fragment = target.partition("#")
-    dest = source if not path_part else (source.parent / path_part)
+    path_part = unquote(path_part.partition("?")[0])
+    if path_part.startswith("/"):  # the repo's root, as GitHub reads it
+        dest = root / path_part.lstrip("/")
+    else:
+        dest = source if not path_part else (source.parent / path_part)
     if not dest.exists():
         return "file not found"
     if fragment and dest.suffix == ".md" and dest.is_file() and fragment.lower() not in _anchors(dest):
@@ -136,7 +141,7 @@ def links(root: Path) -> Result:
                 if _SCHEME.match(target) or target.startswith("//"):
                     continue
                 count += 1
-                problem = _check_target(md, target)
+                problem = _check_target(root, md, target)
                 if problem:
                     broken.append(f"{md.relative_to(root)}:{number}: {target} ({problem})")
     if broken:

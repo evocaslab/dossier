@@ -25,6 +25,7 @@ from dossier import testindex
 from dossier.model import Finding, Result, Status, as_list, as_map, parse_yaml
 from dossier.util import (
     DATE,
+    FENCE,
     HEADING,
     fail,
     not_applicable,
@@ -345,11 +346,24 @@ def _entries(text: str) -> list[tuple[str, str, str]]:
 
 
 def _markers(text: str) -> tuple[int, int] | None:
-    """Offsets of the text between the start marker's line and the end marker."""
-    start = text.find(START)
-    opened = text.find("-->", start) if start >= 0 else -1
-    end = text.find(END, opened) if opened >= 0 else -1
-    return (opened + len("-->"), end) if end >= 0 else None
+    """Offsets of the text between the start marker's line and the end marker.
+
+    A marker counts only at the start of its own line, outside fences: a page may mention or show the markers.
+    """
+    fenced = False
+    offset = 0
+    start = -1
+    for line in text.splitlines(keepends=True):
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            if start < 0 and line.lstrip().startswith(START):
+                start = offset
+            elif start >= 0 and line.strip() == END:
+                closed = text.find("-->", start)
+                return (closed + len("-->"), offset + line.index(END)) if closed < offset else None
+        offset += len(line)
+    return None
 
 
 def _indexed(text: str, span: tuple[int, int]) -> str:

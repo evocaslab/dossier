@@ -10,14 +10,13 @@ No rules declared, or the tool not installed, is `unknown`. It cannot check that
 ARCHITECTURE.md.
 """
 
-import shutil
 import subprocess
 import tomllib
 from pathlib import Path
 
 from dossier import config
-from dossier.model import Result
-from dossier.util import fail, ok, unknown
+from dossier.model import Result, dig
+from dossier.util import fail, ok, unknown, which
 
 NAME = "boundaries"
 TIMEOUT_S = 300
@@ -29,7 +28,7 @@ def _import_linter(root: Path) -> bool:
         return True
     py = root / "pyproject.toml"
     if py.is_file():
-        return "importlinter" in tomllib.loads(py.read_text(encoding="utf-8")).get("tool", {})
+        return dig(tomllib.loads(py.read_text(encoding="utf-8")), "tool", "importlinter") is not None
     return False
 
 
@@ -48,12 +47,15 @@ def command(root: Path) -> tuple[str, ...] | None:
 
 def check(root: Path) -> Result:
     """Check that the declared boundary tool passes."""
-    cmd = command(root)
+    try:
+        cmd = command(root)
+    except (OSError, ValueError) as error:  # ValueError: bad TOML or encoding
+        return unknown(NAME, f"pyproject.toml cannot be read: {error}")
     if cmd is None:
         return unknown(
             NAME, "no boundary rules: add `boundaries: {cmd: [...]}` to dossier.yaml or import-linter"
         )
-    exe = shutil.which(cmd[0])
+    exe = which(root, cmd[0])
     if exe is None:
         return unknown(NAME, f"{cmd[0]} not installed")
     try:

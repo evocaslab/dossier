@@ -4,6 +4,15 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- Fixed: `quality --write` and `check --fix` put the index between the marker lines, not inside a sentence or code
+  block that only mentions the markers.
+- Fixed: `contracts` and `boundaries` look up a command such as `./scripts/gen.sh` in the checked repo, also when
+  run from another folder.
+- Fixed: the target of a link around an image (`[![badge](img.svg)](page.md)`) is read.
+- Fixed: `check links` and `frontdoor` accept `%20` escapes, `?query` and links from the repo root (`/docs/x.md`).
+  `check links` no longer passes a path that exists only on the machine.
+- Fixed: a broken `pyproject.toml`, `Cargo.toml` or `package.json` is `unknown` in `contracts` and `boundaries`,
+  and a masthead badge that is not a word is a config error; both used to crash.
 - **`check --fix` and `--diff`**: the safe fixes of `contracts` (marked `generated:` blocks), `claims`, `quality` and
   `registry`; only derived text is rewritten, a second run changes nothing.
 - **What did not run is visible** (changed output): a check with nothing to apply to (not opted in, nothing declared,

@@ -9,6 +9,7 @@ part must be linked.
 
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 from dossier import config
 from dossier.model import Result
@@ -103,7 +104,7 @@ def _missing_links(root: Path, text: str, doc: config.Dossier) -> list[str]:
 
 
 def _has_target(root: Path, found: list[str]) -> bool:
-    return any("://" in t or (root / _path(t)).exists() for t in found)
+    return any("://" in t or (root / unquote(_path(t)).lstrip("/")).exists() for t in found)
 
 
 def _missing_recovery(root: Path, targets: list[str], doc: config.Dossier) -> list[str]:
