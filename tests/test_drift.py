@@ -230,6 +230,42 @@ def test_drift_sees_a_file_moved_out_and_a_non_ascii_path(tmp_path: Path) -> Non
     assert "docs/name.md: 1 commit(s)" in message
 
 
+def test_drift_counts_a_path_that_is_not_utf_8(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/ -->\n"
+    _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
+    blob = _git(repo, "rev-parse", "HEAD:src/a.py")
+    # Through the index: not every file system can hold such a name.
+    _ = _git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},src/caf\udce9.py")
+    _ = _git(repo, "commit", "-m", "latin name")
+
+    assert "ARCHITECTURE.md: 1 commit(s)" in drift.check(repo).message
+
+
+@pytest.mark.parametrize("subject", ["odd \x1e subject", "odd\x1e0\t0\tx", "", "src/a.py"])
+def test_drift_takes_any_commit_subject(tmp_path: Path, subject: str) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/ -->\n"
+    _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
+    _ = (repo / "src/a.py").write_text("2\n", encoding="utf-8")
+    _ = _git(repo, "commit", "-a", "--allow-empty-message", "-m", subject)
+    _ = _commit(repo, {"notes.txt": "1\n"}, "unrelated")
+    newest = _commit(repo, {"src/b.py": "1\n", "src/c.py": "1\n"}, "last")
+
+    assert f"ARCHITECTURE.md: 2 commit(s) (newest {newest} last)" in drift.check(repo).message
+
+
+def test_drift_shows_a_subject_that_is_not_utf_8(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/ -->\n"
+    _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
+    _ = _commit(repo, {"src/a.py": "2\n"}, "caf\udce9")
+
+    result = runner.invoke(app, ["check", "drift", "--root", str(repo)])
+    assert result.exit_code == 0
+    assert "caf\ufffd" in result.stdout
+
+
 def test_drift_in_a_subfolder_of_the_repo(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     page = "# Arch\n\n<!-- rests_on: src/**/*.py -->\n"
