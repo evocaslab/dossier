@@ -43,21 +43,28 @@ Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGEL
 
 ## Install
 
+From [PyPI](https://pypi.org/project/evocaslab-dossier/), with [uv](https://docs.astral.sh/uv/):
+
 ```bash
-uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.6.0"
+uv tool install evocaslab-dossier
+dossier --version                     # name, version, package and schemas
 ```
 
 ## Use
 
+Run it in the root of your repo. The first command writes a `dossier.yaml` in which every part except the README is
+exempt; replace an exemption when you write that part.
+
 ```bash
-uvx --from git+https://github.com/evocaslab/dossier@v0.6.0 dossier check   # from any repo
-uvx --from . dossier check            # in a clone: all checks, one line each: ok / fail / unknown
-uvx --from . dossier check links --json
-uvx --from . dossier check --format check-result
-dossier --version                     # name, version, package and schemas
+dossier new dossier                   # writes dossier.yaml
+dossier check                         # all checks, one line each: ok / fail / unknown / n-a
+dossier check links                   # one check
+dossier check links --json
+dossier check --format check-result
+uvx --from evocaslab-dossier==0.6.0 dossier check   # without installing
 ```
 
-In a clone, this block is run by the `quickstart` job in CI (`dossier quickstart`):
+In a clone of dossier itself, this block is run by the `quickstart` job in CI (`dossier quickstart`):
 
 <!-- dossier:run -->
 ```bash
@@ -110,7 +117,7 @@ shows in every output format. If your `generated:` commands need the project too
 As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
 
 ```yaml
-- uses: evocaslab/dossier@<40-char sha> # v0.3.0
+- uses: evocaslab/dossier@<40-char sha> # v0.6.0
   with:
     mode: check # check | masthead-check | masthead-update
     check: "" # one check, or empty for all (mode check)
