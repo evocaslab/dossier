@@ -21,7 +21,8 @@ def _git(repo: Path, *args: str) -> str:
         [exe, *args],
         cwd=repo,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="surrogateescape",
         check=True,
     )
     return run.stdout.strip()
@@ -173,6 +174,110 @@ def test_drift_commits_after_shared_matcher(tmp_path: Path) -> None:
     assert info.count == 1
     assert info.newest_sha == newest
     assert info.newest_subject == "change a"
+
+
+def test_drift_reads_the_history_once_for_all_pages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _init_repo(tmp_path)
+    _ = _commit(repo, {f"src/{n}.py": "0\n" for n in "abc"}, "code")
+    for n in "abc":
+        _ = _commit(repo, {f"docs/{n}.md": f"# P\n\n<!-- rests_on: src/{n}.py -->\n"}, f"page {n}")
+        _ = _commit(repo, {f"src/{n}.py": "1\n"}, f"change {n}")
+    newest = _commit(repo, {"src/a.py": "2\n"}, "change a again")
+
+    trace = tmp_path / "trace.txt"
+    monkeypatch.setenv("GIT_TRACE", str(trace))
+    result = drift.check(repo)
+    reads = [ln for ln in trace.read_text(encoding="utf-8").splitlines() if "--name-only" in ln]
+    assert len(reads) == 1
+    assert f"docs/a.md: 2 commit(s) (newest {newest} change a again)" in result.message
+    assert "docs/b.md: 1 commit(s)" in result.message
+    assert "docs/c.md: 1 commit(s)" in result.message
+
+
+def test_drift_counts_a_side_branch_merged_after_the_page(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/ -->\n"
+    _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
+    _ = _git(repo, "checkout", "-q", "-b", "side")
+    side = _commit(repo, {"src/b.py": "1\n"}, "side change")
+    _ = _git(repo, "checkout", "-q", "main")
+    _ = _commit(repo, {"ARCHITECTURE.md": page + "\nMore.\n"}, "page again")
+    _ = _git(repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+
+    result = drift.check(repo)
+    assert f"ARCHITECTURE.md: 1 commit(s) (newest {side} side change)" in result.message
+
+
+def test_drift_sees_a_file_moved_out_and_a_non_ascii_path(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    accented = "src/caf\u00e9.txt"
+    _ = _commit(
+        repo,
+        {
+            "docs/moved.md": "# M\n\n<!-- rests_on: src/a.py -->\n",
+            "docs/name.md": "# N\n\n<!-- rests_on: src/*.txt -->\n",
+            "src/a.py": "one\ntwo\nthree\n",
+            accented: "1\n",
+        },
+        "init",
+    )
+    (repo / "lib").mkdir()
+    _ = _git(repo, "mv", "src/a.py", "lib/a.py")
+    _ = _git(repo, "commit", "-m", "move a")
+    _ = _commit(repo, {accented: "2\n"}, "change text")
+
+    message = drift.check(repo).message
+    assert "docs/moved.md: 1 commit(s)" in message
+    assert "docs/name.md: 1 commit(s)" in message
+
+
+@pytest.mark.parametrize("name", ["caf\udce9.py", "two\nlines.py"])
+def test_drift_counts_a_path_with_an_odd_name(tmp_path: Path, name: str) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/ -->\n"
+    _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
+    blob = _git(repo, "rev-parse", "HEAD:src/a.py")
+    # Through the index: not every file system can hold such a name.
+    _ = _git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},src/{name}")
+    _ = _git(repo, "commit", "-m", "odd name")
+
+    assert "ARCHITECTURE.md: 1 commit(s)" in drift.check(repo).message
+
+
+@pytest.mark.parametrize("subject", ["odd \x1e subject", "odd\x1e0\t0\tx", "", "src/a.py"])
+def test_drift_takes_any_commit_subject(tmp_path: Path, subject: str) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/ -->\n"
+    _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
+    _ = (repo / "src/a.py").write_text("2\n", encoding="utf-8")
+    _ = _git(repo, "commit", "-a", "--allow-empty-message", "-m", subject)
+    _ = _commit(repo, {"notes.txt": "1\n"}, "unrelated")
+    newest = _commit(repo, {"src/b.py": "1\n", "src/c.py": "1\n"}, "last")
+
+    assert f"ARCHITECTURE.md: 2 commit(s) (newest {newest} last)" in drift.check(repo).message
+
+
+def test_drift_shows_a_subject_that_is_not_utf_8(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/ -->\n"
+    _ = _commit(repo, {"ARCHITECTURE.md": page, "src/a.py": "1\n"}, "init")
+    # Git recodes a message it takes for UTF-8; one in an encoding it does not know stays as it is.
+    _ = _git(repo, "config", "i18n.commitEncoding", "x-unknown")
+    _ = _commit(repo, {"src/a.py": "2\n"}, "caf\udce9")
+
+    result = runner.invoke(app, ["check", "drift", "--root", str(repo)])
+    assert result.exit_code == 0
+    assert "caf\ufffd" in result.stdout
+
+
+def test_drift_in_a_subfolder_of_the_repo(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    page = "# Arch\n\n<!-- rests_on: src/**/*.py -->\n"
+    _ = _commit(repo, {"pkg/ARCHITECTURE.md": page, "pkg/src/a.py": "1\n", "src/a.py": "1\n"}, "init")
+    _ = _commit(repo, {"src/a.py": "2\n"}, "outside")
+    newest = _commit(repo, {"pkg/src/a.py": "2\n"}, "inside")
+
+    assert f"1 commit(s) (newest {newest} inside)" in drift.check(repo / "pkg").message
 
 
 def test_drift_not_a_git_repo_is_unknown(tmp_path: Path) -> None:

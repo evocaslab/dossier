@@ -1,6 +1,7 @@
 import datetime as dt
 import re
 import subprocess
+import time
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -138,6 +139,75 @@ def test_links_anchor_keeps_underscores_inside_words(tmp_path: Path) -> None:
     _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
     result = CHECKS["links"](tmp_path)
     assert result.status is Status.OK, result.message
+
+
+def test_links_accept_an_explicit_html_anchor(tmp_path: Path) -> None:
+    page = (
+        "# T\n\n[a](#Size-Budget) [b](#old-name) [c](#in-code)\n\n"
+        '<a id="size-budget"></a>\n\n## Limits\n\n<a name=\'old-name\'></a>Text\n\n`<a id="in-code">`\n'
+    )
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    assert CHECKS["links"](tmp_path).message == "1 broken: README.md:3: #in-code (heading not found)"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<a id=x>",
+        "<a id=x></a>",
+        '<a name="y" id="x">',
+        '<a\n  class="c"\n  id="x"\n>',
+        '<p title="1 > 0" id="x">',
+        "- item\n\n    <a id='x'></a>",
+        '<br id="x"/>',
+        '\\\\<a id="x">',
+    ],
+)
+def test_links_accept_each_form_of_an_html_anchor(tmp_path: Path, html: str) -> None:
+    _ = (tmp_path / "README.md").write_text(f"# T\n\n[a](#x)\n\n{html}\n", encoding="utf-8")
+    result = CHECKS["links"](tmp_path)
+    assert result.status is Status.OK, result.message
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<!-- <a id="x"> -->',
+        '<!--\n<a id="x">\n-->',
+        '\\<a id="x">',
+        "<a title=' id=\"x\"'>",
+        '<a data-id="x">',
+        '<p name="x">',
+        '<a id="x"',
+        '```html\n<a id="x">\n```',
+    ],
+)
+def test_links_refuse_what_is_no_html_anchor(tmp_path: Path, html: str) -> None:
+    _ = (tmp_path / "README.md").write_text(f"# T\n\n[a](#x)\n\n{html}\n", encoding="utf-8")
+    assert "#x (heading not found)" in CHECKS["links"](tmp_path).message
+
+
+@pytest.mark.parametrize("part", ["<a ", "<a b ", "<a b='", "<a b=\"' "])
+def test_links_reads_a_long_line_of_open_tags_fast(tmp_path: Path, part: str) -> None:
+    limit_s = 5  # it takes well under a second; the time must not grow with the square of the length
+    page = "# T\n\n[a](#x)\n\n" + part * 20_000 + "\n"
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    start = time.process_time()
+    _ = CHECKS["links"](tmp_path)
+    assert time.process_time() - start < limit_s
+
+
+def test_links_refuse_a_file_outside_the_repo(tmp_path: Path) -> None:
+    _ = (tmp_path / "beside.md").write_text("# B\n", encoding="utf-8")
+    repo = tmp_path / "repo"
+    (repo / "pkg").mkdir(parents=True)
+    for page in ("other.md", "pkg/README.md"):
+        _ = (repo / page).write_text("# T\n\n[a](../other.md) [b](../../beside.md)\n", encoding="utf-8")
+    message = CHECKS["links"](repo / "pkg").message
+    assert "../other.md (outside the repo)" in message
+    _ = subprocess.run(["git", "init", "-q", str(repo)], check=True)  # noqa: S603, S607
+    message = CHECKS["links"](repo / "pkg").message
+    assert message == "1 broken: README.md:3: ../../beside.md (outside the repo)"
 
 
 def test_links_skips_gitignored_folders(tmp_path: Path) -> None:

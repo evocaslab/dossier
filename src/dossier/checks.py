@@ -3,6 +3,7 @@
 import re
 import subprocess
 from collections.abc import Callable
+from html import unescape
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -42,6 +43,17 @@ _EMPHASIS = re.compile(
 )
 
 
+# The parts of an opening HTML tag, over several lines too. The possessive `*+` and `++` never backtrack.
+_TAG_START = re.compile(r"<([A-Za-z][A-Za-z0-9-]*+)")
+_TAG_ATTRIBUTE = re.compile(
+    r"""\s++ (?P<name>[^\s"'<>/=]++)
+    (?: \s*+ = \s*+ (?: "(?P<double>[^"]*+)" | '(?P<single>[^']*+)' | (?P<bare>[^\s"'=<>`]++) ) )?+""",
+    re.VERBOSE,
+)
+_TAG_END = re.compile(r"\s*+/?>")
+_MAX_TAG = 10_000  # characters read for one tag, so that many open tags cannot make the check slow
+
+
 def _slug(heading: str) -> str:
     """GitHub-style anchor for a heading."""
     text = _EMPHASIS.sub(lambda m: m["code"] or m["text"], heading.lower())
@@ -52,14 +64,35 @@ def _slug(heading: str) -> str:
 def _anchors(path: Path) -> set[str]:
     seen: dict[str, int] = {}
     anchors: set[str] = set()
-    for line in _strip_fences(path.read_text(encoding="utf-8")):
+    text = path.read_text(encoding="utf-8")
+    for line in _strip_fences(text):
         m = _HEADING.match(line)
         if m:
             base = _slug(m.group(2))
             n = seen.get(base, 0)
             seen[base] = n + 1
             anchors.add(base if n == 0 else f"{base}-{n}")
-    return anchors
+    return anchors | _html_anchors(placeholders.html_source(text))
+
+
+def _html_anchors(source: str) -> set[str]:
+    """Anchors written as HTML: any opening tag's `id`, and the older `<a name="x">`."""
+    found: set[str] = set()
+    at = 0
+    while tag := _TAG_START.search(source, at):
+        at = tag.end()
+        limit = tag.start() + _MAX_TAG
+        names = {"id", "name"} if tag[1].lower() == "a" else {"id"}
+        values: set[str] = set()
+        end = at
+        while item := _TAG_ATTRIBUTE.match(source, end, limit):
+            end = item.end()
+            if item["name"].lower() in names:
+                values.add(unescape(item["double"] or item["single"] or item["bare"] or "").lower())
+        if _TAG_END.match(source, end, limit):  # else it is no tag, and its text may hold one
+            at = end
+            found |= values
+    return found - {""}
 
 
 def _size_warning(readme: Path) -> str:
@@ -111,8 +144,14 @@ def _not_ignored(root: Path, paths: list[Path]) -> list[Path]:
     return [p for p in paths if str(p) not in ignored]
 
 
-def _check_target(root: Path, source: Path, target: str) -> str:
-    """Empty string when the link resolves, else the reason."""
+def _repo_top(root: Path) -> Path:
+    """Return the git checkout that holds `root` (a package of a larger repo), else `root` itself."""
+    here = root.resolve()
+    return next((folder for folder in (here, *here.parents) if (folder / ".git").exists()), here)
+
+
+def _check_target(root: Path, source: Path, target: str, known: dict[Path, set[str]]) -> str:
+    """Empty string when the link resolves, else the reason. `known` keeps the anchors already read."""
     path_part, _, fragment = target.partition("#")
     path_part = unquote(path_part.partition("?")[0])
     if path_part.startswith("/"):  # the repo's root, as GitHub reads it
@@ -121,8 +160,14 @@ def _check_target(root: Path, source: Path, target: str) -> str:
         dest = source if not path_part else (source.parent / path_part)
     if not dest.exists():
         return "file not found"
-    if fragment and dest.suffix == ".md" and dest.is_file() and fragment.lower() not in _anchors(dest):
-        return "heading not found"
+    if not dest.resolve().is_relative_to(_repo_top(root)):
+        return "outside the repo"
+    if fragment and dest.suffix == ".md" and dest.is_file():
+        page = dest.resolve()
+        if page not in known:
+            known[page] = _anchors(page)
+        if fragment.lower() not in known[page]:
+            return "heading not found"
     return ""
 
 
@@ -133,6 +178,7 @@ def links(root: Path) -> Result:
     if not files:
         return Result(name, Status.UNKNOWN, "no README.md, ARCHITECTURE.md or docs/*.md to check")
     broken: list[str] = []
+    known: dict[Path, set[str]] = {}
     count = 0
     for md in files:
         lines = placeholders.without_code(md.read_text(encoding="utf-8"))
@@ -141,7 +187,7 @@ def links(root: Path) -> Result:
                 if _SCHEME.match(target) or target.startswith("//"):
                     continue
                 count += 1
-                problem = _check_target(root, md, target)
+                problem = _check_target(root, md, target, known)
                 if problem:
                     broken.append(f"{md.relative_to(root)}:{number}: {target} ({problem})")
     if broken:
