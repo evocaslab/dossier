@@ -67,6 +67,33 @@ parts:
 profile `stories`, `decisions` and `contracts` pass when their file is absent; `freshness` and `boundaries` behave as
 for any repo (`--skip` them where they do not apply).
 
+## README blocks
+
+`dossier readme` writes parts of the README from facts the repo already has; `dossier readme --write` fills them,
+plain `dossier readme` and `dossier check readme-current` fail on drift. Name the blocks and put a marker pair for each:
+
+```yaml
+readme:
+  blocks: [badges, install, commands, docs, features]
+  repo: <owner>/<name>                  # default: masthead.repo
+  docs_url: https://example.com/docs/   # optional, adds a badge
+```
+
+```markdown
+<!-- dossier:readme-install:start -->
+<!-- dossier:readme-install:end -->
+```
+
+| Block | Source |
+| --- | --- |
+| `badges` | `ci.yml`, the latest release, the license, `requires-python` or `rust-version`, `docs_url`, an OpenSSF Scorecard workflow |
+| `install` | the root `pyproject.toml` or `Cargo.toml` name, `kind`, and the declared version as tag `vX.Y.Z` |
+| `commands` | recipes with a doc comment, from `just --dump` (no recipe runs) |
+| `docs` | the pages that exist: architecture, user stories, decisions, changelog, contributing, security |
+| `features` | `docs/features.yaml`: entries with `public: true`, `built`, and every named story `built` |
+
+Only the lines between the markers change. A missing marker pair fails; a missing tool or fact is `unknown`.
+
 ## The masthead
 
 `dossier masthead` keeps the top block of the README in step with a `masthead:` section of `dossier.yaml`. Put two

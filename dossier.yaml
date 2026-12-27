@@ -27,6 +27,9 @@ generated:
 # `dossier` install has no lint-imports on PATH).
 boundaries:
   cmd: [uv, run, --frozen, lint-imports]
+# The README install line, written by `dossier readme --write`; a version bump changes it.
+readme:
+  blocks: [install]
 # The README masthead block, written by `dossier masthead --write`, checked by `dossier masthead`.
 masthead:
   logo: brand/logo-full-en.svg

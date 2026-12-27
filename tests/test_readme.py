@@ -1,0 +1,161 @@
+import shutil
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from dossier import features, fix, readme
+from dossier.cli import app
+from dossier.model import Status
+
+runner = CliRunner()
+
+
+def _put(root: Path, name: str, text: str) -> None:
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _ = path.write_text(text, encoding="utf-8")
+
+
+def _markers(*blocks: str) -> str:
+    pairs = [f"<!-- dossier:readme-{b}:start -->\n<!-- dossier:readme-{b}:end -->\n" for b in blocks]
+    return "# T\n\nHand-written.\n\n" + "\n".join(pairs)
+
+
+def _repo(root: Path, *blocks: str, kind: str = "cli") -> None:
+    parts = "schema: 1\nkind: " + kind + "\nparts: {}\n"
+    _put(root, "dossier.yaml", f"{parts}readme:\n  repo: acme/tool\n  blocks: [{', '.join(blocks)}]\n")
+    _put(root, "README.md", _markers(*blocks))
+
+
+def _written(root: Path) -> str:
+    assert readme.check(root).status is Status.FAIL
+    assert readme.write(root)
+    assert readme.check(root).status is Status.OK
+    assert not readme.write(root)
+    text = (root / "README.md").read_text(encoding="utf-8")
+    assert "Hand-written." in text
+    return text
+
+
+@pytest.mark.parametrize(
+    ("kind", "name", "line"),
+    [
+        ("cli", "pyproject.toml", 'uv tool install "acme-tool @ git+https://github.com/acme/tool@v1.2.3"'),
+        ("library", "pyproject.toml", 'uv add "acme-tool @ git+https://github.com/acme/tool@v1.2.3"'),
+        ("cli", "Cargo.toml", "cargo install --git https://github.com/acme/tool --tag v1.2.3 acme-tool"),
+        (
+            "library",
+            "Cargo.toml",
+            'tool = { package = "acme-tool", git = "https://github.com/acme/tool", tag = "v1.2.3" }',
+        ),
+    ],
+)
+def test_install_names_package_and_version(tmp_path: Path, kind: str, name: str, line: str) -> None:
+    _repo(tmp_path, "install", kind=kind)
+    table = "project" if name == "pyproject.toml" else "package"
+    _put(tmp_path, name, f'[{table}]\nname = "acme-tool"\nversion = "1.2.3"\n')
+    assert line in _written(tmp_path)
+
+
+def test_badges_and_docs_follow_the_files(tmp_path: Path) -> None:
+    _repo(tmp_path, "badges", "docs")
+    _put(tmp_path, ".github/workflows/ci.yml", "on: push\n")
+    _put(tmp_path, "pyproject.toml", '[project]\nname = "a"\nrequires-python = ">=3.12"\n')
+    _put(tmp_path, "CHANGELOG.md", "# C\n")
+    text = _written(tmp_path)
+    assert "actions/workflows/ci.yml/badge.svg" in text
+    assert "python-3.12%2B-blue" in text
+    assert "- [Changelog](CHANGELOG.md)" in text
+    assert "SECURITY.md" not in text
+    assert "Scorecard" not in text
+
+
+@pytest.mark.skipif(shutil.which("just") is None, reason="just is not installed")
+def test_commands_lists_documented_public_recipes(tmp_path: Path) -> None:
+    _repo(tmp_path, "commands")
+    _put(tmp_path, "justfile", "# Run a | b.\nq-test:\n    true\n\n# Hidden.\n[private]\nx:\n    true\n")
+    text = _written(tmp_path)
+    assert "| `just q-test` | Run a \\| b. |" in text
+    assert "Hidden" not in text
+
+
+STORY = "## US-{n}: g\n\n```yaml\nid: US-{n}\nstatus: {status}\n```\n"
+
+
+def _features(root: Path, *entries: str) -> None:
+    _put(
+        root, "docs/user-stories.md", STORY.format(n=1, status="built") + STORY.format(n=2, status="partial")
+    )
+    _put(root, "docs/features.yaml", "schema: 1\nfeatures:\n" + "".join(f"  - {e}\n" for e in entries))
+
+
+def test_features_block_shows_only_public_built_features(tmp_path: Path) -> None:
+    _repo(tmp_path, "features")
+    _features(
+        tmp_path,
+        "{id: f.shown, name: Shown, summary: Yes., status: built, public: true, usecases: [US-1, uc.a]}",
+        "{id: f.nokey, name: NoKey, summary: No., status: built}",
+        "{id: f.plan, name: Plan, summary: No., status: planned, public: true}",
+        "{id: f.over, name: Over, summary: No., status: built, public: true, usecases: [US-2]}",
+    )
+    text = _written(tmp_path)
+    assert "- **Shown**: Yes." in text
+    assert "NoKey" not in text
+    assert "Plan" not in text
+    assert "Over" not in text
+    result = features.check(tmp_path)
+    assert result.status is Status.FAIL
+    assert "f.over: built, but story US-2 is partial" in result.message
+
+
+@pytest.mark.parametrize(
+    ("entry", "problem"),
+    [
+        ("{id: Bad, name: n, summary: s, status: built}", "id must look like"),
+        ("{id: f.a, summary: s, status: built}", "`name` must be"),
+        ("{id: f.a, name: n, summary: s, status: done}", "`status` must be"),
+        ('{id: f.a, name: n, summary: s, status: built, public: "yes"}', "`public` must be"),
+        ("{id: f.a, name: n, summary: s, status: built, usecases: [US-9]}", "story US-9 is not in"),
+    ],
+)
+def test_features_rejects(tmp_path: Path, entry: str, problem: str) -> None:
+    _features(tmp_path, entry)
+    result = features.check(tmp_path)
+    assert result.status is Status.FAIL
+    assert problem in result.message
+
+
+def test_missing_markers_fail_and_missing_facts_are_unknown(tmp_path: Path) -> None:
+    _repo(tmp_path, "install")
+    assert readme.check(tmp_path).status is Status.UNKNOWN
+    _put(tmp_path, "pyproject.toml", '[project]\nname = "a"\nversion = "1.0.0"\n')
+    _put(tmp_path, "README.md", "# T\n")
+    assert readme.check(tmp_path).status is Status.FAIL
+
+
+def test_without_the_section_nothing_applies(tmp_path: Path) -> None:
+    assert readme.check(tmp_path).status is Status.NOT_APPLICABLE
+    assert features.check(tmp_path).status is Status.NOT_APPLICABLE
+
+
+def test_fix_and_command_write_the_blocks(tmp_path: Path) -> None:
+    _repo(tmp_path, "docs")
+    _put(tmp_path, "SECURITY.md", "# S\n")
+    assert runner.invoke(app, ["readme", "--root", str(tmp_path)]).exit_code == 1
+    assert [c.name for c in fix.plan(tmp_path, [readme.NAME])] == ["README.md"]
+    assert runner.invoke(app, ["readme", "--root", str(tmp_path), "--write"]).exit_code == 0
+    assert fix.plan(tmp_path, [readme.NAME]) == []
+
+
+def test_write_stays_inside_the_repo(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    _repo(root, "docs")
+    _put(root, "SECURITY.md", "# S\n")
+    outside = tmp_path / "outside.md"
+    _ = outside.write_text(_markers("docs"), encoding="utf-8")
+    (root / "README.md").unlink()
+    (root / "README.md").symlink_to(outside)
+    with pytest.raises(readme.ReadmeError):
+        _ = readme.write(root)
+    assert "Security" not in outside.read_text(encoding="utf-8")
