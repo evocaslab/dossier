@@ -13,6 +13,7 @@ The fixes are planned in memory, in that order, so a later one reads what an ear
 second run plans nothing.
 """
 
+import contextlib
 import difflib
 import os
 import tempfile
@@ -123,7 +124,9 @@ def plan(root: Path, selected: Iterable[str]) -> list[Change]:
     found = _Plan(root.resolve())
     for name, fixer in FIXERS.items():
         if name in wanted:
-            fixer(found)
+            # An unreadable file gets no fix; `checks.run` then reports the check `unknown` and names it.
+            with contextlib.suppress(OSError, UnicodeDecodeError):
+                fixer(found)
     return sorted(found.changes.values(), key=lambda c: c.name)
 
 
