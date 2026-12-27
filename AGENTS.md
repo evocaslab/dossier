@@ -22,8 +22,9 @@ Ruff selects `ALL`; fix findings instead of adding ignores. The repo checks itse
 - Keep the import layers in `pyproject.toml` (`[tool.importlinter]`); see [ARCHITECTURE.md](ARCHITECTURE.md).
 - A new check: follow [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-check).
 - A `built` user story names tests that exist; update `docs/user-stories.md` when behaviour changes.
-- Every release: bump `version` in `pyproject.toml`, add the `## X.Y.Z - date` heading in `CHANGELOG.md`, land, then
-  `just release X.Y.Z` on `main`.
+- Every release: bump `version` in `pyproject.toml`, add the `## X.Y.Z - date` heading in `CHANGELOG.md`, move the pin
+  in `standalone/dossier.py` and the two hand-written `vX.Y.Z` lines of `README.md`, run `uv lock`,
+  `dossier readme --write` and `dossier registry --write`, land, then `just release X.Y.Z` on `main`.
 - Work in a worktree under `.worktrees/`; the backlog for this repo lives in the maintainer's HQ repo.
 
 ## Dev flow
