@@ -252,6 +252,8 @@ def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
         "drift",
         "claims",
         "registry",
+        "features",
+        "readme-current",
     }
     assert set(status.values()) == {"ok", "n-a"}, data["results"]
     assert run.returncode == 2

@@ -74,7 +74,7 @@ def test_badges_and_docs_follow_the_files(tmp_path: Path) -> None:
 @pytest.mark.skipif(shutil.which("just") is None, reason="just is not installed")
 def test_commands_lists_documented_public_recipes(tmp_path: Path) -> None:
     _repo(tmp_path, "commands")
-    _put(tmp_path, "justfile", "# Run a | b.\nq-test:\n    true\n\n[private]\n# Hidden.\nx:\n    true\n")
+    _put(tmp_path, "justfile", "# Run a | b.\nq-test:\n    true\n\n# Hidden.\n[private]\nx:\n    true\n")
     text = _written(tmp_path)
     assert "| `just q-test` | Run a \\| b. |" in text
     assert "Hidden" not in text
