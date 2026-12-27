@@ -4,6 +4,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- Fixed: `check` no longer stops with a traceback at a file that is not UTF-8 or cannot be read. That check is
+  `unknown` and names the file; the others still run.
+- A repo without `dossier.yaml` is told the command that writes one.
 - **`check drift` is faster on a large repo**: it reads the history once for all pages, and only below the folders
   their `rests_on:` paths can match.
 - Fixed: `check drift` counts a file moved out of the watched paths, and sees paths with non-ASCII letters. A page may

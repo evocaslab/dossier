@@ -12,6 +12,7 @@ import yaml
 
 from dossier import NAME, PACKAGE, __version__, config, fix, masthead, registry, scaffold
 from dossier.checks import CHECKS
+from dossier.checks import run as run_check
 from dossier.model import Result, Status, as_map, exit_code, parse_yaml
 from dossier.quality import PAGE as QUALITY_PAGE
 from dossier.quality import check as check_quality
@@ -197,7 +198,7 @@ def check(  # noqa: PLR0913 (one keyword per CLI option)
     elif diff:
         for change in fix.plan(root, selected):
             typer.echo(fix.patch(change), nl=False)
-    results = [CHECKS[n](root) for n in selected]
+    results = [run_check(n, root) for n in selected]
     code = exit_code(results)
     left_out = [n for n in CHECKS if n in skipped]
     # with --diff, stdout holds the patch and nothing else
