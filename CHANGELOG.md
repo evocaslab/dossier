@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-27
+
 - **Generated README blocks**: `dossier readme [--write]` and the check `readme-current` keep badges, install lines,
   `just` commands, doc links and public features in step with the repo, opted in with `readme:` in `dossier.yaml`.
 - **New check `features`** (stricter for a repo that has `docs/features.yaml`): a `built` feature that names a story
