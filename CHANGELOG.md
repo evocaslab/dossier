@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- Fixed: `check` no longer stops with a traceback at a file that is not UTF-8 or cannot be read. That check is
+  `unknown` and names the file; the others still run.
+- A repo without `dossier.yaml` is told the command that writes one.
+
 ## 0.7.0 - 2026-12-27
 
 - **Generated README blocks**: `dossier readme [--write]` and the check `readme-current` keep badges, install lines,

@@ -343,7 +343,7 @@ def load(root: Path) -> Dossier:
     path = root / FILE_NAME
     try:
         if not path.is_file():
-            msg = f"{FILE_NAME} not found"
+            msg = f"{FILE_NAME} not found: write one with `dossier new dossier`"
             raise ConfigError(msg)
         loaded = parse_yaml(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError) as exc:

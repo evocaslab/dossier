@@ -255,3 +255,24 @@ CHECKS: dict[str, Callable[[Path], Result]] = {
     "readme-current": readme.check,
     "agents": agents.check,
 }
+
+
+def run(name: str, root: Path) -> Result:
+    """Run one check; a file it cannot read makes it `unknown`, never a traceback that stops the others."""
+    try:
+        return CHECKS[name](root)
+    except UnicodeDecodeError as exc:
+        return Result(name, Status.UNKNOWN, f"{_holding(root, exc.object)} is not UTF-8 (byte {exc.start})")
+    except OSError as exc:
+        return Result(name, Status.UNKNOWN, f"could not read: {exc}")
+
+
+def _holding(root: Path, data: bytes) -> str:
+    """Name the file under `root` that holds exactly `data`: a decode error does not say which one."""
+    for path in sorted(root.rglob("*")):
+        try:
+            if path.is_file() and path.stat().st_size == len(data) and path.read_bytes() == data:
+                return path.relative_to(root).as_posix()
+        except OSError:
+            continue
+    return "an input"
