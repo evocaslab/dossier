@@ -1,6 +1,6 @@
 [project]
 name = "evocaslab-dossier"
-version = "0.6.0"
+version = "0.7.0"
 description = "Checks that a repo carries its dossier: front door, links and the parts declared in dossier.yaml."
 readme = "README.registry.md"
 license = "MIT OR Apache-2.0"
@@ -56,8 +56,9 @@ layers = [
   "__main__",
   "cli",
   "checks | fix | scaffold",
-  "quality",
-  "agents | boundaries | masthead | contracts | decisions | freshness | frontdoor | registry | stories",
+  "quality | readme",
+  "agents | boundaries | masthead | contracts | decisions | features | freshness | frontdoor | registry",
+  "stories",
   "placeholders",
   "config | testindex | util",
   "wiring",

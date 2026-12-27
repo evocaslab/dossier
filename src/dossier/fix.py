@@ -2,7 +2,8 @@
 
 A fix is safe when it only rewrites text that is derived from another source, so nothing the repo states by
 hand changes: a marked `generated:` block (`contracts`), the masthead block behind `uses` badges
-(`claims`), the index of `docs/quality.md` (`quality`) and a `README.registry.md` copy (`registry`). The
+(`claims`), the `readme:` blocks (`readme-current`), the index of `docs/quality.md` (`quality`) and a
+`README.registry.md` copy (`registry`). The
 rewrite is the one `--write` of those commands, or the declared command's own output.
 
 Never fixed: a whole `generated:` file (a schema that differs is a contract change to look at), anything
@@ -21,7 +22,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from dossier import config, contracts, masthead, quality, registry
+from dossier import config, contracts, masthead, quality, readme, registry
 
 
 @dataclass(frozen=True)
@@ -95,6 +96,17 @@ def _claims(plan: _Plan) -> None:
         return
 
 
+def _readme(plan: _Plan) -> None:
+    path = plan.root / readme.README
+    current = plan.read(path)
+    if current is None:
+        return
+    try:
+        plan.put(path, readme.NAME, readme.wanted(plan.root, current))
+    except readme.ReadmeError:
+        return
+
+
 def _quality(plan: _Plan) -> None:
     page = plan.root / quality.PAGE
     current = plan.read(page)
@@ -113,6 +125,7 @@ def _registry(plan: _Plan) -> None:
 FIXERS: dict[str, Callable[[_Plan], None]] = {
     contracts.NAME: _contracts,
     "claims": _claims,
+    readme.NAME: _readme,
     quality.NAME: _quality,
     registry.NAME: _registry,
 }

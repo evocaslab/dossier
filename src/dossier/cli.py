@@ -10,7 +10,7 @@ from typing import Annotated
 import typer
 import yaml
 
-from dossier import NAME, PACKAGE, __version__, config, fix, masthead, registry, scaffold
+from dossier import NAME, PACKAGE, __version__, config, fix, masthead, readme, registry, scaffold
 from dossier.checks import CHECKS
 from dossier.checks import run as run_check
 from dossier.model import Result, Status, as_map, exit_code, parse_yaml
@@ -277,6 +277,32 @@ def masthead_cmd(
     raise typer.Exit(exit_code([result]))
 
 
+@app.command("readme")
+def readme_cmd(
+    *,
+    root: Annotated[Path, typer.Option(exists=True, file_okay=False, help="Repo root.")] = ROOT_DEFAULT,
+    write: Annotated[
+        bool, typer.Option("--write", help="Rewrite the README blocks instead of checking.")
+    ] = False,
+) -> None:
+    """Check (default) or rewrite the generated README blocks. Exit 0 ok, 1 drift, 2 cannot tell."""
+    root = root.resolve()
+    if write:
+        try:
+            changed = readme.write(root)
+        except readme.CannotTellError as exc:
+            typer.echo(f"unknown readme-current: {exc}")
+            raise typer.Exit(2) from exc
+        except readme.ReadmeError as exc:
+            typer.echo(f"fail readme-current: {exc}")
+            raise typer.Exit(1) from exc
+        typer.echo("wrote README.md" if changed else "unchanged README.md")
+        raise typer.Exit(0)
+    result = readme.check(root)
+    typer.echo(result.line())
+    raise typer.Exit(exit_code([result]))
+
+
 @app.command("quality")
 def quality_cmd(
     *,
@@ -353,8 +379,9 @@ COMMANDS
       Run all checks, or one: {checks}.
       --fix writes the safe fixes of the checks that run, then checks; --diff prints them as a patch on stdout
       and writes nothing (the report goes to stderr). Safe means only derived text changes: marked
-      `generated:` blocks (contracts), the masthead block behind `uses` badges (claims), the index of
-      docs/quality.md (quality) and README.registry.md (registry). Everything else is only reported.
+      `generated:` blocks (contracts), the masthead block behind `uses` badges (claims), the readme blocks
+      (readme-current), the index of docs/quality.md (quality) and README.registry.md (registry). Everything
+      else is only reported.
       --skip leaves a check out (repeatable): it prints "skip" and does not change the exit code.
       Default: "<status> <check>: <message>" per check, status ok | fail | unknown | n-a (nothing to
       check: not a pass), then "summary: N ok, N fail, N unknown, N n-a, N not run".
@@ -368,6 +395,10 @@ COMMANDS
       of dossier.yaml (exit 1 on drift); --write rewrites it. Fields: logo, logo_dark, logo_animated, alt,
       height, tagline, repo, registry (pypi|crates|npm:<name>), badges (ci, version, license),
       uses (static "uses X" badges, only for checkers the repo runs), links [{{text, url}}], needs.
+  dossier readme [--root DIR] [--write]
+      Check that the README blocks named in the `readme:` section of dossier.yaml match the repo (exit 1 on
+      drift); --write rewrites them. blocks: badges, install, commands, docs, features; repo, docs_url.
+      Each block sits between `<!-- dossier:readme-NAME:start -->` and `<!-- dossier:readme-NAME:end -->`.
   dossier quality [--root DIR] [--write]
       Check docs/quality.md (opt-in: the page, a dossier.yaml part listing it, or `Conformance:
       quality-requirements` in AGENTS.md): one yaml block per `## QA-n`, resolving measures, checks and links,

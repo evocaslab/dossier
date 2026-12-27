@@ -86,6 +86,18 @@ class Masthead:
     needs: bool = False
 
 
+README_BLOCKS = ("badges", "install", "commands", "docs", "features")
+
+
+@dataclass(frozen=True)
+class Readme:
+    """The optional `readme:` section: which README blocks `dossier readme` writes."""
+
+    blocks: tuple[str, ...]
+    repo: str = ""
+    docs_url: str = ""
+
+
 @dataclass(frozen=True)
 class Drift:
     """The optional `drift:` section: commit threshold for `dossier check drift`."""
@@ -103,6 +115,7 @@ class Dossier:
     boundaries: tuple[str, ...] = ()
     masthead: Masthead | None = None
     drift: Drift | None = None
+    readme: Readme | None = None
     profile: str = "public"
     version: str = ""
 
@@ -295,6 +308,28 @@ def _parse_masthead(raw: object) -> Masthead | None:
     )
 
 
+def _parse_readme(raw: object, masthead: Masthead | None) -> Readme | None:
+    if raw is None:
+        return None
+    mapping = as_map(raw)
+    if mapping is None:
+        msg = "`readme` must be a mapping with `blocks`"
+        raise ConfigError(msg)
+    blocks = as_list(mapping.get("blocks"))
+    if not blocks or not all(isinstance(b, str) and b in README_BLOCKS for b in blocks):
+        msg = f"readme `blocks` must be a non-empty list from: {', '.join(README_BLOCKS)}"
+        raise ConfigError(msg)
+    repo = mapping.get("repo", masthead.repo if masthead else "")
+    docs_url = mapping.get("docs_url", "")
+    if not isinstance(repo, str) or not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        msg = "readme needs `repo: <owner>/<name>` (or `masthead.repo`)"
+        raise ConfigError(msg)
+    if not isinstance(docs_url, str) or (docs_url and not re.fullmatch(r"https://[^\s()<>]+", docs_url)):
+        msg = "readme `docs_url` must be an https URL"
+        raise ConfigError(msg)
+    return Readme(tuple(dict.fromkeys(str(b) for b in blocks)), repo, docs_url)
+
+
 def _parse_version(data: dict[object, object]) -> str:
     version = data.get("version", "")
     if version not in ("", TAG_VERSION):
@@ -342,6 +377,7 @@ def load(root: Path) -> Dossier:
     if unknown:
         msg = f"unknown part(s): {', '.join(unknown)} (known: {', '.join(known)})"
         raise ConfigError(msg)
+    masthead = _parse_masthead(data.get("masthead"))
     return Dossier(
         kind=kind,
         profile=profile,
@@ -349,6 +385,7 @@ def load(root: Path) -> Dossier:
         parts={str(n): _parse_part(str(n), r) for n, r in raw_parts.items()},
         generated=_parse_generated(data.get("generated")),
         boundaries=_parse_boundaries(data.get("boundaries")),
-        masthead=_parse_masthead(data.get("masthead")),
+        masthead=masthead,
+        readme=_parse_readme(data.get("readme"), masthead),
         drift=_parse_drift(data.get("drift")),
     )

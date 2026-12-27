@@ -193,7 +193,7 @@ def _generated(root: Path, entries: tuple[config.Generated, ...]) -> tuple[list[
     return problems, unknowns
 
 
-def _span(lines: list[str], name: str) -> tuple[int, int] | None:
+def span(lines: list[str], name: str) -> tuple[int, int] | None:
     """Line numbers of the two markers of `name`; None unless there is one start, then one end."""
     marker = re.compile(rf"<!-- dossier:{re.escape(name)}:(start|end)\b.*-->")
     found = [(m.group(1), i) for i, ln in enumerate(lines) if (m := marker.fullmatch(ln.strip()))]
@@ -205,8 +205,8 @@ def _span(lines: list[str], name: str) -> tuple[int, int] | None:
 def _block(text: str, name: str) -> str | None:
     """Return the lines between the markers of `name`; None without a proper pair of markers."""
     lines = text.splitlines()
-    span = _span(lines, name)
-    return None if span is None else "\n".join(lines[span[0] + 1 : span[1]])
+    found = span(lines, name)
+    return None if found is None else "\n".join(lines[found[0] + 1 : found[1]])
 
 
 def with_block(text: str, name: str, rendered: str) -> str:
@@ -216,16 +216,16 @@ def with_block(text: str, name: str, rendered: str) -> str:
     the output is empty or would itself break the markers: a fix never blanks or unbalances a block.
     """
     lines = text.splitlines(keepends=True)
-    span = _span(lines, name)
+    found = span(lines, name)
     body = rendered.strip("\n")
     old = _block(text, name)
-    if span is None or old is None or not body.strip() or old.strip("\n") == body:
+    if found is None or old is None or not body.strip() or old.strip("\n") == body:
         return text
-    inner = lines[span[0] + 1 : span[1]]
+    inner = lines[found[0] + 1 : found[1]]
     filled = [i for i, ln in enumerate(inner) if ln.strip()]
     before = filled[0] if filled else 1
     after = len(inner) - filled[-1] - 1 if filled else 1
-    new = "".join([*lines[: span[0] + 1], "\n" * before, f"{body}\n", "\n" * after, *lines[span[1] :]])
+    new = "".join([*lines[: found[0] + 1], "\n" * before, f"{body}\n", "\n" * after, *lines[found[1] :]])
     written = _block(new, name)
     return new if written is not None and written.strip("\n") == body else text
 
