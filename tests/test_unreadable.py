@@ -34,11 +34,16 @@ def test_a_missing_config_says_how_to_write_one(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("flag", ["--diff", "--fix"])
 def test_a_readme_that_is_not_utf8_gets_no_fix_and_no_traceback(tmp_path: Path, flag: str) -> None:
-    _ = (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname = "x"\nversion = "1.0.0"\nreadme = "README.registry.md"\n'
-        '[project.urls]\nRepository = "https://github.com/acme/demo"\n',
-        encoding="utf-8",
-    )
+    manifest = """\
+[project]
+name = "x"
+version = "1.0.0"
+readme = "README.registry.md"
+
+[project.urls]
+Repository = "https://github.com/acme/demo"
+"""
+    _ = (tmp_path / "pyproject.toml").write_text(manifest, encoding="utf-8")
     _ = (tmp_path / "README.md").write_bytes(b"# caf\xe9\n")
 
     done = runner.invoke(app, ["check", "--root", str(tmp_path), flag])
