@@ -43,9 +43,13 @@ Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGEL
 
 ## Install
 
+<!-- dossier:readme-install:start -->
+
 ```bash
 uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.6.0"
 ```
+
+<!-- dossier:readme-install:end -->
 
 ## Use
 
@@ -77,6 +81,7 @@ The commands (this block is printed by the CLI and checked by [`generated:`](htt
 dossier check [NAME] [--root DIR] [--skip CHECK]... [--fix | --diff] [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
+dossier readme [--root DIR] [--write]
 dossier quality [--root DIR] [--write]
 dossier quickstart [--root DIR]
 dossier registry [--root DIR] [--write] [--live]

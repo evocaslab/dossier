@@ -20,6 +20,8 @@ and command that prove it. Status: `built` (every line names a test that exists)
 | US-9 | keep a generated block inside a page current | maintainer | built |
 | US-10 | check a private repo against a smaller set | maintainer | built |
 | US-11 | repair derived text without a hand edit | maintainer | built |
+| US-12 | keep README blocks in step with the repo | maintainer | built |
+| US-13 | never publish a feature that is not built | maintainer | built |
 
 ## US-1: see which dossier parts fail
 
@@ -264,6 +266,32 @@ accept:
     test: test_skipped_and_unselected_checks_are_never_fixed
 proof:
   cmd: uv run pytest -q tests/test_fix.py
+```
+
+## US-12: keep README blocks in step with the repo
+
+```yaml
+id: US-12
+actor: maintainer
+goal: keep README blocks in step with the repo
+status: built
+accept:
+  - gwt: Given a README with the install markers, when `dossier readme --write` runs, then the block names the package and version
+    test: test_install_names_package_and_version
+  - gwt: Given a stale block, when `dossier readme` runs and then writes, then it fails first and `--fix` has nothing left
+    test: test_fix_and_command_write_the_blocks
+```
+
+## US-13: never publish a feature that is not built
+
+```yaml
+id: US-13
+actor: maintainer
+goal: never publish a feature that is not built
+status: built
+accept:
+  - gwt: Given features that are not public, not built or resting on a partial story, when the block is written, then none of them appears
+    test: test_features_block_shows_only_public_built_features
 ```
 
 ## Retired

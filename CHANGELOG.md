@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **Generated README blocks**: `dossier readme [--write]` and the check `readme-current` keep badges, install lines,
+  `just` commands, doc links and public features in step with the repo, opted in with `readme:` in `dossier.yaml`.
+- **New check `features`** (stricter for a repo that has `docs/features.yaml`): a `built` feature that names a story
+  that is not `built`, or a malformed entry, fails.
 - **`check drift` is faster on a large repo**: it reads the history once for all pages, and only below the folders
   their `rests_on:` paths can match.
 - Fixed: `check drift` counts a file moved out of the watched paths, and sees paths with non-ASCII letters. A page may

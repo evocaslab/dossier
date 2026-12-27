@@ -148,6 +148,22 @@ def _index_ids(lines: list[str]) -> set[str]:
     return ids
 
 
+def statuses(root: Path) -> dict[str, str] | None:
+    """Story ids and their status ("" when the block does not give one); None without the page."""
+    page = root / PAGE
+    if not page.is_file():
+        return None
+    found: dict[str, str] = {}
+    for sid, lines in _split(page.read_text(encoding="utf-8"))[0].items():
+        blocks = yaml_blocks(lines)
+        try:
+            data = as_map(parse_yaml(blocks[0])) if len(blocks) == 1 else None
+        except yaml.YAMLError:
+            data = None
+        found[sid] = "" if data is None else str(data.get("status", ""))
+    return found
+
+
 def check(root: Path) -> Result:
     """`docs/user-stories.md` has one valid keyed block per entry, an exact Index, and no reused id."""
     page = root / PAGE
