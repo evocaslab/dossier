@@ -1,6 +1,7 @@
 """Helpers shared by the checks: results, Markdown fences and headings, front matter, dates."""
 
 import datetime as dt
+import os
 import re
 import shutil
 from pathlib import Path
@@ -34,6 +35,19 @@ def link_targets(line: str) -> list[str]:
 def which(root: Path, command: str) -> str | None:
     """`shutil.which` for a command run in `root`: one with a folder in it is looked up there."""
     return shutil.which(str(root.resolve() / command) if "/" in command else command)
+
+
+class UnsafeTargetError(ValueError):
+    """A file to write is not a file of the repo."""
+
+
+def writable(root: Path, path: Path) -> None:
+    """Refuse `path` when its links lead out of `root` or into `.git`; a link inside the repo is fine."""
+    base = Path(os.path.realpath(root))
+    real = Path(os.path.realpath(path))
+    if not real.is_relative_to(base) or ".git" in (part.lower() for part in real.relative_to(base).parts):
+        msg = f"{rel(root, path)} leads out of the repo or into .git; not written"
+        raise UnsafeTargetError(msg)
 
 
 def ok(check: str, message: str) -> Result:

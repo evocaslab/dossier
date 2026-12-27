@@ -34,6 +34,7 @@ from dossier.util import (
     sections,
     today,
     unknown,
+    writable,
     yaml_blocks,
 )
 
@@ -395,6 +396,7 @@ def write(root: Path) -> bool:
         raise ValueError(msg)
     new = _indexed(text, span)
     if new != text:
+        writable(root, page)
         _ = page.write_text(new, encoding="utf-8")
     return new != text
 

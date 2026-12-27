@@ -7,7 +7,7 @@ from string import Template
 
 from dossier import config
 from dossier.contracts import declared_version
-from dossier.util import today
+from dossier.util import today, writable
 
 DEFAULT_VERSION = "0.1.0"
 
@@ -44,6 +44,9 @@ def write(
         "id": decision_id(slug),
         "version": found[0] if found else DEFAULT_VERSION,
     }
+    # every target first, so that a refused one leaves nothing half written
+    for _, dest in PARTS[part]:
+        writable(root, root / dest.format(id=values["id"]))
     out: list[Written] = []
     for template, dest in PARTS[part]:
         target = root / dest.format(id=values["id"])

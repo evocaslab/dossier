@@ -4,6 +4,7 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- Fixed: the commands that write check where the target file is before they write it.
 - Fixed: `quality --write` and `check --fix` put the index between the marker lines, not inside a sentence or code
   block that only mentions the markers.
 - Fixed: `contracts` and `boundaries` look up a command such as `./scripts/gen.sh` in the checked repo, also when

@@ -17,6 +17,7 @@ from dossier.quality import PAGE as QUALITY_PAGE
 from dossier.quality import check as check_quality
 from dossier.quality import write as write_quality
 from dossier.quickstart import run as run_quickstart
+from dossier.util import UnsafeTargetError
 
 JSON_SCHEMA_VERSION = 1
 SKIP_REASON = "not run (--skip)"
@@ -227,7 +228,10 @@ def new(  # noqa: PLR0913 (one keyword per CLI option)
     if part not in scaffold.PARTS:
         msg = f"unknown part '{part}'; choose from {', '.join(scaffold.PARTS)}"
         raise typer.BadParameter(msg, param_hint="PART")
-    results = scaffold.write(part, root, slug=slug, force=force, dry_run=dry_run)
+    try:
+        results = scaffold.write(part, root, slug=slug, force=force, dry_run=dry_run)
+    except UnsafeTargetError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--root") from exc
     code = 0 if all(r.written for r in results) else 1
     done = "would write" if dry_run else "wrote"
     if as_json:

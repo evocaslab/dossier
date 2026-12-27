@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 from dossier import config
 from dossier.model import Result, as_list, as_map, dig
-from dossier.util import FENCE, fail, not_applicable, ok, rel, unknown
+from dossier.util import FENCE, UnsafeTargetError, fail, not_applicable, ok, rel, unknown, writable
 
 NAME = "registry"
 SOURCE = "README.md"
@@ -233,6 +233,11 @@ def copies(
     for copy, built_from in wanted.items():
         name = rel(root, copy)
         source = copy.with_name(SOURCE)
+        try:
+            writable(root, copy)
+        except UnsafeTargetError as exc:
+            problems.append(str(exc))
+            continue
         if not source.is_file():
             problems.append(f"{name}: no {SOURCE} beside it")
         elif len(built_from) > 1:
