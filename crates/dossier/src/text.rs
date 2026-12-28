@@ -252,6 +252,32 @@ pub fn sections(text: &str, level: usize) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Contents of fenced ```` ```yaml ```` blocks in `lines`.
+#[must_use]
+pub fn yaml_blocks(lines: &[&str]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut inside = false;
+    let mut is_yaml = false;
+    let mut current: Vec<&str> = Vec::new();
+    for &line in lines {
+        if is_fence(line) {
+            if !inside {
+                let lang = py::strip(py::strip(line).trim_start_matches(['`', '~']));
+                is_yaml = matches!(lang, "yaml" | "yml");
+                current.clear();
+            } else if is_yaml {
+                out.push(current.join("\n"));
+            }
+            inside = !inside;
+            continue;
+        }
+        if inside {
+            current.push(line);
+        }
+    }
+    out
+}
+
 /// `path` relative to `root`, for messages.
 #[must_use]
 pub fn rel(root: &Path, path: &Path) -> String {

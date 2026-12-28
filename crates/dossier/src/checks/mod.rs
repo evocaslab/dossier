@@ -5,6 +5,9 @@
 mod boundaries;
 mod decisions;
 mod dossier;
+mod features;
+mod freshness;
+mod front_door;
 mod reachable;
 
 use std::path::Path;
@@ -18,16 +21,16 @@ pub type Check = fn(&Path) -> Result<CheckResult>;
 
 /// Every check of the tool, in the order it runs, with its function when it is ported.
 pub const CHECKS: [(&str, Option<Check>); 17] = [
-    ("front-door", None),
+    ("front-door", Some(front_door::check)),
     ("links", None),
     ("dossier", Some(|root| Ok(dossier::check(root)))),
     ("reachable", Some(|root| Ok(reachable::check(root)))),
     ("decisions", Some(decisions::check)),
     ("stories", None),
-    ("features", None),
+    ("features", Some(|root| Ok(features::check(root)))),
     ("placeholders", None),
     ("quality", None),
-    ("freshness", None),
+    ("freshness", Some(freshness::check)),
     ("drift", None),
     ("contracts", None),
     ("boundaries", Some(boundaries::check)),
