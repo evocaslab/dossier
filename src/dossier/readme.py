@@ -49,9 +49,11 @@ def _manifest(path: Path) -> dict[str, object]:
 def _badges(root: Path, _doc: config.Dossier, cfg: config.Readme) -> str:
     base = f"https://github.com/{cfg.repo}"
     out: list[str] = []
-    if (root / ".github/workflows/ci.yml").is_file():
-        ci = f"{base}/actions/workflows/ci.yml"
-        out.append(f"[![CI]({ci}/badge.svg)]({ci})")
+    for workflow in ("ci.yml", "check.yml"):
+        if (root / ".github/workflows" / workflow).is_file():
+            ci = f"{base}/actions/workflows/{workflow}"
+            out.append(f"[![CI]({ci}/badge.svg)]({ci})")
+            break
     shields = "https://img.shields.io"
     out.append(f"[![Release]({shields}/github/v/release/{cfg.repo})]({base}/releases/latest)")
     out.append(f"[![License]({shields}/github/license/{cfg.repo})]({base}/blob/HEAD/LICENSE)")
@@ -77,6 +79,9 @@ def _badges(root: Path, _doc: config.Dossier, cfg: config.Readme) -> str:
 def _version(root: Path) -> str:
     try:
         found = contracts.declared_version(root)
+        # `0.0.0-dev` says the releases are only tags: no such tag exists
+        if found is not None and found[0].startswith("0.0.0"):
+            found = contracts.tag_version(root)
     except (OSError, ValueError) as exc:
         msg = f"cannot read a version manifest: {exc}"
         raise CannotTellError(msg) from exc
@@ -86,11 +91,40 @@ def _version(root: Path) -> str:
     return found[0]
 
 
+def _member_package(root: Path, cargo: dict[str, object], repo: str) -> str | None:
+    """Pick the package a workspace without a root package is installed by.
+
+    The member named after the repo (with or without the owner's prefix), else the only publishable one.
+    """
+    names: list[str] = []
+    for pattern in as_list(dig(cargo, "workspace", "members")) or []:
+        if not isinstance(pattern, str) or Path(pattern).is_absolute() or ".." in Path(pattern).parts:
+            continue
+        for folder in sorted(root.glob(pattern)):
+            package = as_map(_manifest(folder / "Cargo.toml").get("package")) or {}
+            name = package.get("name")
+            if isinstance(name, str) and package.get("publish") not in (False, []):
+                names.append(name)
+    owner, _, short = repo.partition("/")
+    named = [n for n in names if n in {short, f"{owner}-{short}"}]
+    if named:
+        return named[0]
+    return names[0] if len(names) == 1 else None
+
+
 def _install(root: Path, doc: config.Dossier, cfg: config.Readme) -> str:
     url = f"https://github.com/{cfg.repo}"
     cargo = _manifest(root / "Cargo.toml")
     python = dig(_manifest(root / "pyproject.toml"), "project", "name")
-    rust = dig(cargo, "package", "name")
+    rust = dig(cargo, "package", "name") or _member_package(root, cargo, cfg.repo)
+    package_json = root / "package.json"
+    node = None
+    if package_json.is_file():
+        try:
+            node = dig(parse_json(package_json.read_text(encoding="utf-8")), "name")
+        except (OSError, ValueError) as exc:
+            msg = f"cannot read package.json: {exc}"
+            raise CannotTellError(msg) from exc
     tag = f"v{_version(root)}"
     if isinstance(python, str):
         verb = "uv tool install" if doc.kind == "cli" else "uv add"
@@ -102,7 +136,13 @@ def _install(root: Path, doc: config.Dossier, cfg: config.Readme) -> str:
         key = rust.removeprefix(f"{cfg.repo.split('/')[0]}-")
         rename = f'package = "{rust}", ' if key != rust else ""
         return f'```toml\n[dependencies]\n{key} = {{ {rename}git = "{url}", tag = "{tag}" }}\n```'
-    msg = "install: needs a package name in pyproject.toml or Cargo.toml at the root"
+    if isinstance(node, str):
+        verb = "pnpm add -g" if doc.kind == "cli" else "pnpm add"
+        return f"```bash\n{verb} github:{cfg.repo}#{tag}\n```"
+    msg = (
+        "install: needs a package name in pyproject.toml, Cargo.toml (or one workspace member named after "
+        "the repo) or package.json"
+    )
     raise CannotTellError(msg)
 
 

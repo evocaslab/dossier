@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- The README `install` block works for a Cargo workspace (the member named after the repo, else the only publishable
+  one) and for a `package.json` package (`pnpm add github:<repo>#vX.Y.Z`). A `0.0.0` version takes the latest release
+  tag.
+- The README `badges` block shows the CI badge of `check.yml` when there is no `ci.yml`.
 - Fixed: `check` no longer stops with a traceback at a file that is not UTF-8 or cannot be read. That check is
   `unknown` and names the file; the others still run.
 - A repo without `dossier.yaml` is told the command that writes one.

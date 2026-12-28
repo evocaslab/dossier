@@ -1,4 +1,6 @@
+import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -56,6 +58,54 @@ def test_install_names_package_and_version(tmp_path: Path, kind: str, name: str,
     table = "project" if name == "pyproject.toml" else "package"
     _put(tmp_path, name, f'[{table}]\nname = "acme-tool"\nversion = "1.2.3"\n')
     assert line in _written(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("members", "installed"),
+    [
+        ({"tool-core": "", "tool": ""}, "acme/tool --tag v1.2.3 tool"),
+        ({"acme-tool-core": "", "acme-tool": ""}, "acme/tool --tag v1.2.3 acme-tool"),
+        ({"other": "", "xtask": "publish = false\n"}, "acme/tool --tag v1.2.3 other"),
+        ({"one": "", "two": ""}, None),
+    ],
+)
+def test_install_of_a_cargo_workspace_picks_one_member(
+    tmp_path: Path, members: dict[str, str], installed: str | None
+) -> None:
+    _repo(tmp_path, "install")
+    workspace = '[workspace]\nmembers = ["crates/*"]\n'
+    _put(tmp_path, "Cargo.toml", f'{workspace}[workspace.package]\nversion = "1.2.3"\n')
+    for name, extra in members.items():
+        _put(tmp_path, f"crates/{name}/Cargo.toml", f'[package]\nname = "{name}"\n{extra}')
+    if installed is None:
+        assert readme.check(tmp_path).status is Status.UNKNOWN
+    else:
+        assert f"cargo install --git https://github.com/{installed}\n" in _written(tmp_path)
+
+
+def test_install_of_a_node_library_uses_the_github_tag(tmp_path: Path) -> None:
+    _repo(tmp_path, "install", kind="library")
+    _put(tmp_path, "package.json", '{"name": "@acme/tool", "version": "1.2.3", "private": true}')
+    assert "pnpm add github:acme/tool#v1.2.3" in _written(tmp_path)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_install_takes_the_release_tag_over_a_dev_version(tmp_path: Path) -> None:
+    _repo(tmp_path, "install")
+    _put(tmp_path, "Cargo.toml", '[package]\nname = "tool"\nversion = "0.0.0-dev"\n')
+    git = shutil.which("git")
+    assert git
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    for args in (["init", "-q"], ["add", "."], [*identity, "commit", "-qm", "c"], ["tag", "v0.4.0"]):
+        _ = subprocess.run([git, *args], cwd=tmp_path, env=env, check=True)  # noqa: S603
+    assert "--tag v0.4.0 tool" in _written(tmp_path)
+
+
+def test_the_ci_badge_follows_check_yml_too(tmp_path: Path) -> None:
+    _repo(tmp_path, "badges")
+    _put(tmp_path, ".github/workflows/check.yml", "on: push\n")
+    assert "actions/workflows/check.yml/badge.svg" in _written(tmp_path)
 
 
 def test_badges_and_docs_follow_the_files(tmp_path: Path) -> None:
