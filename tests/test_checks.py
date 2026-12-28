@@ -1,4 +1,6 @@
+import datetime as dt
 import re
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -49,9 +51,24 @@ def _rows(value: object) -> list[dict[str, object]]:
 FIXTURE_CHECKS = sorted(n for n in CHECKS if n != "drift")
 
 
+def _dated_today(name: str, folder: Path, work: Path) -> Path:
+    """Return `folder`; for `freshness`, a copy dated today, so the fixture's dates never age out.
+
+    The checked tool is a subprocess: its clock cannot be pinned from here.
+    """
+    if name != "freshness":
+        return folder
+    copy = shutil.copytree(folder, work / "repo")
+    today = dt.datetime.now(dt.UTC).astimezone().date().isoformat()
+    for page in copy.rglob("*.md"):
+        text = page.read_text(encoding="utf-8")
+        _ = page.write_text(re.sub(r"\d{4}-\d{2}-\d{2}", today, text), encoding="utf-8")
+    return copy
+
+
 @pytest.mark.parametrize("name", FIXTURE_CHECKS)
-def test_pass_fixture_is_ok(name: str) -> None:
-    assert check_one(name, FIXTURES / name / "pass")[0] == "ok"
+def test_pass_fixture_is_ok(name: str, tmp_path: Path) -> None:
+    assert check_one(name, _dated_today(name, FIXTURES / name / "pass", tmp_path))[0] == "ok"
 
 
 @pytest.mark.parametrize("name", FIXTURE_CHECKS)
