@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- **Strict `stories` YAML parsing:** `dossier check stories` now parses each story's fenced `yaml` block strictly
+  (allowed keys `schema`, `id`, `actor`, `goal`, `why`, `status`, `accept` (`gwt`, `test`), `proof` (`cmd`, `screen`);
+  `schema` is integer `1`, scalar fields are strings, `accept` is a list of mappings, `proof` is a mapping). Unknown
+  keys (`stories.key-unknown`) and wrong types (`stories.wrong-type`) now fail and name `docs/user-stories.md:LINE:COL`,
+  which can fail a repo that passed before.
+
 ## 0.9.0 - 2026-12-28
 
 - **Rust binary:** the `dossier` CLI is now the compiled Rust binary (`crates/dossier/`), with the same output,

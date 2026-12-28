@@ -138,6 +138,31 @@ def test_stories_skipped_or_ignored_test_fails_with_name(name: str, text: str, t
     assert "test skipped_one is skipped or ignored" in msg
 
 
+def test_stories_unknown_key_and_wrong_type_name_position(tmp_path: Path) -> None:
+    page = tmp_path / "docs" / "user-stories.md"
+    page.parent.mkdir(parents=True)
+    head = "# S\n\n## Index\n\n| Id | Goal |\n| --- | --- |\n| US-1 | g |\n\n## US-1: g\n\n"
+    _ = page.write_text(
+        head
+        + "  ```yaml\n  schema: 1\n  id: US-1\n  actor: user\n  goal: g\n  status: planned\n  extra: 1\n"
+        + "  accept:\n    - gwt: Given a, when b, then c.\n  ```\n",
+        encoding="utf-8",
+    )
+    status, msg, _ = check_one("stories", tmp_path)
+    assert status == "fail", msg
+    assert "docs/user-stories.md:17:3" in msg
+
+    _ = page.write_text(
+        head
+        + '```yaml\nschema: "1"\nid: US-1\nactor: user\ngoal: g\nstatus: planned\n'
+        + "accept:\n  - gwt: Given a, when b, then c.\n```\n",
+        encoding="utf-8",
+    )
+    status, msg, _ = check_one("stories", tmp_path)
+    assert status == "fail", msg
+    assert "docs/user-stories.md:12:9" in msg
+
+
 def test_freshness_fail_names_age_and_future() -> None:
     msg = _msg("freshness")
     assert "days old" in msg
