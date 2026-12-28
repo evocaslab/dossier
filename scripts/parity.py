@@ -1,8 +1,8 @@
 """Run the Python and the Rust `dossier` on the corpus and compare them byte for byte.
 
 Corpus: every `tests/fixtures/*/{pass,fail}` folder and this repo, each with every ported check, in the plain,
-`--json` and `--format check-result` outputs. Exit code and stdout must be equal. A check is ported when
-`PORTED` names it; a new port adds its name here.
+`--json` and `--format check-result` outputs, plus every ported command (`agent-help`, `masthead`, `readme`,
+`quality`, `quickstart`, `registry`, `new`). Exit code, stdout and written files must be equal.
 
 Usage: `uv run python scripts/parity.py <path to the Rust binary>`.
 """
@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +36,18 @@ PORTED = (
 )
 FORMATS: tuple[tuple[str, ...], ...] = ((), ("--json",), ("--format", "check-result"))
 FIX_FLAGS: tuple[str, ...] = ("--diff", "--fix")
+CHECK_COMMANDS: tuple[str, ...] = ("masthead", "readme", "quality", "registry")
+WRITE_COMMANDS: tuple[str, ...] = ("masthead", "readme", "quality", "registry")
+NEW_PARTS: tuple[str, ...] = (
+    "dossier",
+    "purpose",
+    "reasoning",
+    "design",
+    "contract",
+    "trust",
+    "help",
+    "agents",
+)
 TIMEOUT_S = 600
 
 
@@ -60,13 +73,83 @@ def snapshot(root: Path) -> dict[str, bytes]:
 
 
 def run_on_copy(
-    tool: list[str], folder: Path, flag: str, work: Path
-) -> tuple[int, bytes, bytes, dict[str, bytes]]:
-    """Run `check --root <copy> <flag>` on a throwaway copy of `folder` and return output plus files."""
+    tool: list[str], args: list[str], work: Path, folder: Path | None = None
+) -> tuple[int, bytes, dict[str, bytes]]:
+    """Run `<tool> *args` against a throwaway copy of `folder` (or empty dir) and return output plus files."""
     target = work / "repo"
-    _ = shutil.copytree(folder, target, symlinks=True)
-    code, out, err = run([*tool, "check", "--root", str(target), flag])
-    return code, out, err, snapshot(target)
+    if folder is not None:
+        _ = shutil.copytree(folder, target, symlinks=True)
+    else:
+        target.mkdir(parents=True, exist_ok=True)
+    code, out, _ = run([*tool, *args, "--root", str(target)])
+    return code, out, snapshot(target)
+
+
+@dataclass
+class Suite:
+    """Accumulator of parity checks between Python and Rust."""
+
+    python: list[str]
+    rust: list[str]
+    cases: int = 0
+    differing: list[str] = field(default_factory=list)
+
+    def pair(self, args: list[str], where: str) -> None:
+        """Compare stdout and exit code of one command invocation."""
+        self.cases += 1
+        expected = run([*self.python, *args])[:2]
+        actual = run([*self.rust, *args])[:2]
+        if expected != actual:
+            self.differing.append(f"{where}\n  python: {expected!r}\n  rust:   {actual!r}")
+
+    def copy(self, args: list[str], where: str, folder: Path | None = None) -> None:
+        """Compare exit code, stdout and resulting files on a throwaway copy."""
+        self.cases += 1
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "work"
+            expected = run_on_copy(self.python, args, work, folder)
+            shutil.rmtree(work)
+            actual = run_on_copy(self.rust, args, work, folder)
+        if expected != actual:
+            self.differing.append(f"{where}\n  python: {expected[:2]!r}\n  rust:   {actual[:2]!r}")
+
+
+def check_corpus(suite: Suite) -> None:
+    """Run read-only check commands on the corpus and quickstart on fixtures."""
+    for folder in corpus():
+        rel = folder.relative_to(ROOT)
+        for name in PORTED:
+            for output in FORMATS:
+                args = ["check", name, "--root", str(folder), *output]
+                suite.pair(args, f"{name} {' '.join(output)} on {rel}")
+        for cmd in CHECK_COMMANDS:
+            suite.pair([cmd, "--root", str(folder)], f"{cmd} on {rel}")
+    for folder in fixtures():
+        rel = folder.relative_to(ROOT)
+        suite.pair(["quickstart", "--root", str(folder)], f"quickstart on {rel}")
+
+
+def check_writes(suite: Suite) -> None:
+    """Run mutating fix and write commands on throwaway copies of fixtures."""
+    for folder in fixtures():
+        rel = folder.relative_to(ROOT)
+        for flag in FIX_FLAGS:
+            suite.copy(["check", flag], f"check {flag} on {rel}", folder)
+        for cmd in WRITE_COMMANDS:
+            suite.copy([cmd, "--write"], f"{cmd} --write on {rel}", folder)
+
+
+def check_new(suite: Suite) -> None:
+    """Run `dossier new` across parts and flags on empty and populated directories."""
+    for part in NEW_PARTS:
+        for extra in ([], ["--dry-run"], ["--json"]):
+            args = ["new", part, *extra]
+            suite.copy(args, f"{' '.join(args)} on empty")
+    suite.copy(["new", "reasoning", "--slug", "custom-slug"], "new reasoning --slug custom-slug on empty")
+    existing = ROOT / "tests" / "fixtures" / "dossier" / "pass"
+    for extra in ([], ["--json"], ["--force"], ["--dry-run"], ["--dry-run", "--force", "--json"]):
+        args = ["new", "dossier", *extra]
+        suite.copy(args, f"{' '.join(args)} on dossier/pass", existing)
 
 
 def main() -> int:
@@ -74,32 +157,16 @@ def main() -> int:
     if len(sys.argv) != 2:  # noqa: PLR2004 (the program and the binary)
         _ = sys.stderr.write("usage: parity.py <rust binary>\n")
         return 2
-    rust = str(Path(sys.argv[1]).resolve())
-    python = [sys.executable, "-m", "dossier"]
-    cases = 0
-    differing: list[str] = []
-    for folder in corpus():
-        for name in PORTED:
-            for output in FORMATS:
-                args = ["check", name, "--root", str(folder), *output]
-                cases += 1
-                expected, actual = run([*python, *args])[:2], run([rust, *args])[:2]
-                if expected != actual:
-                    where = f"{name} {' '.join(output)} on {folder.relative_to(ROOT)}"
-                    differing.append(f"{where}\n  python: {expected!r}\n  rust:   {actual!r}")
-    for folder in fixtures():
-        for flag in FIX_FLAGS:
-            with tempfile.TemporaryDirectory() as tmp:
-                expected = run_on_copy(python, folder, flag, Path(tmp) / "py")
-                actual = run_on_copy([rust], folder, flag, Path(tmp) / "rs")
-            cases += 1
-            if expected != actual:
-                where = f"check {flag} on {folder.relative_to(ROOT)}"
-                differing.append(f"{where}\n  python: {expected[:3]!r}\n  rust:   {actual[:3]!r}")
-    for line in differing:
+    suite = Suite(python=[sys.executable, "-m", "dossier"], rust=[str(Path(sys.argv[1]).resolve())])
+    for args in (["--version"], ["agent-help"], ["agent-help", "--commands"]):
+        suite.pair(args, " ".join(args))
+    check_corpus(suite)
+    check_writes(suite)
+    check_new(suite)
+    for line in suite.differing:
         _ = sys.stdout.write(f"{line}\n")
-    _ = sys.stdout.write(f"parity: {cases - len(differing)}/{cases} cases equal\n")
-    return 1 if differing else 0
+    _ = sys.stdout.write(f"parity: {suite.cases - len(suite.differing)}/{suite.cases} cases equal\n")
+    return 1 if suite.differing else 0
 
 
 if __name__ == "__main__":
