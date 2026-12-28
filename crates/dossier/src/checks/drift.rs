@@ -436,3 +436,47 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
     }
     Ok(report(&checked, threshold))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_rests_on_front_matter_and_comment_skips_fences() {
+        let text = "---\nrests_on:\n  - src/a.py\n  - src/**/*.py\n---\n# Arch\n<!-- rests_on: pyproject.toml, src/a.py -->\n```markdown\n<!-- rests_on: ignored.py -->\n```\n";
+        assert_eq!(
+            parse_rests_on(text),
+            vec!["src/a.py", "src/**/*.py", "pyproject.toml"]
+        );
+    }
+
+    #[test]
+    fn parse_rests_on_single_string_and_absent() {
+        assert_eq!(
+            parse_rests_on("---\nrests_on: src/app.py\n---\n# A\n"),
+            vec!["src/app.py"]
+        );
+        assert_eq!(
+            parse_rests_on("# No declaration here\n"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn matches_glob_cases() {
+        let cases = [
+            ("src/a.py", "src/**/*.py", true),
+            ("src/pkg/sub/a.py", "src/**/*.py", true),
+            ("src/a.py", "src/*.py", true),
+            ("src/pkg/a.py", "src/*.py", false),
+            ("src/pkg/a.py", "src/", true),
+            ("./src/a.py", "src/a.py", true),
+            ("other/a.py", "src/**", false),
+        ];
+        for (path, pattern, expected) in cases {
+            let matched =
+                glob_to_regex(pattern).is_some_and(|rx| rx.is_match(&normalize_path(path)));
+            assert_eq!(matched, expected, "{path} vs {pattern}");
+        }
+    }
+}

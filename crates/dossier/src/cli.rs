@@ -40,7 +40,7 @@ enum Command {
     Masthead(WriteArgs),
     /// Check (default) or rewrite the generated README blocks. Exit 0 ok, 1 drift, 2 cannot tell.
     Readme(WriteArgs),
-    /// Check (default) docs/quality.md or rewrite its index. Exit 0 ok, 1 a problem, 2 cannot tell.
+    /// Check (default) docs/quality.md or rewrite its index. Exit 0 ok, 1 a problem, 2 cannot check.
     Quality(WriteArgs),
     /// Run the README blocks marked `<!-- dossier:run -->` (CI). Exit 0 ok, 1 failed, 2 cannot tell.
     Quickstart(RootArgs),
@@ -132,7 +132,7 @@ struct CheckArgs {
     #[arg(long, default_value = ".")]
     root: PathBuf,
     /// Machine-readable output.
-    #[arg(long = "json", conflicts_with = "format")]
+    #[arg(long = "json")]
     as_json: bool,
     /// Write check-result/1 JSON Lines.
     #[arg(long, value_enum)]
@@ -182,6 +182,9 @@ fn known(name: &str) -> bool {
 
 /// What is wrong with the arguments, if anything.
 fn usage_problem(args: &CheckArgs) -> Option<String> {
+    if args.as_json && args.format.is_some() {
+        return Some("--format check-result cannot be used with --json".to_owned());
+    }
     let names: Vec<&str> = CHECKS.iter().map(|(name, _)| *name).collect();
     let unknown = |name: &str| format!("unknown check '{name}'; choose from {}", names.join(", "));
     if let Some(name) = args.name.as_deref().filter(|name| !known(name)) {

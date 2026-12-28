@@ -406,3 +406,17 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
         format!("{log_note}; {} generated file(s) current", entries.len()),
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn with_block_refuses_blank_or_breaking_output() {
+        let readme =
+            "# demo\n\n<!-- dossier:cmds:start -->\n\nold commands\n\n<!-- dossier:cmds:end -->\n";
+        for output in ["", "\n\n", "<!-- dossier:cmds:end -->\n"] {
+            assert_eq!(with_block(readme, "cmds", output), readme);
+        }
+    }
+}
