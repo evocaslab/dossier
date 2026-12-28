@@ -77,7 +77,7 @@ def test_needs_line_links_the_needs_page_when_it_exists(tmp_path: Path) -> None:
 def test_check_fails_on_a_block_made_before_the_needs_page_existed(tmp_path: Path) -> None:
     root = _copy("needs", tmp_path)
     readme = root / "README.md"
-    readme.write_text(
+    _ = readme.write_text(
         readme.read_text(encoding="utf-8").replace(" · [all needs](docs/needs.md)", ""), encoding="utf-8"
     )
     assert masthead.check(root).status is Status.FAIL
