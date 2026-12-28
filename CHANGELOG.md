@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **`dossier check stories --results FILE`:** reads one or more JUnit XML reports (pytest, `cargo nextest`, vitest) and
+  proves that every `built` accept line's `test:` ran and passed. Reports `N of M lines passed` per story and names
+  uncounted lines (`failed`, `skipped`, `absent`). Fails when the story is in `usecases` of a `public: true` feature in
+  `docs/features.yaml`, warns otherwise, and exits 2 (`unknown`) on unreadable or non-XML files.
 - **`dossier index` and `dossier trace`:** `dossier index [--json]` lists story ids (with status and `file:line`),
   retired ids, and feature ids from `docs/user-stories.md` and `docs/features.yaml`. `dossier trace --items FILE
   [--diff BASE..HEAD]` checks a generic JSON list of items (`id`, `affects`, `feature`, `open`) against that index

@@ -163,6 +163,85 @@ def test_stories_unknown_key_and_wrong_type_name_position(tmp_path: Path) -> Non
     assert "docs/user-stories.md:12:9" in msg
 
 
+def test_stories_results_cli_formats_and_usage(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    tests_dir = tmp_path / "tests"
+    docs.mkdir()
+    tests_dir.mkdir()
+    _ = (docs / "user-stories.md").write_text(
+        """# Stories
+
+## Index
+
+| Id | Goal |
+| --- | --- |
+| US-1 | g |
+
+## US-1: g
+
+```yaml
+schema: 1
+id: US-1
+actor: user
+goal: g
+status: built
+accept:
+  - gwt: Given a, when b, then c.
+    test: test_a
+  - gwt: Given d, when e, then f.
+    test: test_b
+  - gwt: Given g, when h, then i.
+    test: test_c
+```
+""",
+        encoding="utf-8",
+    )
+    _ = (tests_dir / "test_x.py").write_text(
+        "def test_a(): pass\ndef test_b(): pass\ndef test_c(): pass\n",
+        encoding="utf-8",
+    )
+    _ = (docs / "features.yaml").write_text(
+        """schema: 1
+features:
+  - id: f.pub
+    name: Pub
+    summary: S
+    status: built
+    public: true
+    usecases: [US-1]
+""",
+        encoding="utf-8",
+    )
+    junit = tmp_path / "junit.xml"
+    _ = junit.write_text(
+        """<testsuites>
+  <testsuite name="p">
+    <testcase name="test_a"/>
+    <testcase name="test_b"><skipped/></testcase>
+  </testsuite>
+</testsuites>""",
+        encoding="utf-8",
+    )
+
+    res_json = run_cli("check", "stories", "--root", str(tmp_path), "--results", str(junit), "--json")
+    assert res_json.exit_code == 1
+    assert "1 of 3" in res_json.stdout
+    assert "test_b: skipped" in res_json.stdout
+    assert "test_c: absent" in res_json.stdout
+
+    res_cr = run_cli(
+        "check", "stories", "--root", str(tmp_path), "--results", str(junit), "--format", "check-result"
+    )
+    assert res_cr.exit_code == 1
+    assert "stories.test-results" in res_cr.stdout
+
+    bad_usage = run_cli("check", "links", "--root", str(tmp_path), "--results", str(junit))
+    assert bad_usage.exit_code == 2
+
+    no_check = run_cli("check", "--root", str(tmp_path), "--results", str(junit))
+    assert no_check.exit_code == 2
+
+
 def test_freshness_fail_names_age_and_future() -> None:
     msg = _msg("freshness")
     assert "days old" in msg

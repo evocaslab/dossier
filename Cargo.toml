@@ -26,6 +26,8 @@ dunce = "1.0.5"
 # Look-behind and back-references of the Python patterns (`LINK`, the registry target pattern).
 fancy-regex = "0.21.0"
 regex = "1.13.1"
+# JUnit XML reports (`dossier check stories --results`).
+roxmltree = "0.21.3"
 # `package.json` version (Python's json.loads).
 serde = { version = "1.0.230", features = ["derive"] }
 serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }

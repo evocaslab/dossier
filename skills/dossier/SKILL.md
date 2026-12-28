@@ -39,3 +39,5 @@ sentence (or restore the file). For something that lives in another repo, say wh
 - Decision records go in `docs/decisions/D-YYMMDD-<slug>.md`; `dossier new reasoning --slug <slug>`.
 - `dossier check [<name>] --json` and `dossier new <part> --json` print JSON with a `schema_version` field (now 1);
   a breaking change bumps it.
+- `dossier check stories --results FILE` reads JUnit XML reports and proves `built` accept lines ran and passed
+  (fails for `public: true` features in `docs/features.yaml`, warns otherwise).
