@@ -4,6 +4,7 @@
   entry: dossier check
   # The hook's own environment has none of the project's tools, so `boundaries` would be `unknown` there.
   args: [--skip, boundaries]
-  language: rust
+  # python, not rust: pip builds the binary with maturin, and `pre-commit` cannot install from a Cargo workspace.
+  language: python
   pass_filenames: false
   always_run: true

@@ -81,7 +81,7 @@ jobs:
           UV_FIND_LINKS: ${{ runner.temp }}/dist
         with:
           mode: check
-      # The hook as a `pre-commit` user gets it (`language: rust`), from another repo.
+      # The hook as a `pre-commit` user gets it (built from source), from another repo.
       - name: The hook builds and runs under pre-commit
         run: |
           repo="$PWD"

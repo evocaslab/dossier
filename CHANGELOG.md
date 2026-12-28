@@ -8,7 +8,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
   exit codes and `--json` / `--format check-result` schemas.
 - **No Python dependencies or import API:** PyPI ships binary wheels (`maturin`, `bindings = "bin"`) and an sdist
   with no runtime Python dependencies; `import dossier` is removed.
-- **Pre-commit hook:** `.pre-commit-hooks.yaml` now uses `language: rust` (same `id`, `entry` and `--skip boundaries`).
+- **Pre-commit hook:** unchanged in use (same `id`, `entry` and `--skip boundaries`), but its install now compiles the
+  binary with `maturin` (Rust is fetched when the machine has none), so the first run is slower.
 - **GitHub Action:** `action.yml` installs the published wheel matching the action checkout's `pyproject.toml` via
   `uv tool run` (an unreleased ref on `main` runs the last released version).
 - **Standalone script:** `standalone/dossier.py` pins `evocaslab-dossier==0.9.0` and delegates to the installed binary.
