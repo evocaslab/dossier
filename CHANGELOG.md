@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
-## Unreleased
+## 0.8.0 - 2026-12-28
 
 - The README `install` block works for a Cargo workspace (the member named after the repo, else the only publishable
   one) and for a `package.json` package (`pnpm add github:<repo>#vX.Y.Z`). A `0.0.0` version takes the latest release
