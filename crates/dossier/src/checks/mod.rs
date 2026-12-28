@@ -1,0 +1,64 @@
+//! The checks. Each takes the repo root and returns one [`CheckResult`]. No network, no LLM.
+//!
+//! A check without a function here is still Python only: the binary says `unknown`, never a pass.
+
+mod boundaries;
+mod decisions;
+mod dossier;
+mod reachable;
+
+use std::path::Path;
+
+use crate::error::{Failure, Result};
+use crate::model::CheckResult;
+use crate::text;
+
+/// A ported check.
+pub type Check = fn(&Path) -> Result<CheckResult>;
+
+/// Every check of the tool, in the order it runs, with its function when it is ported.
+pub const CHECKS: [(&str, Option<Check>); 17] = [
+    ("front-door", None),
+    ("links", None),
+    ("dossier", Some(|root| Ok(dossier::check(root)))),
+    ("reachable", Some(|root| Ok(reachable::check(root)))),
+    ("decisions", Some(decisions::check)),
+    ("stories", None),
+    ("features", None),
+    ("placeholders", None),
+    ("quality", None),
+    ("freshness", None),
+    ("drift", None),
+    ("contracts", None),
+    ("boundaries", Some(boundaries::check)),
+    ("registry", None),
+    ("claims", None),
+    ("readme-current", None),
+    ("agents", None),
+];
+
+/// Run one check; a file it cannot read makes it `unknown`, never a crash that stops the others.
+#[must_use]
+pub fn run(name: &str, check: Option<Check>, root: &Path) -> CheckResult {
+    let Some(check) = check else {
+        return CheckResult::unknown(name, "not ported to Rust yet: use the Python tool");
+    };
+    check(root).unwrap_or_else(|error| {
+        let message = match error {
+            Failure::Utf8 { path, offset } => {
+                format!("{} is not UTF-8 (byte {offset})", text::rel(root, &path))
+            }
+            Failure::Io { path, source } => {
+                let reason = source.to_string();
+                let reason = reason.split(" (os error").next().unwrap_or_default();
+                format!(
+                    "could not read: [Errno {}] {reason}: '{}'",
+                    source.raw_os_error().unwrap_or_default(),
+                    path.display()
+                )
+            }
+            Failure::Crash(message) => format!("could not read: {message}"),
+        };
+        CheckResult::unknown(name, message)
+    })
+}

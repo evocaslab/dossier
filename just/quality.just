@@ -47,7 +47,16 @@ q-actions:
 q-reuse:
     uvx reuse@6.2.0 lint
 
-# The gate: sync, lint, needs, reuse, actions, types, tests, own dossier.
+# The Rust port: format, clippy, tests, then the same output as Python on the corpus (scripts/parity.py).
+[group('quality')]
+q-rust:
+    cargo fmt --all --check
+    cargo clippy --locked --all-targets -- -D warnings
+    cargo test --locked --quiet
+    cargo build --locked --quiet
+    uv run python scripts/parity.py target/debug/dossier
+
+# The gate: sync, lint, needs, reuse, actions, types, tests, own dossier, the Rust port.
 [group('quality')]
 q-check:
     uv sync --quiet
@@ -58,3 +67,4 @@ q-check:
     just q-types
     just q-test
     just q-dossier
+    just q-rust

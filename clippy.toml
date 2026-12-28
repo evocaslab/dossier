@@ -1,0 +1,4 @@
+# Tests may panic: the panic lints of Cargo.toml are for production code.
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
