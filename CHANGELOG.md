@@ -4,6 +4,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **Release:** a version tag now publishes the crate `evocaslab-dossier` to crates.io from `release.yml` (trusted
+  publishing, no stored token); a version already there is skipped.
 - **`dossier check stories --results FILE`:** reads one or more JUnit XML reports (pytest, `cargo nextest`, vitest) and
   proves that every `built` accept line's `test:` ran and passed. Reports `N of M lines passed` per story and names
   uncounted lines (`failed`, `skipped`, `absent`). Fails when the story is in `usecases` of a `public: true` feature in
