@@ -61,22 +61,7 @@ fn drain<R: Read + Send + 'static>(mut stream: R) -> thread::JoinHandle<String> 
 ///
 /// The command could not start (Python raises `OSError` there).
 pub fn run(exe: &Path, args: &[String], cwd: &Path, timeout: Duration) -> Result<Option<Output>> {
-    run_with_options(exe, args, cwd, None, &[], timeout)
-}
-
-/// Run `exe args` in `cwd` with `remove_env` cleared from the child's environment.
-///
-/// # Errors
-///
-/// The command could not start (Python raises `OSError` there).
-pub fn run_without_env(
-    exe: &Path,
-    args: &[String],
-    cwd: &Path,
-    remove_env: &[&str],
-    timeout: Duration,
-) -> Result<Option<Output>> {
-    run_with_options(exe, args, cwd, None, remove_env, timeout)
+    run_with_env(exe, args, cwd, None, &[], timeout)
 }
 
 /// Run `exe args` in `cwd` with optional `stdin` text; `None` when it did not finish within `timeout`.
@@ -91,10 +76,15 @@ pub fn run_with_input(
     input: Option<&str>,
     timeout: Duration,
 ) -> Result<Option<Output>> {
-    run_with_options(exe, args, cwd, input, &[], timeout)
+    run_with_env(exe, args, cwd, input, &[], timeout)
 }
 
-fn run_with_options(
+/// Run `exe args` in `cwd` with `GIT_DIR`/`GIT_WORK_TREE` or other `remove_env` keys cleared.
+///
+/// # Errors
+///
+/// The command could not start (Python raises `OSError` there).
+pub fn run_with_env(
     exe: &Path,
     args: &[String],
     cwd: &Path,
@@ -112,8 +102,8 @@ fn run_with_options(
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    for var in remove_env {
-        cmd.env_remove(var);
+    for key in remove_env {
+        cmd.env_remove(key);
     }
     let mut child = cmd
         .spawn()

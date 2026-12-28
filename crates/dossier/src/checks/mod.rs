@@ -14,7 +14,10 @@ mod freshness;
 mod front_door;
 mod links;
 mod placeholders;
+mod quality;
 mod reachable;
+mod readme_current;
+mod registry;
 mod stories;
 mod testindex;
 
@@ -37,14 +40,14 @@ pub const CHECKS: [(&str, Option<Check>); 17] = [
     ("stories", Some(stories::check)),
     ("features", Some(|root| Ok(features::check(root)))),
     ("placeholders", Some(placeholders::check)),
-    ("quality", None),
+    ("quality", Some(quality::check)),
     ("freshness", Some(freshness::check)),
     ("drift", Some(drift::check)),
     ("contracts", Some(contracts::check)),
     ("boundaries", Some(boundaries::check)),
-    ("registry", None),
+    ("registry", Some(registry::check)),
     ("claims", Some(claims::check)),
-    ("readme-current", None),
+    ("readme-current", Some(readme_current::check)),
     ("agents", Some(agents::check)),
 ];
 

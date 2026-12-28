@@ -438,6 +438,42 @@ pub fn rel(root: &Path, path: &Path) -> String {
         .map_or_else(|_| pyfs::show(path), pyfs::show)
 }
 
+/// Line numbers of the two `<!-- dossier:<name>:start/end -->` markers; `None` unless one start, then one end.
+#[must_use]
+pub fn span(lines: &[&str], name: &str) -> Option<(usize, usize)> {
+    let prefix = format!("<!-- dossier:{name}:");
+    let mut found: Vec<(&str, usize)> = Vec::new();
+    for (index, &line) in lines.iter().enumerate() {
+        let trimmed = py::strip(line);
+        let Some(rest) = trimmed.strip_prefix(&prefix) else {
+            continue;
+        };
+        let Some(body) = rest.strip_suffix("-->") else {
+            continue;
+        };
+        let kind = if body == "start"
+            || body
+                .strip_prefix("start")
+                .is_some_and(|tail| tail.starts_with(py::is_space))
+        {
+            "start"
+        } else if body == "end"
+            || body
+                .strip_prefix("end")
+                .is_some_and(|tail| tail.starts_with(py::is_space))
+        {
+            "end"
+        } else {
+            continue;
+        };
+        found.push((kind, index));
+    }
+    match found.as_slice() {
+        [("start", start), ("end", end)] => Some((*start, *end)),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

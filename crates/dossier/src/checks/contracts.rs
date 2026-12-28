@@ -107,10 +107,11 @@ fn semver_key(version: &str) -> (u64, u64, u64) {
 fn tag_version(root: &Path) -> Option<(String, String)> {
     let git = proc::which("git")?;
     let args = ["tag", "--list", "--merged", "HEAD"].map(str::to_owned);
-    let done = proc::run_without_env(
+    let done = proc::run_with_env(
         &git,
         &args,
         root,
+        None,
         &["GIT_DIR", "GIT_WORK_TREE"],
         Duration::from_secs(TIMEOUT_S),
     )
