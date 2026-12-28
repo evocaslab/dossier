@@ -30,6 +30,7 @@ One step for everything was not taken: the Python code grows while the port is o
 Parity covers standard output on the corpus. These are not covered and may differ:
 
 - usage errors (exit code 2 in both; the message on standard error differs);
-- the text of a parse error inside a message (invalid YAML or TOML).
+- the text of a parse error inside a message (invalid YAML or TOML);
+- `registry --live`, which needs the network.
 
 Before the switch, each needs a corpus case or a line in the release notes.

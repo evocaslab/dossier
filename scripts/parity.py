@@ -147,7 +147,14 @@ def check_new(suite: Suite) -> None:
             suite.copy(args, f"{' '.join(args)} on empty")
     suite.copy(["new", "reasoning", "--slug", "custom-slug"], "new reasoning --slug custom-slug on empty")
     existing = ROOT / "tests" / "fixtures" / "dossier" / "pass"
-    for extra in ([], ["--json"], ["--force"], ["--dry-run"], ["--dry-run", "--force", "--json"]):
+    for extra in (
+        [],
+        ["--json"],
+        ["--force"],
+        ["--dry-run"],
+        ["--dry-run", "--force", "--json"],
+        ["--force", "--no-force", "--no-dry-run"],
+    ):
         args = ["new", "dossier", *extra]
         suite.copy(args, f"{' '.join(args)} on dossier/pass", existing)
 

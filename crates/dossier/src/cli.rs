@@ -52,6 +52,10 @@ enum Command {
 }
 
 #[derive(Debug, clap::Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per command-line flag"
+)]
 struct NewArgs {
     /// Part to write.
     part: String,
@@ -62,11 +66,17 @@ struct NewArgs {
     #[arg(long, default_value = "first-decision")]
     slug: String,
     /// Overwrite files that exist.
-    #[arg(long)]
+    #[arg(long, overrides_with = "no_force")]
     force: bool,
+    /// Keep files that exist (the default).
+    #[arg(long = "no-force")]
+    no_force: bool,
     /// Print what would be written; write nothing.
-    #[arg(long = "dry-run")]
+    #[arg(long = "dry-run", overrides_with = "no_dry_run")]
     dry_run: bool,
+    /// Write the files (the default).
+    #[arg(long = "no-dry-run")]
+    no_dry_run: bool,
     /// Machine-readable output.
     #[arg(long = "json")]
     as_json: bool,
@@ -637,14 +647,12 @@ fn quickstart_cmd(args: &RootArgs) -> io::Result<u8> {
     Ok(u8::try_from(exit_code(&[result])).unwrap_or(1))
 }
 
-const SCAFFOLD_PART_NAMES: &str =
-    "dossier, purpose, reasoning, design, contract, trust, help, agents";
-
 fn agent_help_page() -> String {
     let checks: Vec<&str> = CHECKS.iter().map(|(name, _)| *name).collect();
     let checks = checks.join(", ");
     let schema = JSON_SCHEMA_VERSION;
     let config_schema = config::SCHEMA;
+    let parts = scaffold::PARTS.join(", ");
     format!(
         "\
 {NAME} {VERSION}: check that a repo carries the documents that explain it. No LLM, no network.
@@ -663,7 +671,7 @@ COMMANDS
       --format check-result emits one check-result/1 JSON record per line with the same exit codes;
       a skipped check is an \"info\" record, one with nothing to check is \"n-a\".
   dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
-      Write the templates of a part: {SCAFFOLD_PART_NAMES}.
+      Write the templates of a part: {parts}.
       Keeps an existing file unless --force. --dry-run writes nothing. --slug names a decision record.
   dossier masthead [--root DIR] [--write]
       Check that the README block between the `dossier:masthead` markers matches the `masthead:` section
