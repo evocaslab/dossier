@@ -51,6 +51,17 @@ uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0
 
 <!-- dossier:readme-install:end -->
 
+The same binary is on [crates.io](https://crates.io/crates/evocaslab-dossier) and
+[PyPI](https://pypi.org/project/evocaslab-dossier/):
+
+```bash
+cargo install evocaslab-dossier --locked
+```
+
+```bash
+uv tool install evocaslab-dossier
+```
+
 ## Use
 
 ```bash
