@@ -6,6 +6,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 - `registry --live` asks a URL again (after 2, 8 and 20 s) when the host answers 429 or 5xx, or does not answer, so one
   bad answer no longer stops a release.
+- **Needs link:** with `needs: true`, the `Needs:` line of the README block ends in an "all needs" link to
+  `docs/needs.md` when that page exists; `dossier registry --write` makes it a tag URL in `README.registry.md`, and
+  `check` fails on an older block.
 
 ## 0.8.0 - 2026-12-28
 

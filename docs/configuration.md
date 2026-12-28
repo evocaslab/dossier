@@ -114,7 +114,7 @@ masthead:
   badges: [ci, version, license]
   uses: [tierline, dossier]       # static "uses X" badges, only for checkers the repo runs (see below)
   links: [{text: Changelog, url: CHANGELOG.md}]
-  needs: true                     # a "Needs:" line of the required run/develop tools in needs.yaml
+  needs: true                     # a "Needs:" line of the required run/develop tools in needs.yaml; links docs/needs.md if present
 ```
 
 Badge URLs are built from `repo` and `registry`, never fetched. Per-platform variants (PyPI, crates.io, npm) and SVG
