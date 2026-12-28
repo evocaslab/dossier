@@ -133,7 +133,9 @@ fn takes_tag(root: &Path) -> bool {
     config::load(root).is_ok_and(|doc| doc.version == config::TAG_VERSION)
 }
 
-fn declared_version(root: &Path) -> std::result::Result<Option<(String, String)>, String> {
+pub(crate) fn declared_version(
+    root: &Path,
+) -> std::result::Result<Option<(String, String)>, String> {
     if takes_tag(root) {
         return Ok(tag_version(root));
     }
@@ -403,4 +405,18 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
         NAME,
         format!("{log_note}; {} generated file(s) current", entries.len()),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn with_block_refuses_blank_or_breaking_output() {
+        let readme =
+            "# demo\n\n<!-- dossier:cmds:start -->\n\nold commands\n\n<!-- dossier:cmds:end -->\n";
+        for output in ["", "\n\n", "<!-- dossier:cmds:end -->\n"] {
+            assert_eq!(with_block(readme, "cmds", output), readme);
+        }
+    }
 }

@@ -4,13 +4,15 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::thread;
+use std::time::Duration;
 
 use fancy_regex::Regex as Fancy;
 use needs_core::py;
 use regex::Regex;
 use toml::{Table, Value};
 
-use crate::error::Result;
+use crate::error::{Failure, Result};
 use crate::model::CheckResult;
 use crate::pat::{fancy, re};
 use crate::{config, pyfs, text};
@@ -254,18 +256,20 @@ pub fn packages(root: &Path) -> Vec<Package> {
 fn rewrite_srcset(value: &str, change: &mut dyn FnMut(&str) -> String) -> String {
     let mut out = Vec::new();
     for item in value.split(',') {
-        let trimmed = py::strip(item);
-        if trimmed.is_empty() {
+        let leading = item.trim_start_matches(py::is_space);
+        if leading.is_empty() {
             continue;
         }
-        let mut parts = trimmed.splitn(2, py::is_space);
-        let first = parts.next().unwrap_or_default();
-        let rest = parts.next().map(|r| r.trim_start_matches(py::is_space));
+        let (first, rest) = leading
+            .split_once(py::is_space)
+            .map_or((leading, ""), |(f, r)| {
+                (f, r.trim_start_matches(py::is_space))
+            });
         let rewritten = change(first);
-        if let Some(tail) = rest.filter(|r| !r.is_empty()) {
-            out.push(format!("{rewritten} {tail}"));
-        } else {
+        if rest.is_empty() {
             out.push(rewritten);
+        } else {
+            out.push(format!("{rewritten} {rest}"));
         }
     }
     out.join(", ")
@@ -273,7 +277,7 @@ fn rewrite_srcset(value: &str, change: &mut dyn FnMut(&str) -> String) -> String
 
 fn rewrite_outside_code(chunk: &str, change: &mut dyn FnMut(&str) -> String) -> String {
     TARGET
-        .replace_all(chunk, |caps: &fancy_regex::Captures<'_>| {
+        .replace_all(chunk, |caps: &fancy_regex::Captures<'_, str>| {
             if let (Some(md), Some(md_url)) = (caps.name("md"), caps.name("md_url")) {
                 return format!("{}{}", md.as_str(), change(md_url.as_str()));
             }
@@ -439,7 +443,7 @@ fn copies(root: &Path, found: &[Package]) -> Result<CopyPlan> {
     copies_with_texts(root, found, &HashMap::new())
 }
 
-pub(super) fn check(root: &Path) -> Result<CheckResult> {
+pub(crate) fn check(root: &Path) -> Result<CheckResult> {
     let root = pyfs::resolve(root);
     let found = packages(&root);
     if found.is_empty() {
@@ -497,4 +501,289 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
             readmes.len()
         ),
     ))
+}
+
+pub(crate) fn write(root: &Path) -> Result<(Vec<String>, Vec<String>)> {
+    let root = pyfs::resolve(root);
+    let (fresh, problems) = copies(&root, &packages(&root))?;
+    let mut changed = Vec::new();
+    for (copy, text) in fresh {
+        let same = copy.is_file() && pyfs::read_text(&copy)? == text;
+        if !same {
+            fs::write(&copy, &text).map_err(|source| Failure::Io {
+                path: copy.clone(),
+                source,
+            })?;
+            changed.push(text::rel(&root, &copy));
+        }
+    }
+    Ok((changed, problems))
+}
+
+fn ask_status(agent: &ureq::Agent, url: &str) -> u16 {
+    match agent.head(url).header("User-Agent", "dossier").call() {
+        Ok(response) => response.status().as_u16(),
+        Err(_) => 0,
+    }
+}
+
+fn url_status_with(ask: &mut dyn FnMut(&str) -> u16, sleep: &mut dyn FnMut(u64), url: &str) -> u16 {
+    const RETRY_DELAYS_S: [u64; 3] = [2, 8, 20];
+    let mut code = ask(url);
+    for delay in RETRY_DELAYS_S {
+        if code != 0 && code != 429 && code < 500 {
+            break;
+        }
+        sleep(delay);
+        code = ask(url);
+    }
+    code
+}
+
+pub(crate) fn probe(root: &Path) -> Result<CheckResult> {
+    const TIMEOUT_S: u64 = 20;
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(TIMEOUT_S)))
+        .http_status_as_error(false)
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    probe_with(root, &mut |url| ask_status(&agent, url), &mut |delay| {
+        thread::sleep(Duration::from_secs(delay));
+    })
+}
+
+fn probe_with(
+    root: &Path,
+    ask: &mut dyn FnMut(&str) -> u16,
+    sleep: &mut dyn FnMut(u64),
+) -> Result<CheckResult> {
+    let root = pyfs::resolve(root);
+    let mut urls = BTreeSet::new();
+    for package in packages(&root) {
+        if !package.readme.is_file() || package.repo.is_empty() {
+            continue;
+        }
+        let github = format!("https://github.com/{}/", package.repo);
+        let raw = format!("https://raw.githubusercontent.com/{}/", package.repo);
+        let content = pyfs::read_text(&package.readme)?;
+        for (_, target) in targets(&content) {
+            if target.starts_with(&github) || target.starts_with(&raw) {
+                let clean = target.split('#').next().unwrap_or(&target);
+                urls.insert(clean.to_owned());
+            }
+        }
+    }
+    if urls.is_empty() {
+        return Ok(CheckResult::unknown(
+            NAME,
+            "no URL of this repository in a published README",
+        ));
+    }
+    let mut dead = Vec::new();
+    let mut unasked = Vec::new();
+    for url in &urls {
+        let code = url_status_with(ask, sleep, url);
+        if code == 404 || code == 410 {
+            dead.push(url.clone());
+        } else if !(200..400).contains(&code) {
+            unasked.push(format!("{url} ({code})"));
+        }
+    }
+    if !dead.is_empty() {
+        return Ok(CheckResult::fail(
+            NAME,
+            format!("{} dead: {}", dead.len(), dead.join("; ")),
+        ));
+    }
+    if !unasked.is_empty() {
+        return Ok(CheckResult::unknown(
+            NAME,
+            format!("could not tell: {}", unasked.join("; ")),
+        ));
+    }
+    Ok(CheckResult::ok(
+        NAME,
+        format!("{} URL(s) answer", urls.len()),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+    use crate::model::Status;
+
+    fn fixture_pass() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/registry/pass")
+    }
+
+    fn copy_dir(src: &Path, dst: &Path) {
+        fs::create_dir_all(dst).unwrap();
+        for entry in fs::read_dir(src).unwrap() {
+            let entry = entry.unwrap();
+            let path = entry.path();
+            let target = dst.join(entry.file_name());
+            if path.is_dir() {
+                copy_dir(&path, &target);
+            } else {
+                fs::copy(&path, &target).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn every_link_form_is_found_and_code_is_skipped() {
+        let text = concat!(
+            "[![ci](a.svg)](ci.yml) and `[code](no.md)`\n",
+            "<img src=\"b.png\"> <a href='c.md'>c</a>\n",
+            "<source srcset=\"d.svg 1x, e.svg 2x\">\n",
+            "[ref]: f.md\n",
+            "```\n[fenced](no.md)\n```",
+        );
+        let found: Vec<String> = targets(text).into_iter().map(|(_, t)| t).collect();
+        assert_eq!(
+            found,
+            vec!["a.svg", "ci.yml", "b.png", "c.md", "d.svg", "e.svg", "f.md"]
+        );
+    }
+
+    #[test]
+    fn probe_reports_dead_and_unasked() {
+        let pass = fixture_pass();
+        let mut no_sleep = |_| {};
+        assert_eq!(
+            probe_with(&pass, &mut |_| 200, &mut no_sleep)
+                .unwrap()
+                .status,
+            Status::Ok
+        );
+        assert_eq!(
+            probe_with(&pass, &mut |_| 404, &mut no_sleep)
+                .unwrap()
+                .status,
+            Status::Fail
+        );
+        assert_eq!(
+            probe_with(&pass, &mut |_| 0, &mut no_sleep).unwrap().status,
+            Status::Unknown
+        );
+    }
+
+    #[test]
+    fn probe_skips_missing_readmes_and_unknown_repositories() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("pass");
+        copy_dir(&fixture_pass(), &root);
+        let other = root.join("other");
+        fs::create_dir_all(&other).unwrap();
+        fs::write(
+            other.join("pyproject.toml"),
+            "[project]\nname = \"other\"\nreadme = \"README.md\"\n",
+        )
+        .unwrap();
+        fs::write(
+            other.join("README.md"),
+            "[x](https://github.com//unknown)\n",
+        )
+        .unwrap();
+        fs::remove_file(root.join("README.registry.md")).unwrap();
+
+        let res = probe_with(
+            &root,
+            &mut |url| panic!("unexpected probe of {url}"),
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(res.status, Status::Unknown);
+    }
+
+    #[test]
+    fn probe_filters_and_deduplicates_urls() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("pass");
+        copy_dir(&fixture_pass(), &root);
+        let readme = root.join("README.registry.md");
+        let text = fs::read_to_string(&readme).unwrap();
+        let doc = "https://github.com/acme/demo/blob/v1.0.0/WHY.md";
+        fs::write(
+            &readme,
+            format!("{text}\n[repeat]({doc}#b) [other](https://github.com/acme/demo-other/blob/main/WHY.md)\n"),
+        )
+        .unwrap();
+        let mut asked = Vec::new();
+        let res = probe_with(
+            &root,
+            &mut |url| {
+                asked.push(url.to_owned());
+                399
+            },
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(res.status, Status::Ok);
+        assert_eq!(
+            asked,
+            vec![
+                doc.to_owned(),
+                "https://raw.githubusercontent.com/acme/demo/v1.0.0/logo.svg".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn probe_classifies_http_statuses() {
+        let pass = fixture_pass();
+        let mut no_sleep = |_| {};
+        for (code, expected) in [
+            (199, Status::Unknown),
+            (400, Status::Unknown),
+            (403, Status::Unknown),
+            (410, Status::Fail),
+        ] {
+            let res = probe_with(&pass, &mut |_| code, &mut no_sleep).unwrap();
+            assert_eq!(res.status, expected, "code {code}");
+        }
+    }
+
+    #[test]
+    fn probe_reports_transport_error_as_zero() {
+        let mut delays = Vec::new();
+        let res = probe_with(&fixture_pass(), &mut |_| 0, &mut |d| delays.push(d)).unwrap();
+        assert_eq!(res.status, Status::Unknown);
+        assert_eq!(res.message.matches(" (0)").count(), 2);
+        assert_eq!(delays, vec![2, 8, 20, 2, 8, 20]);
+    }
+
+    #[test]
+    fn probe_asks_again_after_a_transient_answer() {
+        let pass = fixture_pass();
+        let cases: &[(&[u16], Status, &[u64])] = &[
+            (&[503, 200], Status::Ok, &[2]),
+            (&[429, 503, 500, 200], Status::Ok, &[2, 8, 20]),
+            (&[503, 503, 503, 503], Status::Unknown, &[2, 8, 20]),
+            (&[404], Status::Fail, &[]),
+        ];
+        for &(codes, expected, slept) in cases {
+            let mut answers: HashMap<String, Vec<u16>> = HashMap::new();
+            let mut delays = Vec::new();
+            let res = probe_with(
+                &pass,
+                &mut |url| {
+                    answers
+                        .entry(url.to_owned())
+                        .or_insert_with(|| codes.to_vec())
+                        .remove(0)
+                },
+                &mut |d| delays.push(d),
+            )
+            .unwrap();
+            assert_eq!(res.status, expected);
+            let mut expected_delays = Vec::new();
+            for _ in 0..answers.len() {
+                expected_delays.extend_from_slice(slept);
+            }
+            assert_eq!(delays, expected_delays);
+        }
+    }
 }

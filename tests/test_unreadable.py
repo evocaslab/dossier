@@ -3,12 +3,8 @@
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
-from dossier.checks import CHECKS
-from dossier.cli import app
-
-runner = CliRunner()
+from cli_helper import CHECKS, run_cli
 
 
 def test_a_file_that_is_not_utf8_is_unknown_and_named(tmp_path: Path) -> None:
@@ -17,7 +13,7 @@ def test_a_file_that_is_not_utf8_is_unknown_and_named(tmp_path: Path) -> None:
     _ = (tmp_path / "README.md").write_text("# x\n", encoding="utf-8")
     _ = (tmp_path / "docs" / "notes.md").write_bytes(b"# notes\n\ncaf\xe9\n")
 
-    done = runner.invoke(app, ["check", "--root", str(tmp_path)])
+    done = run_cli("check", "--root", str(tmp_path))
 
     assert done.exit_code != 0
     assert "unknown links: docs/notes.md is not UTF-8 (byte 12)" in done.output
@@ -27,7 +23,7 @@ def test_a_file_that_is_not_utf8_is_unknown_and_named(tmp_path: Path) -> None:
 
 def test_a_missing_config_says_how_to_write_one(tmp_path: Path) -> None:
     """The first run of a new repo names the next command."""
-    done = runner.invoke(app, ["check", "dossier", "--root", str(tmp_path)])
+    done = run_cli("check", "dossier", "--root", str(tmp_path))
 
     assert "dossier new dossier" in done.output
 
@@ -46,7 +42,8 @@ Repository = "https://github.com/acme/demo"
     _ = (tmp_path / "pyproject.toml").write_text(manifest, encoding="utf-8")
     _ = (tmp_path / "README.md").write_bytes(b"# caf\xe9\n")
 
-    done = runner.invoke(app, ["check", "--root", str(tmp_path), flag])
+    done = run_cli("check", "--root", str(tmp_path), flag)
 
-    assert done.exception is None or isinstance(done.exception, SystemExit), done.exception
+    assert done.exit_code != 0
+    assert "Traceback" not in done.output
     assert "README.md is not UTF-8" in done.output

@@ -4,29 +4,27 @@ import re
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
-from dossier.cli import app
+from cli_helper import run_cli
 
-runner = CliRunner()
 _PARTS = ("purpose", "reasoning", "design", "trust", "help", "agents")
 
 
 def _check(root: Path) -> tuple[int, str]:
-    result = runner.invoke(app, ["check", "placeholders", "--root", str(root)])
+    result = run_cli("check", "placeholders", "--root", str(root))
     return result.exit_code, result.output
 
 
 @pytest.mark.parametrize("part", _PARTS)
 def test_new_followed_by_check_fails(tmp_path: Path, part: str) -> None:
-    assert runner.invoke(app, ["new", part, "--root", str(tmp_path)]).exit_code == 0
+    assert run_cli("new", part, "--root", str(tmp_path)).exit_code == 0
     code, output = _check(tmp_path)
     assert code == 1, output
 
 
 def test_each_placeholder_is_named_with_file_and_line(tmp_path: Path) -> None:
     for part in _PARTS:
-        assert runner.invoke(app, ["new", part, "--root", str(tmp_path)]).exit_code == 0
+        assert run_cli("new", part, "--root", str(tmp_path)).exit_code == 0
     _, output = _check(tmp_path)
     for page in ("WHY.md", "ARCHITECTURE.md", "docs/user-stories.md", "SECURITY.md", "AGENTS.md"):
         lines = (tmp_path / page).read_text(encoding="utf-8").splitlines()
@@ -37,7 +35,7 @@ def test_each_placeholder_is_named_with_file_and_line(tmp_path: Path) -> None:
 
 
 def test_new_purpose_leaves_the_check_date_open(tmp_path: Path) -> None:
-    assert runner.invoke(app, ["new", "purpose", "--root", str(tmp_path)]).exit_code == 0
+    assert run_cli("new", "purpose", "--root", str(tmp_path)).exit_code == 0
     text = (tmp_path / "WHY.md").read_text(encoding="utf-8")
     assert not re.search(r"\d{4}-\d{2}-\d{2}", text)
     assert "<date checked>" in text

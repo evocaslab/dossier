@@ -1,12 +1,13 @@
 //! `claims`: a repo with `uses` badges runs every named checker and shows the block.
 
+use std::fs;
 use std::path::Path;
 
 use needs_core::py;
 use needs_core::yaml::{self, Value};
 
 use crate::config::{self, Masthead};
-use crate::error::Result;
+use crate::error::{Failure, Result};
 use crate::model::CheckResult;
 use crate::{pyfs, wiring, yv};
 
@@ -296,5 +297,54 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
         )),
         Err(MastheadIssue::Unearned(msg)) => Ok(CheckResult::fail(NAME, msg)),
         Err(MastheadIssue::Unknown(msg)) => Ok(CheckResult::unknown(NAME, msg)),
+    }
+}
+
+pub(crate) fn masthead_check(root: &Path) -> Result<CheckResult> {
+    const CMD: &str = "masthead";
+    let doc = match config::load(root) {
+        Ok(doc) => doc,
+        Err(exc) => return Ok(CheckResult::unknown(CMD, exc.to_string())),
+    };
+    let Some(cfg) = doc.masthead.as_ref() else {
+        return Ok(CheckResult::unknown(
+            CMD,
+            format!("{} has no `masthead:` section", config::FILE_NAME),
+        ));
+    };
+    match expected(root, cfg)? {
+        Ok((current, wanted)) if current == wanted => {
+            Ok(CheckResult::ok(CMD, "README masthead matches dossier.yaml"))
+        }
+        Ok(_) => Ok(CheckResult::fail(
+            CMD,
+            "README masthead differs from dossier.yaml; run `dossier masthead --write`",
+        )),
+        Err(MastheadIssue::Unearned(msg)) => Ok(CheckResult::fail(CMD, msg)),
+        Err(MastheadIssue::Unknown(msg)) => Ok(CheckResult::unknown(CMD, msg)),
+    }
+}
+
+pub(crate) fn masthead_write(root: &Path) -> Result<std::result::Result<bool, String>> {
+    let doc = match config::load(root) {
+        Ok(doc) => doc,
+        Err(exc) => return Ok(Err(exc.to_string())),
+    };
+    let Some(cfg) = doc.masthead.as_ref() else {
+        return Ok(Err(format!(
+            "{} has no `masthead:` section",
+            config::FILE_NAME
+        )));
+    };
+    match expected(root, cfg)? {
+        Ok((current, wanted)) => {
+            if current == wanted {
+                return Ok(Ok(false));
+            }
+            let path = root.join(README);
+            fs::write(&path, wanted).map_err(|source| Failure::Io { path, source })?;
+            Ok(Ok(true))
+        }
+        Err(MastheadIssue::Unearned(msg) | MastheadIssue::Unknown(msg)) => Ok(Err(msg)),
     }
 }

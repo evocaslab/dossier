@@ -37,3 +37,30 @@ dossier new reasoning --slug pick-a-db
 
 Writes templates that pass their own checks; keeps an existing file unless `--force` (exit 1 when one was kept).
 `identity` has no template: the brand kit comes from brandforge. `--dry-run` prints what it would write.
+
+## Index and trace
+
+```bash
+dossier index --json
+dossier trace --items items.json [--diff BASE..HEAD] [--json | --format check-result]
+```
+
+`dossier index --json` lists every story id with its status and `file:line`, every retired id, and every feature id
+from `docs/user-stories.md` and `docs/features.yaml` (exit 0).
+
+`dossier trace` checks a generic JSON list of items (`id`, `affects`, `feature`, `open`) against that index: an unknown
+story or feature id fails (exit 1), a retired id warns (exit 0), and a valid one passes (exit 0). With `--diff`, an
+affected story id whose block did not change in the range warns unless a commit in the range carries a
+`Story-unchanged:` trailer for it. Missing inputs, no story page, a bad range or missing `git` exit 2 (`unknown`).
+
+## Proving built stories with JUnit XML
+
+```bash
+dossier check stories --results junit.xml [--results nextest.xml ...]
+```
+
+Reads one or more JUnit XML reports (pytest, `cargo nextest`, vitest) and checks that every `built` accept line's
+`test:` ran and passed (all matching testcases passed, with no `<failure>`, `<error>`, or `<skipped>`). Reports
+`N of M lines passed` per story and names uncounted lines (`failed`, `skipped`, `absent`). Fails when the story is
+used by a `public: true` feature in `docs/features.yaml`; warns (`ok` with `warning:`) otherwise. An unreadable or
+non-XML file exits 2 (`unknown`); `--results` with any check other than `stories` is a usage error (exit 2).

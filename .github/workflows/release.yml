@@ -1,10 +1,12 @@
-# One tag vX.Y.Z publishes the package, the prek hook rev and the Action together (HQ practice
-# tool-pins-and-toolsets.md, rule 4). The PyPI job runs only when the repo variable PUBLISH_PYPI is "true"
-# (trusted publishing must be set up on PyPI first).
+# One tag vX.Y.Z publishes the package (PyPI wheels + sdist), the prek hook rev and the Action
+# together (HQ practice tool-pins-and-toolsets.md, rule 4). The PyPI job runs only when the repo variable
+# PUBLISH_PYPI is "true" (trusted publishing must be set up on PyPI first). Run by hand (workflow_dispatch) it
+# only builds every wheel and the sdist: nothing is published.
 name: release
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
 permissions: {}
 # One release run per tag; a run that started always finishes.
 concurrency:
@@ -12,10 +14,44 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            manylinux: "2_28"
+            sdist: true
+            test: true
+          - name: linux-aarch64
+            os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            manylinux: "2_28"
+            sdist: false
+            test: false
+          - name: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            manylinux: ""
+            sdist: false
+            test: false
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            manylinux: ""
+            sdist: false
+            test: false
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            manylinux: ""
+            sdist: false
+            test: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,25 +61,37 @@ jobs:
           # No cache where the published package is built: zizmor cache-poisoning.
           enable-cache: false
       - name: Tag equals the package version
+        if: matrix.test && github.ref_type == 'tag'
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version="$(uv run --no-project python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
-          test "v$version" = "$TAG" || { echo "tag $TAG != pyproject version $version"; exit 1; }
-      - run: uv sync
-      - run: uv run ruff check . && uv run ruff format --check . && uv run basedpyright && uv run pytest
-      - name: The candidate checks its own repo (required on the tag)
-        run: uv run dossier check
-      - name: The links in README.registry.md answer (they name this tag)
-        run: uv run dossier registry --live
-      - run: uv build
+          py_ver="$(uv run --no-project python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
+          rs_ver="$(uv run --no-project python -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')"
+          test "v$py_ver" = "$TAG" || { echo "tag $TAG != pyproject version $py_ver"; exit 1; }
+          test "$py_ver" = "$rs_ver" || { echo "pyproject version $py_ver != Cargo.toml version $rs_ver"; exit 1; }
+      - name: Run gate tests and self-check
+        if: matrix.test
+        run: |
+          cargo test --locked --quiet
+          cargo build --locked --quiet
+          uv sync --locked
+          DOSSIER_BIN=target/debug/dossier uv run --no-sync pytest -q
+          ./target/debug/dossier check
+          # the links name the release tag, so they answer only once it is pushed
+          if [ "$GITHUB_REF_TYPE" = tag ]; then ./target/debug/dossier registry --live; fi
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          command: build
+          args: --release --out dist --locked --target ${{ matrix.target }} ${{ matrix.sdist && '--sdist' || '' }}
+          manylinux: ${{ matrix.manylinux }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dist
+          name: dist-${{ matrix.name }}
           path: dist/
           retention-days: 14
   github-release:
     needs: build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -54,7 +102,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist
+          pattern: dist-*
+          merge-multiple: true
           path: dist/
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -72,7 +121,7 @@ jobs:
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file release-notes.md
   pypi:
     needs: build
-    if: vars.PUBLISH_PYPI == 'true'
+    if: github.ref_type == 'tag' && vars.PUBLISH_PYPI == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: pypi
@@ -81,6 +130,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist
+          pattern: dist-*
+          merge-multiple: true
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

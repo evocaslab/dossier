@@ -588,7 +588,7 @@ pub(crate) fn wanted(root: &Path, current: &str) -> Option<String> {
     }
 }
 
-pub(super) fn check(root: &Path) -> CheckResult {
+pub(crate) fn check(root: &Path) -> CheckResult {
     if !root.join(config::FILE_NAME).is_file() {
         return CheckResult::not_applicable(NAME, "no README blocks declared");
     }
@@ -617,4 +617,40 @@ pub(super) fn check(root: &Path) -> CheckResult {
         NAME,
         "README blocks differ from the repo's facts; run `dossier readme --write`",
     )
+}
+
+pub(crate) enum WriteOutcome {
+    Changed(bool),
+    CannotTell(String),
+    Fail(String),
+}
+
+pub(crate) fn write(root: &Path) -> WriteOutcome {
+    let doc = match config::load(root) {
+        Ok(doc) => doc,
+        Err(error) => return WriteOutcome::CannotTell(error.to_string()),
+    };
+    let Some(cfg) = doc.readme.as_ref() else {
+        return WriteOutcome::CannotTell(format!("{} has no `readme:` section", config::FILE_NAME));
+    };
+    let path = root.join(README);
+    let current = match pyfs::read_text(&path) {
+        Ok(text) => text,
+        Err(error) => return WriteOutcome::CannotTell(format!("cannot read {README}: {error}")),
+    };
+    let fresh = match render_all(root, &doc, cfg, &current) {
+        Ok(updated) => updated,
+        Err(Error::Unknown(msg)) => return WriteOutcome::CannotTell(msg),
+        Err(Error::Fail(msg)) => return WriteOutcome::Fail(msg),
+    };
+    if non_blank_lines(&current) == non_blank_lines(&fresh) {
+        return WriteOutcome::Changed(false);
+    }
+    if !pyfs::resolve(&path).starts_with(pyfs::resolve(root)) {
+        return WriteOutcome::Fail(format!("{README} points outside the repo; not written"));
+    }
+    match std::fs::write(&path, &fresh) {
+        Ok(()) => WriteOutcome::Changed(true),
+        Err(error) => WriteOutcome::CannotTell(format!("cannot write {README}: {error}")),
+    }
 }

@@ -6,8 +6,8 @@ members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
-# Equals `version` in pyproject.toml while both exist (the `contracts` check reads pyproject.toml first).
-version = "0.8.2"
+# Equals `version` in pyproject.toml (the `contracts` check reads pyproject.toml first).
+version = "0.9.0"
 edition = "2024"
 # Equals the pinned toolchain's minor (rust-toolchain.toml): an unpublished workspace has no older consumer.
 rust-version = "1.100"
@@ -24,9 +24,13 @@ clap = { version = "4.6.7", features = ["derive"] }
 # Windows paths without the `\\?\` prefix when the root is canonicalized (Python's Path.resolve prints none).
 dunce = "1.0.5"
 # Look-behind and back-references of the Python patterns (`LINK`, the registry target pattern).
-fancy-regex = "0.18.0"
+fancy-regex = "0.21.0"
 regex = "1.13.1"
+# JUnit XML reports (`dossier check stories --results`).
+roxmltree = "0.21.3"
 # `package.json` version (Python's json.loads).
+serde = { version = "1.0.230", features = ["derive"] }
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 serde_json = "1.0.154"
 tempfile = "3.27.0"
 thiserror = "2.0.21"

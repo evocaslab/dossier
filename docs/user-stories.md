@@ -1,6 +1,6 @@
 # User stories: dossier
 
-Reviewed against the code on 2026-11-26.
+Reviewed against the code on 2026-12-28.
 
 One entry per goal a person or agent reaches with dossier, the Given/When/Then lines that confirm it, and the test
 and command that prove it. Status: `built` (every line names a test that exists), `partial`, `planned`, `gap`.
@@ -22,6 +22,7 @@ and command that prove it. Status: `built` (every line names a test that exists)
 | US-11 | repair derived text without a hand edit | maintainer | built |
 | US-12 | keep README blocks in step with the repo | maintainer | built |
 | US-13 | never publish a feature that is not built | maintainer | built |
+| US-14 | index stories and features and trace items against them | maintainer or CI job | built |
 
 ## US-1: see which dossier parts fail
 
@@ -49,6 +50,10 @@ accept:
     test: test_links_long_readme_warns_but_passes
   - gwt: Given a built story naming a Rust test inline in src/ or a skipped or ignored test, when dossier check stories runs, then the inline one passes and the skipped one fails with its name.
     test: test_stories_skipped_or_ignored_test_fails_with_name
+  - gwt: Given a story yaml block with an unknown key or a wrong type, when dossier check stories runs, then it fails and names docs/user-stories.md:LINE:COL.
+    test: test_stories_unknown_key_and_wrong_type_name_position
+  - gwt: Given JUnit XML results with passed, skipped and absent tests for three built lines, when dossier check stories --results runs, then it reports 1 of 3 lines passed and names the other two.
+    test: results_reports_passed_skipped_and_absent
   - gwt: Given a file listed under parts that no chain of at most two links from README.md reaches, when dossier check reachable runs, then it fails and names the file.
     test: test_reachable_three_links_away_fails_and_names_file
   - gwt: Given a folder part, when the folder or one of its files is linked from README.md, then reachable counts it as reached.
@@ -184,7 +189,7 @@ accept:
   - gwt: Given a generated copy that differs from its source, when the check runs, then it fails and `--write` fixes it.
     test: test_stale_copy_fails_and_write_repairs_it
   - gwt: Given a dead URL of the repository, when `--live` asks it, then the line fails; an unanswered one is unknown.
-    test: test_probe_reports_dead_and_unasked
+    test: probe_reports_dead_and_unasked
 proof:
   cmd: uv run dossier registry
 ```
@@ -292,6 +297,28 @@ status: built
 accept:
   - gwt: Given features that are not public, not built or resting on a partial story, when the block is written, then none of them appears
     test: test_features_block_shows_only_public_built_features
+```
+
+## US-14: index stories and features and trace items against them
+
+```yaml
+schema: 1
+id: US-14
+actor: maintainer or CI job
+goal: index stories and features and trace items against them
+why: so that work items stay linked to real stories and features and stale story blocks are flagged
+status: built
+accept:
+  - gwt: Given a repo with stories, retired ids and features, when dossier index --json runs, then it lists each id with its file and line and exits 0.
+    test: test_index_lists_stories_retired_and_features_with_file_and_line
+  - gwt: Given an items JSON file naming an unknown, a retired and a valid id, when dossier trace runs, then it reports fail, warn and pass for them.
+    test: test_trace_unknown_retired_and_valid_ids
+  - gwt: Given a diff that touches one story and an item affecting an unchanged story, when dossier trace --diff runs, then it warns without a Story-unchanged trailer and passes with one.
+    test: test_trace_diff_warns_unless_story_unchanged_trailer
+  - gwt: Given an unreadable items file, missing story page or bad diff range, when dossier trace runs, then it exits 2.
+    test: test_trace_unknown_errors_exit_2
+proof:
+  cmd: uv run pytest -q tests/test_trace.py
 ```
 
 ## Retired

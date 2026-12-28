@@ -7,6 +7,8 @@ use std::sync::LazyLock;
 use needs_core::py;
 use needs_core::yaml::{self, Value};
 use regex::Regex;
+use serde::Deserialize;
+use serde_saphyr::Spanned;
 
 use super::stories;
 use crate::model::CheckResult;
@@ -24,6 +26,8 @@ static STORY_ID: LazyLock<Regex> = LazyLock::new(|| full(r"[A-Z]{2,4}-[0-9]+"));
 /// One entry of `docs/features.yaml`, with the problems found in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Feature {
+    /// Feature id.
+    pub id: String,
     /// Feature name.
     pub name: String,
     /// Feature summary.
@@ -32,8 +36,19 @@ pub struct Feature {
     pub status: String,
     /// Whether `public: true`.
     pub public: bool,
+    /// Story ids in `usecases`.
+    pub usecases: Vec<String>,
     /// Problems found in this entry.
     pub problems: Vec<String>,
+}
+
+/// One feature entry for `dossier index`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FeatureIndexEntry {
+    pub(crate) id: String,
+    pub(crate) status: String,
+    pub(crate) file: String,
+    pub(crate) line: usize,
 }
 
 fn story_problems(
@@ -74,10 +89,12 @@ fn check_entry(
 ) -> Feature {
     let Some(data) = raw.as_map() else {
         return Feature {
+            id: String::new(),
             name: String::new(),
             summary: String::new(),
             status: String::new(),
             public: false,
+            usecases: Vec::new(),
             problems: vec![format!("entry {number} is not a mapping")],
         };
     };
@@ -99,7 +116,7 @@ fn check_entry(
     } else if seen.contains(&fid) {
         problems.push(format!("{label}: duplicate id"));
     }
-    seen.insert(fid);
+    seen.insert(fid.clone());
     let mut name = String::new();
     let mut summary = String::new();
     for (key, slot) in [("name", &mut name), ("summary", &mut summary)] {
@@ -125,11 +142,23 @@ fn check_entry(
         }
     };
     story_problems(&label, &status, data.get("usecases"), known, &mut problems);
+    let usecases = data
+        .get("usecases")
+        .and_then(Value::as_seq)
+        .map_or_default(|items| {
+            items
+                .iter()
+                .map(Value::py_str)
+                .filter(|sid| STORY_ID.is_match(sid))
+                .collect()
+        });
     Feature {
+        id: fid,
         name,
         summary,
         status,
         public,
+        usecases,
         problems,
     }
 }
@@ -158,6 +187,53 @@ pub(super) fn load(root: &Path) -> Result<Vec<Feature>, String> {
         .collect())
 }
 
+#[derive(Deserialize)]
+struct SpannedFeatureDoc {
+    #[serde(default)]
+    features: Vec<SpannedFeatureEntry>,
+}
+
+#[derive(Deserialize)]
+struct SpannedFeatureEntry {
+    #[serde(default)]
+    id: Option<Spanned<String>>,
+}
+
+/// Feature ids, status and `file:line`; `None` when `docs/features.yaml` is absent.
+pub(super) fn index(root: &Path) -> Result<Option<Vec<FeatureIndexEntry>>, String> {
+    let path = root.join(FILE);
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let loaded = load(root)?;
+    let content = pyfs::read_text(&path).map_err(|error| format!("cannot read {FILE}: {error}"))?;
+    let lines: Vec<usize> =
+        serde_saphyr::from_str::<SpannedFeatureDoc>(&content).map_or_default(|doc| {
+            doc.features
+                .into_iter()
+                .map(|entry| {
+                    entry
+                        .id
+                        .and_then(|s| usize::try_from(s.referenced.line()).ok())
+                        .filter(|&l| l > 0)
+                        .unwrap_or(1)
+                })
+                .collect()
+        });
+    let entries = loaded
+        .into_iter()
+        .enumerate()
+        .filter(|(_, feat)| !feat.id.is_empty())
+        .map(|(idx, feat)| FeatureIndexEntry {
+            id: feat.id,
+            status: feat.status,
+            file: FILE.to_owned(),
+            line: lines.get(idx).copied().unwrap_or(1),
+        })
+        .collect();
+    Ok(Some(entries))
+}
+
 /// Return what a public page may show: `public: true`, built, and nothing wrong with the entry.
 #[must_use]
 pub(super) fn published(found: &[Feature]) -> Vec<&Feature> {
@@ -165,6 +241,20 @@ pub(super) fn published(found: &[Feature]) -> Vec<&Feature> {
         .iter()
         .filter(|f| f.public && f.status == "built" && f.problems.is_empty())
         .collect()
+}
+
+/// Story ids used by `public: true` features in `docs/features.yaml`; empty when absent.
+pub(super) fn public_usecases(root: &Path) -> Result<HashSet<String>, String> {
+    let path = root.join(FILE);
+    if !path.is_file() {
+        return Ok(HashSet::new());
+    }
+    let found = load(root)?;
+    Ok(found
+        .into_iter()
+        .filter(|f| f.public)
+        .flat_map(|f| f.usecases)
+        .collect())
 }
 
 pub(super) fn check(root: &Path) -> CheckResult {

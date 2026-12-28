@@ -2,6 +2,35 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- **`dossier check stories --results FILE`:** reads one or more JUnit XML reports (pytest, `cargo nextest`, vitest) and
+  proves that every `built` accept line's `test:` ran and passed. Reports `N of M lines passed` per story and names
+  uncounted lines (`failed`, `skipped`, `absent`). Fails when the story is in `usecases` of a `public: true` feature in
+  `docs/features.yaml`, warns otherwise, and exits 2 (`unknown`) on unreadable or non-XML files.
+- **`dossier index` and `dossier trace`:** `dossier index [--json]` lists story ids (with status and `file:line`),
+  retired ids, and feature ids from `docs/user-stories.md` and `docs/features.yaml`. `dossier trace --items FILE
+  [--diff BASE..HEAD]` checks a generic JSON list of items (`id`, `affects`, `feature`, `open`) against that index
+  (unknown id fails, retired warns, valid passes; `--diff` warns when an affected story block did not change without a
+  `Story-unchanged:` trailer).
+- **Strict `stories` YAML parsing:** `dossier check stories` now parses each story's fenced `yaml` block strictly
+  (allowed keys `schema`, `id`, `actor`, `goal`, `why`, `status`, `accept` (`gwt`, `test`), `proof` (`cmd`, `screen`);
+  `schema` is integer `1`, scalar fields are strings, `accept` is a list of mappings, `proof` is a mapping). Unknown
+  keys (`stories.key-unknown`) and wrong types (`stories.wrong-type`) now fail and name `docs/user-stories.md:LINE:COL`,
+  which can fail a repo that passed before.
+
+## 0.9.0 - 2026-12-28
+
+- **Rust binary:** the `dossier` CLI is now the compiled Rust binary (`crates/dossier/`), with the same output,
+  exit codes and `--json` / `--format check-result` schemas.
+- **No Python dependencies or import API:** PyPI ships binary wheels (`maturin`, `bindings = "bin"`) and an sdist
+  with no runtime Python dependencies; `import dossier` is removed.
+- **Pre-commit hook:** unchanged in use (same `id`, `entry` and `--skip boundaries`), but its install now compiles the
+  binary with `maturin` (Rust is fetched when the machine has none), so the first run is slower.
+- **GitHub Action:** `action.yml` installs the published wheel matching the action checkout's `pyproject.toml` via
+  `uv tool run` (an unreleased ref on `main` runs the last released version).
+- **Standalone script:** `standalone/dossier.py` pins `evocaslab-dossier==0.9.0` and delegates to the installed binary.
+
 ## 0.8.2 - 2026-12-28
 
 - The README `badges` block shows a release badge of the latest tag, not of the latest GitHub release, and only once

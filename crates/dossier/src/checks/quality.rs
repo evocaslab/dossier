@@ -632,7 +632,7 @@ pub(crate) fn fixed(root: &Path, text: &str) -> String {
     format!("{before}\n\n{rendered}\n\n{after}")
 }
 
-pub(super) fn check(root: &Path) -> CheckResult {
+pub(crate) fn check(root: &Path) -> CheckResult {
     if !opted_in(root) {
         return CheckResult::not_applicable(NAME, format!("not opted in (no {PAGE})"));
     }
@@ -701,4 +701,22 @@ pub(super) fn check(root: &Path) -> CheckResult {
             found_entries.len()
         ),
     )
+}
+
+pub(crate) fn write(root: &Path) -> std::result::Result<bool, String> {
+    let page = root.join(PAGE);
+    let text = read(&page);
+    let Some((start, end)) = markers(&text) else {
+        return Err(format!("{PAGE} has no `{START} -->` and `{END}` markers"));
+    };
+    let found_entries = entries(&text);
+    let rendered = render(&found_entries);
+    let before = text.get(..start).unwrap_or_default();
+    let after = text.get(end..).unwrap_or_default();
+    let updated = format!("{before}\n\n{rendered}\n\n{after}");
+    if updated == text {
+        return Ok(false);
+    }
+    std::fs::write(&page, &updated).map_err(|e| e.to_string())?;
+    Ok(true)
 }

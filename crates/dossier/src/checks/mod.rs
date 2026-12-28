@@ -20,8 +20,9 @@ pub(crate) mod readme_current;
 pub(crate) mod registry;
 mod stories;
 mod testindex;
+pub(crate) mod trace;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::error::{Failure, Result};
 use crate::model::CheckResult;
@@ -60,22 +61,31 @@ pub fn run(name: &str, check: Option<Check>, root: &Path) -> CheckResult {
     let Some(check) = check else {
         return CheckResult::unknown(name, "not ported to Rust yet: use the Python tool");
     };
-    check(root).unwrap_or_else(|error| {
-        let message = match error {
-            Failure::Utf8 { path, offset } => {
-                format!("{} is not UTF-8 (byte {offset})", text::rel(root, &path))
-            }
-            Failure::Io { path, source } => {
-                let reason = source.to_string();
-                let reason = reason.split(" (os error").next().unwrap_or_default();
-                format!(
-                    "could not read: [Errno {}] {reason}: '{}'",
-                    source.raw_os_error().unwrap_or_default(),
-                    path.display()
-                )
-            }
-            Failure::Crash(message) => format!("could not read: {message}"),
-        };
-        CheckResult::unknown(name, message)
-    })
+    check(root).unwrap_or_else(|error| failure_to_unknown(name, root, error))
+}
+
+/// Run `stories` with `JUnit` XML `--results` files.
+#[must_use]
+pub fn run_stories_with_results(root: &Path, result_files: &[PathBuf]) -> CheckResult {
+    stories::check_with_results(root, result_files)
+        .unwrap_or_else(|error| failure_to_unknown("stories", root, error))
+}
+
+fn failure_to_unknown(name: &str, root: &Path, error: Failure) -> CheckResult {
+    let message = match error {
+        Failure::Utf8 { path, offset } => {
+            format!("{} is not UTF-8 (byte {offset})", text::rel(root, &path))
+        }
+        Failure::Io { path, source } => {
+            let reason = source.to_string();
+            let reason = reason.split(" (os error").next().unwrap_or_default();
+            format!(
+                "could not read: [Errno {}] {reason}: '{}'",
+                source.raw_os_error().unwrap_or_default(),
+                path.display()
+            )
+        }
+        Failure::Crash(message) => format!("could not read: {message}"),
+    };
+    CheckResult::unknown(name, message)
 }

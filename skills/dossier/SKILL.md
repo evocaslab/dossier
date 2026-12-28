@@ -3,7 +3,7 @@ name: dossier
 description: Check and fill a repo's dossier (README front door, WHY, decision records, architecture, user stories, changelog, security, contributing, agent files) with the deterministic `dossier` CLI. Use when a repo has dossier.yaml, when asked to check or add a repo's docs, or before making a repo public.
 license: MIT
 compatibility: dossier 0.1.0 or later
-allowed-tools: Bash(dossier check *) Bash(dossier agent-help) Bash(dossier --version)
+allowed-tools: Bash(dossier check *) Bash(dossier index *) Bash(dossier trace *) Bash(dossier agent-help) Bash(dossier --version)
 ---
 
 # dossier
@@ -39,3 +39,5 @@ sentence (or restore the file). For something that lives in another repo, say wh
 - Decision records go in `docs/decisions/D-YYMMDD-<slug>.md`; `dossier new reasoning --slug <slug>`.
 - `dossier check [<name>] --json` and `dossier new <part> --json` print JSON with a `schema_version` field (now 1);
   a breaking change bumps it.
+- `dossier check stories --results FILE` reads JUnit XML reports and proves `built` accept lines ran and passed
+  (fails for `public: true` features in `docs/features.yaml`, warns otherwise).

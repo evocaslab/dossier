@@ -358,7 +358,7 @@ pub fn outside_code(
 #[must_use]
 pub fn strip_quoted(outside: &str) -> String {
     QUOTED
-        .replace_all(outside, |caps: &fancy_regex::Captures<'_>| {
+        .replace_all(outside, |caps: &fancy_regex::Captures<'_, str>| {
             let matched = caps.get(0).map_or("", |m| m.as_str());
             "\n".repeat(matched.bytes().filter(|&b| b == b'\n').count())
         })
@@ -369,7 +369,7 @@ pub fn strip_quoted(outside: &str) -> String {
 #[must_use]
 pub fn without_code(text: &str) -> Vec<String> {
     let outside = outside_code(text, false, None);
-    let blank = QUOTED.replace_all(&outside, |caps: &fancy_regex::Captures<'_>| {
+    let blank = QUOTED.replace_all(&outside, |caps: &fancy_regex::Captures<'_, str>| {
         let matched = caps.get(0).map_or("", |m| m.as_str());
         if caps.get(1).is_some() {
             let newlines = "\n".repeat(matched.bytes().filter(|&b| b == b'\n').count());
