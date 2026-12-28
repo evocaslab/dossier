@@ -102,6 +102,19 @@ def test_install_takes_the_release_tag_over_a_dev_version(tmp_path: Path) -> Non
     assert "--tag v0.4.0 tool" in _written(tmp_path)
 
 
+@pytest.mark.parametrize(
+    ("expression", "image"),
+    [
+        ("MIT OR Apache-2.0", "img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue"),
+        ("MIT", "img.shields.io/github/license/acme/tool"),
+    ],
+)
+def test_a_dual_license_badge_names_both(tmp_path: Path, expression: str, image: str) -> None:
+    _repo(tmp_path, "badges")
+    _put(tmp_path, "Cargo.toml", f'[workspace.package]\nlicense = "{expression}"\n')
+    assert image in _written(tmp_path)
+
+
 def test_the_ci_badge_follows_check_yml_too(tmp_path: Path) -> None:
     _repo(tmp_path, "badges")
     _put(tmp_path, ".github/workflows/check.yml", "on: push\n")

@@ -2,8 +2,10 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
-## Unreleased
+## 0.8.1 - 2026-12-28
 
+- Fixed: the README `badges` license badge of a dual-licensed package names the manifest's licenses; GitHub's badge
+  showed "not identifiable by github".
 - `registry --live` asks a URL again (after 2, 8 and 20 s) when the host answers 429 or 5xx, or does not answer, so one
   bad answer no longer stops a release.
 - **Needs link:** with `needs: true`, the `Needs:` line of the README block ends in an "all needs" link to
