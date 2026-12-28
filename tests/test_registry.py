@@ -240,7 +240,8 @@ def test_probe_reports_transport_error_as_zero(monkeypatch: pytest.MonkeyPatch) 
         raise urllib.error.URLError(msg)
 
     monkeypatch.setattr(urllib.request, "urlopen", unavailable)
-    monkeypatch.setattr(time, "sleep", lambda _: None)
+    delays: list[float] = []
+    monkeypatch.setattr(time, "sleep", delays.append)
     result = registry.probe(FIXTURES / "pass")
     assert result.status is Status.UNKNOWN
     assert result.message.count(" (0)") == 2
@@ -265,7 +266,7 @@ def test_probe_asks_again_after_a_transient_answer(
         # urllib raises for an error status; 200 is raised too, to avoid a fake response.
         raise urllib.error.HTTPError(request.full_url, code, "", Message(), None)
 
-    delays: list[int] = []
+    delays: list[float] = []
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(time, "sleep", delays.append)
     assert registry.probe(FIXTURES / "pass").status is expected
