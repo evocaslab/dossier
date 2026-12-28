@@ -32,7 +32,7 @@ def run(argv: list[str]) -> tuple[int, bytes]:
 def main() -> int:
     """Compare every case; exit 1 when one differs."""
     if len(sys.argv) != 2:  # noqa: PLR2004 (the program and the binary)
-        sys.stderr.write("usage: parity.py <rust binary>\n")
+        _ = sys.stderr.write("usage: parity.py <rust binary>\n")
         return 2
     rust = str(Path(sys.argv[1]).resolve())
     python = [sys.executable, "-m", "dossier"]
@@ -48,8 +48,8 @@ def main() -> int:
                     where = f"{name} {' '.join(output)} on {folder.relative_to(ROOT)}"
                     differing.append(f"{where}\n  python: {expected!r}\n  rust:   {actual!r}")
     for line in differing:
-        sys.stdout.write(f"{line}\n")
-    sys.stdout.write(f"parity: {cases - len(differing)}/{cases} cases equal\n")
+        _ = sys.stdout.write(f"{line}\n")
+    _ = sys.stdout.write(f"parity: {cases - len(differing)}/{cases} cases equal\n")
     return 1 if differing else 0
 
 
