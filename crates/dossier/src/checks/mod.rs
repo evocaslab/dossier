@@ -2,6 +2,7 @@
 //!
 //! A check without a function here is still Python only: the binary says `unknown`, never a pass.
 
+mod agents;
 mod boundaries;
 mod decisions;
 mod dossier;
@@ -9,6 +10,8 @@ mod features;
 mod freshness;
 mod front_door;
 mod reachable;
+mod stories;
+mod testindex;
 
 use std::path::Path;
 
@@ -26,7 +29,7 @@ pub const CHECKS: [(&str, Option<Check>); 17] = [
     ("dossier", Some(|root| Ok(dossier::check(root)))),
     ("reachable", Some(|root| Ok(reachable::check(root)))),
     ("decisions", Some(decisions::check)),
-    ("stories", None),
+    ("stories", Some(stories::check)),
     ("features", Some(|root| Ok(features::check(root)))),
     ("placeholders", None),
     ("quality", None),
@@ -37,7 +40,7 @@ pub const CHECKS: [(&str, Option<Check>); 17] = [
     ("registry", None),
     ("claims", None),
     ("readme-current", None),
-    ("agents", None),
+    ("agents", Some(agents::check)),
 ];
 
 /// Run one check; a file it cannot read makes it `unknown`, never a crash that stops the others.

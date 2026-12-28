@@ -12,7 +12,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PORTED = ("dossier", "reachable", "decisions", "boundaries", "front-door", "freshness", "features")
+PORTED = (
+    "dossier",
+    "reachable",
+    "decisions",
+    "boundaries",
+    "front-door",
+    "freshness",
+    "features",
+    "stories",
+    "agents",
+)
 FORMATS: tuple[tuple[str, ...], ...] = ((), ("--json",), ("--format", "check-result"))
 TIMEOUT_S = 600
 

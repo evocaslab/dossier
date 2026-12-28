@@ -15,8 +15,9 @@ static FENCE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(```|~~~)"));
 static HEADING: LazyLock<Regex> = LazyLock::new(|| re(r"^(#{1,6})\s+(.*?)\s*#*\s*$"));
 /// A `YYYY-MM-DD` shaped word.
 pub static DATE: LazyLock<Regex> = LazyLock::new(|| re(r"\b(\d{4}-\d{2}-\d{2})\b"));
-static LINK: LazyLock<Fancy> =
-    LazyLock::new(|| fancy(r#"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)"#));
+static LINK: LazyLock<Fancy> = LazyLock::new(|| {
+    fancy(r#"(?<!!)\[(?:!\[[^\]]*\]\([^)]*\)|[^\]])*\]\(([^)\s]+)(?:\s+"[^"]*")?\)"#)
+});
 static IMAGE: LazyLock<Regex> = LazyLock::new(|| re(r#"!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)"#));
 static REF_DEF: LazyLock<Regex> = LazyLock::new(|| re(r"^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?"));
 static HTML_ATTR: LazyLock<Regex> =
@@ -30,14 +31,19 @@ fn group(regex: &Regex, line: &str) -> Vec<String> {
         .collect()
 }
 
+/// Inline Markdown link targets on one line (not images, reference definitions or HTML attributes).
+#[must_use]
+pub fn inline_links(line: &str) -> Vec<String> {
+    LINK.captures_iter(line)
+        .flatten()
+        .filter_map(|c| c.get(1).map(|m| m.as_str().to_owned()))
+        .collect()
+}
+
 /// Every link target on one line: inline and image links, reference definitions, HTML attributes.
 #[must_use]
 pub fn link_targets(line: &str) -> Vec<String> {
-    let mut found: Vec<String> = LINK
-        .captures_iter(line)
-        .flatten()
-        .filter_map(|c| c.get(1).map(|m| m.as_str().to_owned()))
-        .collect();
+    let mut found = inline_links(line);
     found.extend(group(&IMAGE, line));
     found.extend(group(&REF_DEF, line));
     found.extend(group(&HTML_ATTR, line));

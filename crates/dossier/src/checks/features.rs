@@ -8,9 +8,10 @@ use needs_core::py;
 use needs_core::yaml::{self, Value};
 use regex::Regex;
 
+use super::stories;
 use crate::model::CheckResult;
 use crate::pat::full;
-use crate::{pyfs, text, yv};
+use crate::{pyfs, yv};
 
 const NAME: &str = "features";
 const FILE: &str = "docs/features.yaml";
@@ -19,61 +20,6 @@ const STORIES_PAGE: &str = "docs/user-stories.md";
 const STATUSES: [&str; 3] = ["built", "partial", "planned"];
 
 static STORY_ID: LazyLock<Regex> = LazyLock::new(|| full(r"[A-Z]{2,4}-[0-9]+"));
-static STORY_ENTRY: LazyLock<Regex> = LazyLock::new(|| full(r"([A-Z]{2,4}-[0-9]+):\s*(.+)"));
-
-fn story_statuses(root: &Path) -> Result<Option<HashMap<String, String>>, String> {
-    let page = root.join(STORIES_PAGE);
-    if !page.is_file() {
-        return Ok(None);
-    }
-    let content = pyfs::read_text(&page).map_err(|e| format!("cannot read {STORIES_PAGE}: {e}"))?;
-    let mut entries: HashMap<String, Vec<&str>> = HashMap::new();
-    let mut target: Option<String> = None;
-    let mut fenced = false;
-    for line in py::splitlines(&content) {
-        if text::is_fence(line) {
-            fenced = !fenced;
-        }
-        let heading = if fenced { None } else { text::heading(line) };
-        if let Some((depth, title)) = heading {
-            if depth == 2 {
-                if title == "Index" || title == "Retired" {
-                    target = None;
-                } else if let Some(caps) = STORY_ENTRY.captures(&title)
-                    && let Some(sid) = caps.get(1).map(|m| m.as_str().to_owned())
-                {
-                    entries.entry(sid.clone()).or_default();
-                    target = Some(sid);
-                } else {
-                    target = None;
-                }
-                continue;
-            }
-            if depth == 1 {
-                target = None;
-                continue;
-            }
-        }
-        if let Some(sid) = target.as_deref()
-            && let Some(lines) = entries.get_mut(sid)
-        {
-            lines.push(line);
-        }
-    }
-    let mut found = HashMap::new();
-    for (sid, lines) in entries {
-        let blocks = text::yaml_blocks(&lines);
-        let status = if let [block] = blocks.as_slice()
-            && let Ok(Value::Map(map)) = yaml::load(block)
-        {
-            yv::py_str_or(map.get("status"), "")
-        } else {
-            String::new()
-        };
-        found.insert(sid, status);
-    }
-    Ok(Some(found))
-}
 
 fn story_problems(
     fid: &str,
@@ -186,9 +132,11 @@ pub(super) fn check(root: &Path) -> CheckResult {
             format!("{FILE} needs `schema: {SCHEMA}` and a `features` list"),
         );
     };
-    let known = match story_statuses(root) {
+    let known = match stories::statuses(root) {
         Ok(known) => known,
-        Err(message) => return CheckResult::unknown(NAME, message),
+        Err(error) => {
+            return CheckResult::unknown(NAME, format!("cannot read {STORIES_PAGE}: {error}"));
+        }
     };
     let mut seen = HashSet::new();
     let mut problems = Vec::new();
