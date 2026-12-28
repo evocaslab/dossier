@@ -1,6 +1,6 @@
 id: t0
 kind: container
-name: "T0 commit: prek hooks (file checks, gitleaks, ruff)"
+name: "T0 commit: prek hooks (file checks, gitleaks, ruff, basedpyright)"
 parent: dossier
 tech: "prek"
 sources:

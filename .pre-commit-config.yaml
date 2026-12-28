@@ -44,6 +44,13 @@ repos:
         entry: uv run --frozen ruff check --force-exclude
         language: system
         types_or: [python, pyi]
+      # The type check of `just q-types`: a warning fails CI, so it fails the commit too.
+      - id: basedpyright
+        name: basedpyright
+        entry: uv run --frozen basedpyright
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
 
   - repo: local
     hooks:
