@@ -4,8 +4,11 @@
 
 mod agents;
 mod boundaries;
+mod claims;
+mod contracts;
 mod decisions;
 mod dossier;
+mod drift;
 mod features;
 mod freshness;
 mod front_door;
@@ -36,11 +39,11 @@ pub const CHECKS: [(&str, Option<Check>); 17] = [
     ("placeholders", Some(placeholders::check)),
     ("quality", None),
     ("freshness", Some(freshness::check)),
-    ("drift", None),
-    ("contracts", None),
+    ("drift", Some(drift::check)),
+    ("contracts", Some(contracts::check)),
     ("boundaries", Some(boundaries::check)),
     ("registry", None),
-    ("claims", None),
+    ("claims", Some(claims::check)),
     ("readme-current", None),
     ("agents", Some(agents::check)),
 ];

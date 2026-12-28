@@ -24,6 +24,9 @@ PORTED = (
     "links",
     "stories",
     "agents",
+    "contracts",
+    "claims",
+    "drift",
 )
 FORMATS: tuple[tuple[str, ...], ...] = ((), ("--json",), ("--format", "check-result"))
 TIMEOUT_S = 600

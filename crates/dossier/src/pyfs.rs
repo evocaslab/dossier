@@ -187,6 +187,15 @@ pub fn suffix(path: &Path) -> String {
     }
 }
 
+/// Name the license file a badge links to: the first that exists, else `LICENSE`.
+#[must_use]
+pub fn license_file(root: &Path) -> &'static str {
+    ["LICENSE", "LICENSE.md", "LICENSE.txt"]
+        .into_iter()
+        .find(|name| root.join(name).is_file())
+        .unwrap_or("LICENSE")
+}
+
 /// Today's date in UTC as `YYYY-MM-DD` parts: `(year, month, day)`.
 #[must_use]
 pub fn today() -> (i64, u32, u32) {
