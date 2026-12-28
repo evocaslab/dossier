@@ -20,8 +20,8 @@ One step for everything was not taken: the Python code grows while the port is o
 | Part | Rust |
 | --- | --- |
 | `check` options `--root`, `--json`, `--format`, `--skip`, `--version` | done |
-| `dossier`, `reachable`, `decisions`, `boundaries` | done |
-| the other 13 checks, `--fix`, `--diff` | open |
+| `dossier`, `reachable`, `decisions`, `boundaries`, `front-door`, `freshness`, `features` | done |
+| the other 10 checks, `--fix`, `--diff` | open |
 | `new`, `masthead`, `readme`, `quality`, `quickstart`, `registry`, `agent-help` | open |
 | hook, Action and PyPI wheel (`maturin`, `bindings = "bin"`), removal of the Python code | last, one release |
 
