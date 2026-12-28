@@ -52,6 +52,8 @@ accept:
     test: test_stories_skipped_or_ignored_test_fails_with_name
   - gwt: Given a story yaml block with an unknown key or a wrong type, when dossier check stories runs, then it fails and names docs/user-stories.md:LINE:COL.
     test: test_stories_unknown_key_and_wrong_type_name_position
+  - gwt: Given JUnit XML results with passed, skipped and absent tests for three built lines, when dossier check stories --results runs, then it reports 1 of 3 lines passed and names the other two.
+    test: results_reports_passed_skipped_and_absent
   - gwt: Given a file listed under parts that no chain of at most two links from README.md reaches, when dossier check reachable runs, then it fails and names the file.
     test: test_reachable_three_links_away_fails_and_names_file
   - gwt: Given a folder part, when the folder or one of its files is linked from README.md, then reachable counts it as reached.

@@ -88,7 +88,7 @@ The commands (this block is printed by the CLI and checked by [`generated:`](doc
 <!-- dossier:commands:start -->
 
 ```text
-dossier check [NAME] [--root DIR] [--skip CHECK]... [--fix | --diff] [--json | --format check-result]
+dossier check [NAME] [--root DIR] [--skip CHECK]... [--results FILE]... [--fix | --diff] [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
 dossier readme [--root DIR] [--write]

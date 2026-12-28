@@ -36,6 +36,8 @@ pub struct Feature {
     pub status: String,
     /// Whether `public: true`.
     pub public: bool,
+    /// Story ids in `usecases`.
+    pub usecases: Vec<String>,
     /// Problems found in this entry.
     pub problems: Vec<String>,
 }
@@ -92,6 +94,7 @@ fn check_entry(
             summary: String::new(),
             status: String::new(),
             public: false,
+            usecases: Vec::new(),
             problems: vec![format!("entry {number} is not a mapping")],
         };
     };
@@ -139,12 +142,23 @@ fn check_entry(
         }
     };
     story_problems(&label, &status, data.get("usecases"), known, &mut problems);
+    let usecases = data
+        .get("usecases")
+        .and_then(Value::as_seq)
+        .map_or_default(|items| {
+            items
+                .iter()
+                .map(Value::py_str)
+                .filter(|sid| STORY_ID.is_match(sid))
+                .collect()
+        });
     Feature {
         id: fid,
         name,
         summary,
         status,
         public,
+        usecases,
         problems,
     }
 }
@@ -227,6 +241,20 @@ pub(super) fn published(found: &[Feature]) -> Vec<&Feature> {
         .iter()
         .filter(|f| f.public && f.status == "built" && f.problems.is_empty())
         .collect()
+}
+
+/// Story ids used by `public: true` features in `docs/features.yaml`; empty when absent.
+pub(super) fn public_usecases(root: &Path) -> Result<HashSet<String>, String> {
+    let path = root.join(FILE);
+    if !path.is_file() {
+        return Ok(HashSet::new());
+    }
+    let found = load(root)?;
+    Ok(found
+        .into_iter()
+        .filter(|f| f.public)
+        .flat_map(|f| f.usecases)
+        .collect())
 }
 
 pub(super) fn check(root: &Path) -> CheckResult {

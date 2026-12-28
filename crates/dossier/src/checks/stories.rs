@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use needs_core::py;
@@ -17,7 +17,7 @@ use crate::model::{CheckResult, Finding, Status};
 use crate::pat::{full, re};
 use crate::{config, pyfs, text, yv};
 
-use super::testindex;
+use super::{features, testindex};
 
 const NAME: &str = "stories";
 const PAGE: &str = "docs/user-stories.md";
@@ -531,18 +531,26 @@ fn check_entry(
     lines: &[(usize, &str)],
     root: &Path,
     index: Option<&(HashSet<String>, HashSet<String>)>,
-) -> Vec<Finding> {
+) -> (Vec<Finding>, Option<StoryBlock>) {
     let blocks = yaml_blocks_with_lines(lines);
     let [(start_line, block)] = blocks.as_slice() else {
-        return vec![story_finding(
-            "yaml-blocks",
-            sid,
-            format!("{} yaml blocks, want 1", blocks.len()),
-        )];
+        return (
+            vec![story_finding(
+                "yaml-blocks",
+                sid,
+                format!("{} yaml blocks, want 1", blocks.len()),
+            )],
+            None,
+        );
     };
     let data: StoryBlock = match serde_saphyr::from_str_with_options(block, yaml_options()) {
         Ok(parsed) => parsed,
-        Err(err) => return vec![classify_yaml_error(sid, *start_line, block, &err)],
+        Err(err) => {
+            return (
+                vec![classify_yaml_error(sid, *start_line, block, &err)],
+                None,
+            );
+        }
     };
     let mut problems = Vec::new();
     if let Some(schema) = data.schema.as_ref()
@@ -588,7 +596,7 @@ fn check_entry(
         ));
     }
     problems.extend(check_accept(sid, &data, root, index));
-    problems
+    (problems, Some(data))
 }
 
 fn index_ids(lines: &[&str]) -> BTreeSet<String> {
@@ -611,7 +619,190 @@ fn py_str_list(items: impl IntoIterator<Item = String>) -> String {
     format!("[{}]", quoted.join(", "))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CaseOutcome {
+    Passed,
+    Skipped,
+    Failed,
+}
+
+struct JUnitCase {
+    name: String,
+    classname: Option<String>,
+    outcome: CaseOutcome,
+}
+
+fn parse_junit_files(files: &[PathBuf]) -> std::result::Result<Vec<JUnitCase>, CheckResult> {
+    let mut cases = Vec::new();
+    for path in files {
+        let text = match pyfs::read_text(path) {
+            Ok(text) => text,
+            Err(err) => {
+                return Err(CheckResult::unknown(
+                    NAME,
+                    format!("could not read {}: {err}", path.display()),
+                ));
+            }
+        };
+        // `roxmltree::Document::parse` rejects DTDs (`allow_dtd: false`) and never expands external entities.
+        let doc = match roxmltree::Document::parse(&text) {
+            Ok(doc) => doc,
+            Err(err) => {
+                return Err(CheckResult::unknown(
+                    NAME,
+                    format!("could not parse XML in {}: {err}", path.display()),
+                ));
+            }
+        };
+        if !matches!(
+            doc.root_element().tag_name().name(),
+            "testsuites" | "testsuite"
+        ) {
+            return Err(CheckResult::unknown(
+                NAME,
+                format!("{} is not a JUnit XML report", path.display()),
+            ));
+        }
+        for node in doc
+            .descendants()
+            .filter(|n| n.is_element() && n.has_tag_name("testcase"))
+        {
+            let name = node.attribute("name").unwrap_or_default().to_owned();
+            let classname = node.attribute("classname").map(str::to_owned);
+            let mut has_failure = false;
+            let mut has_skipped = false;
+            for child in node.children().filter(roxmltree::Node::is_element) {
+                if child.has_tag_name("failure") || child.has_tag_name("error") {
+                    has_failure = true;
+                } else if child.has_tag_name("skipped") {
+                    has_skipped = true;
+                }
+            }
+            let outcome = if has_failure {
+                CaseOutcome::Failed
+            } else if has_skipped {
+                CaseOutcome::Skipped
+            } else {
+                CaseOutcome::Passed
+            };
+            cases.push(JUnitCase {
+                name,
+                classname,
+                outcome,
+            });
+        }
+    }
+    Ok(cases)
+}
+
+fn testcase_matches(story_test: &str, tc: &JUnitCase) -> bool {
+    if tc.name == story_test {
+        return true;
+    }
+    let base = tc.name.split('[').next().unwrap_or(&tc.name);
+    if base == story_test {
+        return true;
+    }
+    let tail = base.rsplit("::").next().unwrap_or(base);
+    if tail == story_test {
+        return true;
+    }
+    let leaf = tc.name.rsplit(" > ").next().unwrap_or(&tc.name);
+    if leaf == story_test {
+        return true;
+    }
+    if story_test.contains("::")
+        && let Some(cls) = tc.classname.as_deref()
+    {
+        return format!("{cls}::{base}") == story_test
+            || format!("{cls}::{}", tc.name) == story_test;
+    }
+    false
+}
+
+fn evaluate_story_results(
+    sid: &str,
+    data: &StoryBlock,
+    cases: &[JUnitCase],
+    public_stories: &HashSet<String>,
+    problems: &mut Vec<Finding>,
+    passed_stories: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) {
+    if data.status.as_ref().map(|s| s.value.as_str()) != Some("built") {
+        return;
+    }
+    let Some(accept) = data
+        .accept
+        .as_ref()
+        .map(|s| s.value.as_slice())
+        .filter(|items| !items.is_empty())
+    else {
+        return;
+    };
+    let total = accept.len();
+    let mut passed = 0_usize;
+    let mut uncounted = Vec::new();
+    for (idx, item) in accept.iter().enumerate() {
+        let line_num = idx + 1;
+        let test = item
+            .as_ref()
+            .and_then(|s| s.value.test.as_ref())
+            .map(|s| s.value.as_str())
+            .filter(|t| !t.is_empty());
+        let Some(test_name) = test else {
+            uncounted.push(format!("line {line_num} (unnamed): absent"));
+            continue;
+        };
+        let mut matched = false;
+        let mut any_failed = false;
+        let mut any_skipped = false;
+        for tc in cases.iter().filter(|tc| testcase_matches(test_name, tc)) {
+            matched = true;
+            match tc.outcome {
+                CaseOutcome::Failed => any_failed = true,
+                CaseOutcome::Skipped => any_skipped = true,
+                CaseOutcome::Passed => {}
+            }
+        }
+        if !matched {
+            uncounted.push(format!("line {line_num} {test_name}: absent"));
+        } else if any_failed {
+            uncounted.push(format!("line {line_num} {test_name}: failed"));
+        } else if any_skipped {
+            uncounted.push(format!("line {line_num} {test_name}: skipped"));
+        } else {
+            passed += 1;
+        }
+    }
+    if uncounted.is_empty() {
+        passed_stories.push(format!("{sid}: {passed} of {total} lines passed"));
+    } else {
+        let detail = format!(
+            "{passed} of {total} lines passed ({})",
+            uncounted.join(", ")
+        );
+        if public_stories.contains(sid) {
+            problems.push(story_finding("test-results", sid, detail));
+        } else {
+            warnings.push(format!("{sid}: {detail}"));
+        }
+    }
+}
+
 pub(super) fn check(root: &Path) -> Result<CheckResult> {
+    check_with_results(root, &[])
+}
+
+pub(super) fn check_with_results(root: &Path, result_files: &[PathBuf]) -> Result<CheckResult> {
+    let parsed_cases = if result_files.is_empty() {
+        None
+    } else {
+        match parse_junit_files(result_files) {
+            Ok(cases) => Some(cases),
+            Err(unknown) => return Ok(unknown),
+        }
+    };
     let page = root.join(PAGE);
     if !page.is_file() {
         return Ok(if config::is_internal(root) {
@@ -646,8 +837,11 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
         .iter()
         .any(|(_, _, lines)| lines.iter().any(|(_, line)| line.contains("status: built")));
     let tests = built.then(|| testindex::names(root));
+    let mut blocks_by_id = Vec::with_capacity(parsed.entries.len());
     for (sid, _, lines) in &parsed.entries {
-        problems.extend(check_entry(sid, lines, root, tests.as_ref()));
+        let (entry_problems, block) = check_entry(sid, lines, root, tests.as_ref());
+        problems.extend(entry_problems);
+        blocks_by_id.push((sid.as_str(), block));
     }
     let entry_ids: BTreeSet<String> = parsed
         .entries
@@ -675,20 +869,85 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
             format!("{reused} is retired but used again"),
         ));
     }
+    let (passed_stories, warnings) = if let Some(cases) = parsed_cases.as_deref() {
+        match collect_results(root, &blocks_by_id, cases, &mut problems) {
+            Ok(pair) => pair,
+            Err(unknown) => return Ok(unknown),
+        }
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    Ok(finish_check(
+        parsed.entries.len(),
+        parsed_cases.is_some(),
+        problems,
+        &passed_stories,
+        &warnings,
+    ))
+}
+
+fn collect_results(
+    root: &Path,
+    blocks_by_id: &[(&str, Option<StoryBlock>)],
+    cases: &[JUnitCase],
+    problems: &mut Vec<Finding>,
+) -> std::result::Result<(Vec<String>, Vec<String>), CheckResult> {
+    let public_stories =
+        features::public_usecases(root).map_err(|msg| CheckResult::unknown(NAME, msg))?;
+    let mut passed_stories = Vec::new();
+    let mut warnings = Vec::new();
+    for (sid, block) in blocks_by_id {
+        if let Some(data) = block.as_ref() {
+            evaluate_story_results(
+                sid,
+                data,
+                cases,
+                &public_stories,
+                problems,
+                &mut passed_stories,
+                &mut warnings,
+            );
+        }
+    }
+    Ok((passed_stories, warnings))
+}
+
+fn finish_check(
+    entry_count: usize,
+    has_results: bool,
+    problems: Vec<Finding>,
+    passed_stories: &[String],
+    warnings: &[String],
+) -> CheckResult {
     if !problems.is_empty() {
         let joined: Vec<&str> = problems.iter().map(|f| f.message.as_str()).collect();
-        let message = format!("{} problem(s): {}", problems.len(), joined.join("; "));
-        return Ok(CheckResult {
+        let mut message = format!("{} problem(s): {}", problems.len(), joined.join("; "));
+        if !warnings.is_empty() {
+            message.push_str("; warning: ");
+            message.push_str(&warnings.join("; "));
+        }
+        return CheckResult {
             check: NAME.to_owned(),
             status: Status::Fail,
             message,
             findings: problems,
-        });
+        };
     }
-    Ok(CheckResult::ok(
-        NAME,
-        format!("{} stor(y/ies) valid, Index matches", parsed.entries.len()),
-    ))
+    let mut summary = format!("{entry_count} stor(y/ies) valid, Index matches");
+    if has_results {
+        if !passed_stories.is_empty() {
+            summary.push_str("; ");
+            summary.push_str(&passed_stories.join("; "));
+        }
+        if !warnings.is_empty() {
+            summary.push_str("; warning: ");
+            summary.push_str(&warnings.join("; "));
+        }
+        if passed_stories.is_empty() && warnings.is_empty() {
+            summary.push_str("; 0 built stories checked against results");
+        }
+    }
+    CheckResult::ok(NAME, summary)
 }
 
 #[cfg(test)]
@@ -901,5 +1160,155 @@ mod tests {
             elapsed < Duration::from_secs(1),
             "check stories took {elapsed:?} for 500 stories"
         );
+    }
+
+    fn write_built_repo(dir: &TempDir, tests: &[&str], features_yaml: Option<&str>) {
+        let docs = dir.path().join("docs");
+        let test_dir = dir.path().join("tests");
+        fs::create_dir_all(&docs).unwrap();
+        fs::create_dir_all(&test_dir).unwrap();
+        let mut accept_lines = String::new();
+        let mut py_tests = String::new();
+        for (idx, name) in tests.iter().enumerate() {
+            writeln!(
+                accept_lines,
+                "  - gwt: Given a{idx}, when b{idx}, then c{idx}.\n    test: {name}"
+            )
+            .unwrap();
+            writeln!(py_tests, "def {name}():\n    assert True\n").unwrap();
+        }
+        let body = doc_with_block(&format!(
+            "```yaml\nschema: 1\nid: US-1\nactor: user\ngoal: g\nstatus: built\naccept:\n{accept_lines}```\n"
+        ));
+        fs::write(docs.join("user-stories.md"), body).unwrap();
+        fs::write(test_dir.join("test_suite.py"), py_tests).unwrap();
+        if let Some(yaml) = features_yaml {
+            fs::write(docs.join("features.yaml"), yaml).unwrap();
+        }
+    }
+
+    #[test]
+    fn results_reports_passed_skipped_and_absent() {
+        let dir = TempDir::new().unwrap();
+        write_built_repo(&dir, &["test_one", "test_two", "test_three"], None);
+        let junit = dir.path().join("junit.xml");
+        fs::write(
+            &junit,
+            r#"<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="pytest" tests="2">
+    <testcase classname="tests.test_suite" name="test_one" time="0.01"/>
+    <testcase classname="tests.test_suite" name="test_two" time="0.00">
+      <skipped message="not ready"/>
+    </testcase>
+  </testsuite>
+</testsuites>
+"#,
+        )
+        .unwrap();
+
+        let res = check_with_results(dir.path(), &[junit]).unwrap();
+        assert_eq!(res.status, Status::Ok, "{}", res.message);
+        assert!(res.message.contains("warning:"), "{}", res.message);
+        assert!(res.message.contains("1 of 3"), "{}", res.message);
+        assert!(res.message.contains("test_two: skipped"), "{}", res.message);
+        assert!(
+            res.message.contains("test_three: absent"),
+            "{}",
+            res.message
+        );
+    }
+
+    #[test]
+    fn results_fail_when_story_used_by_public_feature() {
+        let dir = TempDir::new().unwrap();
+        let features = "schema: 1\nfeatures:\n  - id: f.pub\n    name: Public\n    summary: Pub feature\n    status: built\n    public: true\n    usecases: [US-1]\n";
+        write_built_repo(&dir, &["test_one", "test_two"], Some(features));
+        let junit = dir.path().join("junit.xml");
+        fs::write(
+            &junit,
+            r#"<testsuite name="nextest">
+  <testcase classname="app::tests" name="mod::tests::test_one"/>
+  <testcase classname="app::tests" name="mod::tests::test_two">
+    <failure message="boom"/>
+  </testcase>
+</testsuite>"#,
+        )
+        .unwrap();
+
+        let res = check_with_results(dir.path(), &[junit]).unwrap();
+        assert_eq!(res.status, Status::Fail, "{}", res.message);
+        assert_eq!(res.findings.len(), 1);
+        assert_eq!(res.findings[0].rule, "test-results");
+        assert_eq!(res.findings[0].part, "docs/user-stories.md#US-1");
+        assert!(res.message.contains("1 of 2"), "{}", res.message);
+        assert!(res.message.contains("test_two: failed"), "{}", res.message);
+    }
+
+    #[test]
+    fn results_require_all_matching_cases_and_support_variants() {
+        let dir = TempDir::new().unwrap();
+        write_built_repo(
+            &dir,
+            &["test_param", "test_rust", "test_vitest", "test_multi"],
+            None,
+        );
+        let junit_a = dir.path().join("a.xml");
+        let junit_b = dir.path().join("b.xml");
+        fs::write(
+            &junit_a,
+            r#"<testsuites>
+  <testsuite name="py">
+    <testcase classname="tests.test_suite" name="test_param[a]"/>
+    <testcase classname="tests.test_suite" name="test_param[b]"/>
+    <testcase classname="crate::tests" name="crate::tests::test_rust"/>
+    <testcase classname="suite" name="describe > test_vitest"/>
+    <testcase classname="tests.test_suite" name="test_multi[1]"/>
+  </testsuite>
+</testsuites>"#,
+        )
+        .unwrap();
+        fs::write(
+            &junit_b,
+            r#"<testsuite name="py2">
+  <testcase classname="tests.test_suite" name="test_multi[2]">
+    <error message="err"/>
+  </testcase>
+</testsuite>"#,
+        )
+        .unwrap();
+
+        let res = check_with_results(dir.path(), &[junit_a, junit_b]).unwrap();
+        assert_eq!(res.status, Status::Ok, "{}", res.message);
+        assert!(res.message.contains("3 of 4"), "{}", res.message);
+        assert!(
+            res.message.contains("test_multi: failed"),
+            "{}",
+            res.message
+        );
+    }
+
+    #[test]
+    fn results_unreadable_non_xml_or_dtd_is_unknown() {
+        let dir = TempDir::new().unwrap();
+        write_built_repo(&dir, &["test_one"], None);
+
+        let missing = dir.path().join("missing.xml");
+        let res_missing = check_with_results(dir.path(), &[missing]).unwrap();
+        assert_eq!(res_missing.status, Status::Unknown);
+
+        let bad_xml = dir.path().join("bad.xml");
+        fs::write(&bad_xml, "not xml at all").unwrap();
+        let res_bad = check_with_results(dir.path(), &[bad_xml]).unwrap();
+        assert_eq!(res_bad.status, Status::Unknown);
+
+        let dtd_xml = dir.path().join("dtd.xml");
+        fs::write(
+            &dtd_xml,
+            r#"<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><testsuite><testcase name="&xxe;"/></testsuite>"#,
+        )
+        .unwrap();
+        let res_dtd = check_with_results(dir.path(), &[dtd_xml]).unwrap();
+        assert_eq!(res_dtd.status, Status::Unknown);
     }
 }

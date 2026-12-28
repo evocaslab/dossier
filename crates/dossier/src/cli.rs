@@ -173,6 +173,9 @@ struct CheckArgs {
     /// Do not run this check (repeatable).
     #[arg(long)]
     skip: Vec<String>,
+    /// `JUnit` XML report(s) for `stories` (repeatable).
+    #[arg(long = "results", value_name = "FILE")]
+    results: Vec<PathBuf>,
     /// Write the safe fixes, then check the result.
     #[arg(long = "fix", conflicts_with = "diff")]
     apply: bool,
@@ -229,6 +232,9 @@ fn usage_problem(args: &CheckArgs) -> Option<String> {
     strangers.sort();
     if let Some(name) = strangers.first() {
         return Some(unknown(name));
+    }
+    if !args.results.is_empty() && args.name.as_deref() != Some("stories") {
+        return Some("--results can only be used with check 'stories'".to_owned());
     }
     args.name
         .as_ref()
@@ -292,7 +298,13 @@ fn check(args: &CheckArgs) -> io::Result<u8> {
     let results: Vec<CheckResult> = CHECKS
         .into_iter()
         .filter(|(name, _)| selected.contains(name))
-        .map(|(name, check)| checks::run(name, check, &root))
+        .map(|(name, check)| {
+            if name == "stories" && !args.results.is_empty() {
+                checks::run_stories_with_results(&root, &args.results)
+            } else {
+                checks::run(name, check, &root)
+            }
+        })
         .collect();
     let code = u8::try_from(exit_code(&results)).unwrap_or(1);
     let left_out: Vec<&str> = CHECKS
@@ -786,8 +798,11 @@ fn agent_help_page() -> String {
 {NAME} {VERSION}: check that a repo carries the documents that explain it. No LLM, no network.
 
 COMMANDS
-  dossier check [NAME] [--root DIR] [--skip CHECK]... [--fix | --diff] [--json | --format check-result]
+  dossier check [NAME] [--root DIR] [--skip CHECK]... [--results FILE]... [--fix | --diff] [--json | --format check-result]
       Run all checks, or one: {checks}.
+      --results FILE (repeatable, only with `stories`) reads JUnit XML reports and checks that every `built`
+      accept line's test ran and passed; reports \"N of M lines passed\" per story (fails for `public: true`
+      features in docs/features.yaml, warns otherwise; unreadable or non-XML is unknown).
       --fix writes the safe fixes of the checks that run, then checks; --diff prints them as a patch on stdout
       and writes nothing (the report goes to stderr). Safe means only derived text changes: marked
       `generated:` blocks (contracts), the masthead block behind `uses` badges (claims), the readme blocks
