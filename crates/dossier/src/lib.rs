@@ -6,7 +6,9 @@
 pub mod checks;
 pub mod cli;
 pub mod config;
+pub mod diff;
 pub mod error;
+pub mod fix;
 mod html_entities;
 pub mod model;
 pub mod pat;

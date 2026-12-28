@@ -4,8 +4,8 @@
 
 mod agents;
 mod boundaries;
-mod claims;
-mod contracts;
+pub(crate) mod claims;
+pub(crate) mod contracts;
 mod decisions;
 mod dossier;
 mod drift;
@@ -14,10 +14,10 @@ mod freshness;
 mod front_door;
 mod links;
 mod placeholders;
-mod quality;
+pub(crate) mod quality;
 mod reachable;
-mod readme_current;
-mod registry;
+pub(crate) mod readme_current;
+pub(crate) mod registry;
 mod stories;
 mod testindex;
 

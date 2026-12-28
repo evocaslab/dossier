@@ -14,7 +14,7 @@ use crate::model::CheckResult;
 use crate::pat::full;
 use crate::{proc, pyfs, text};
 
-const NAME: &str = "contracts";
+pub(crate) const NAME: &str = "contracts";
 const TIMEOUT_S: u64 = 60;
 const MAX_DEPTH: usize = 2;
 const SKIP_DIRS: [&str; 7] = [
@@ -30,7 +30,7 @@ const SKIP_DIRS: [&str; 7] = [
 static SEMVER_TAG: LazyLock<Regex> =
     LazyLock::new(|| full(r"v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))"));
 
-enum Render {
+pub(crate) enum Render {
     Output(String),
     Problem(String),
     Unknown(String),
@@ -210,7 +210,7 @@ fn changelog(root: &Path) -> Result<(Vec<String>, Vec<String>)> {
     Ok((Vec::new(), Vec::new()))
 }
 
-fn render(root: &Path, entry: &Generated) -> Result<Render> {
+pub(crate) fn render(root: &Path, entry: &Generated) -> Result<Render> {
     let Some(program) = entry.cmd.first() else {
         return Ok(Render::Unknown(format!(
             "{}: command  not installed",
@@ -266,6 +266,42 @@ fn block(text: &str, name: &str) -> Option<String> {
     let lines = py::splitlines(text);
     let (start, end) = span(&lines, name)?;
     Some(lines.get(start + 1..end)?.join("\n"))
+}
+
+pub(crate) fn with_block(text: &str, name: &str, rendered: &str) -> String {
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let Some((start, end)) = span(&lines, name) else {
+        return text.to_owned();
+    };
+    let body = rendered.trim_matches('\n');
+    let Some(old) = block(text, name) else {
+        return text.to_owned();
+    };
+    if py::strip(body).is_empty() || old.trim_matches('\n') == body {
+        return text.to_owned();
+    }
+    let inner = lines.get(start + 1..end).unwrap_or_default();
+    let filled: Vec<usize> = inner
+        .iter()
+        .enumerate()
+        .filter(|(_, ln)| !py::strip(ln).is_empty())
+        .map(|(i, _)| i)
+        .collect();
+    let before = filled.first().copied().unwrap_or(1);
+    let after = filled.last().map_or(1, |last| inner.len() - last - 1);
+    let prefix = lines.get(..=start).unwrap_or_default().concat();
+    let suffix = lines.get(end..).unwrap_or_default().concat();
+    let new = format!(
+        "{prefix}{}{body}\n{}{suffix}",
+        "\n".repeat(before),
+        "\n".repeat(after)
+    );
+    let written = block(&new, name);
+    if written.as_deref().map(|w| w.trim_matches('\n')) == Some(body) {
+        new
+    } else {
+        text.to_owned()
+    }
 }
 
 fn compare(root: &Path, entry: &Generated, rendered: &str) -> Result<String> {
