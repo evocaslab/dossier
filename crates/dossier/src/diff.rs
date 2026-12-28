@@ -111,12 +111,7 @@ fn matching_blocks(old: &[&str], new: &[&str]) -> Vec<(usize, usize, usize)> {
                 queue.push((old_lo, old_start, new_lo, new_start));
             }
             if old_start + match_len < old_hi && new_start + match_len < new_hi {
-                queue.push((
-                    old_start + match_len,
-                    old_hi,
-                    new_start + match_len,
-                    new_hi,
-                ));
+                queue.push((old_start + match_len, old_hi, new_start + match_len, new_hi));
             }
         }
     }
@@ -217,7 +212,13 @@ fn grouped_opcodes(old: &[&str], new: &[&str], context: usize) -> Vec<Vec<Opcode
         }
         group.push(code);
     }
-    let only_equal = matches!(group.as_slice(), [Opcode { tag: Tag::Equal, .. }]);
+    let only_equal = matches!(
+        group.as_slice(),
+        [Opcode {
+            tag: Tag::Equal,
+            ..
+        }]
+    );
     if !group.is_empty() && !only_equal {
         groups.push(group);
     }
