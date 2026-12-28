@@ -1,6 +1,6 @@
 # User stories: dossier
 
-Reviewed against the code on 2026-11-26.
+Reviewed against the code on 2026-12-28.
 
 One entry per goal a person or agent reaches with dossier, the Given/When/Then lines that confirm it, and the test
 and command that prove it. Status: `built` (every line names a test that exists), `partial`, `planned`, `gap`.
@@ -184,7 +184,7 @@ accept:
   - gwt: Given a generated copy that differs from its source, when the check runs, then it fails and `--write` fixes it.
     test: test_stale_copy_fails_and_write_repairs_it
   - gwt: Given a dead URL of the repository, when `--live` asks it, then the line fails; an unanswered one is unknown.
-    test: test_probe_reports_dead_and_unasked
+    test: probe_reports_dead_and_unasked
 proof:
   cmd: uv run dossier registry
 ```

@@ -1,6 +1,6 @@
 # dossier: instructions for AI agents
 
-Python 3.12+ uv project, Typer CLI, package `evocaslab-dossier`, commands `dossier` and `evocaslab-dossier`.
+Rust CLI (crate `evocaslab-dossier`, in `crates/dossier/`), packaged for PyPI with `maturin` (`bindings = "bin"`), commands `dossier` and `evocaslab-dossier`.
 
 ## Gate
 
@@ -8,8 +8,8 @@ Python 3.12+ uv project, Typer CLI, package `evocaslab-dossier`, commands `dossi
 just q-check
 ```
 
-It runs `uv sync`, ruff (format and lint), needs.yaml, `reuse lint`, zizmor (workflows), basedpyright, pytest, `dossier check` and `just q-rust` (the Rust port:
-fmt, clippy, tests and `scripts/parity.py`; [rust-port](docs/design/rust-port.md)).
+It runs `uv sync`, ruff (format and lint), needs.yaml, `reuse lint`, zizmor (workflows), basedpyright, `just q-rust`
+(fmt, clippy, unit tests and binary build), pytest against the built binary, and `dossier check`.
 The `gate` job in `.github/workflows/ci.yml` runs the same recipe on every pull request and is the required check on
 `main`: land through a pull request once it is green.
 
@@ -20,7 +20,7 @@ Ruff selects `ALL`; fix findings instead of adding ignores. The repo checks itse
 - Checks are deterministic: no LLM, no network; a missing tool or input is `unknown`
   ([D-261124-deterministic-checks](docs/decisions/D-261124-deterministic-checks.md)).
 - Commands run only when the checked repo declares them, as argv with no shell and a timeout.
-- Keep the import layers in `pyproject.toml` (`[tool.importlinter]`); see [ARCHITECTURE.md](ARCHITECTURE.md).
+- Keep the Rust crate self-contained under `crates/dossier/`; see [ARCHITECTURE.md](ARCHITECTURE.md).
 - A new check: follow [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-check).
 - A `built` user story names tests that exist; update `docs/user-stories.md` when behaviour changes.
 - Every release: bump `version` in `pyproject.toml` and `Cargo.toml` (then `cargo update --workspace`), add the `## X.Y.Z - date` heading in `CHANGELOG.md`, move the pin
@@ -39,7 +39,7 @@ Conformance: dev-flow
 | Tier | Where | What runs |
 | --- | --- | --- |
 | T0 commit | `prek` hooks (`.pre-commit-config.yaml`) | file checks, gitleaks on the staged changes, ruff, basedpyright |
-| T1 push | `just q-check`, by hand before hand-back | `uv sync`, ruff, needs.yaml, reuse lint, zizmor, basedpyright, pytest, `dossier check` |
+| T1 push | `just q-check`, by hand before hand-back | `uv sync`, ruff, needs.yaml, reuse lint, zizmor, basedpyright, cargo fmt/clippy/test, pytest, `dossier check` |
 | T2 landing | `ci.yml` on a pull request, required check `gate` | `just q-check` |
 | T3 main | `ci.yml` on push to main | `just q-check` again; a release tag needs it green |
 | T4 nightly | `nightly.yml`, daily at 02:34 UTC and by hand | `just q-check`, the hooks, `gitleaks-history` over the whole git history |

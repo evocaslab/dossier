@@ -1,7 +1,8 @@
 # The Rust port
 
-`dossier` moves from Python to one Rust binary (crate `evocaslab-dossier`, in `crates/dossier/`). The output must not
-change: the same findings, exit codes and `--json`.
+The port is complete (switched in 0.9.0): `dossier` is one Rust binary (crate `evocaslab-dossier`, in
+`crates/dossier/`), packaged for PyPI with `maturin` (`bindings = "bin"`). The output, exit codes and `--json` are
+unchanged.
 
 ## Method: kind by kind, behind the same command line
 
@@ -23,7 +24,7 @@ One step for everything was not taken: the Python code grows while the port is o
 | all 17 checks | done |
 | `--fix`, `--diff` | done |
 | `new`, `masthead`, `readme`, `quality`, `quickstart`, `registry`, `agent-help` | done |
-| hook, Action and PyPI wheel (`maturin`, `bindings = "bin"`), removal of the Python code | last, one release |
+| hook, Action and PyPI wheel (`maturin`, `bindings = "bin"`), removal of the Python code | done |
 
 ## Known differences
 
