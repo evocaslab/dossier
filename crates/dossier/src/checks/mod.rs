@@ -40,14 +40,17 @@ pub const CHECKS: [(&str, Option<Check>); 17] = [
     ("stories", Some(stories::check)),
     ("features", Some(|root| Ok(features::check(root)))),
     ("placeholders", Some(placeholders::check)),
-    ("quality", Some(quality::check)),
+    ("quality", Some(|root| Ok(quality::check(root)))),
     ("freshness", Some(freshness::check)),
     ("drift", Some(drift::check)),
     ("contracts", Some(contracts::check)),
     ("boundaries", Some(boundaries::check)),
     ("registry", Some(registry::check)),
     ("claims", Some(claims::check)),
-    ("readme-current", Some(readme_current::check)),
+    (
+        "readme-current",
+        Some(|root| Ok(readme_current::check(root))),
+    ),
     ("agents", Some(agents::check)),
 ];
 

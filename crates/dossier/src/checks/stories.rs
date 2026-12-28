@@ -348,11 +348,7 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
         .entries
         .iter()
         .any(|(_, lines)| lines.join("\n").contains("status: built"));
-    let tests = if built {
-        Some(testindex::names(root))
-    } else {
-        None
-    };
+    let tests = built.then(|| testindex::names(root));
     for (sid, lines) in &parsed.entries {
         problems.extend(check_entry(sid, lines, root, tests.as_ref()));
     }

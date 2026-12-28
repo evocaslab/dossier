@@ -256,10 +256,9 @@ fn span(lines: &[&str], name: &str) -> Option<(usize, usize)> {
             found.push((kind, idx));
         }
     }
-    if found.len() == 2 && found[0].0 == "start" && found[1].0 == "end" {
-        Some((found[0].1, found[1].1))
-    } else {
-        None
+    match found.as_slice() {
+        [("start", start), ("end", end)] => Some((*start, *end)),
+        _ => None,
     }
 }
 

@@ -12,7 +12,6 @@ use toml::{Table, Value as Toml};
 
 use super::features;
 use crate::config::{self, Dossier, Readme};
-use crate::error::Result;
 use crate::model::CheckResult;
 use crate::pat::{full, re};
 use crate::{proc, pyfs, text};
@@ -88,17 +87,16 @@ fn license_expression(root: &Path) -> std::result::Result<Option<String>, Error>
     };
     let pyproject = manifest(&root.join("pyproject.toml"))?;
     let cargo = manifest(&root.join("Cargo.toml"))?;
-    for found in [
+    Ok([
         toml_str(&pyproject, &["project", "license"]),
         toml_str(&cargo, &["package", "license"]),
         toml_str(&cargo, &["workspace", "package", "license"]),
         node.as_deref(),
-    ] {
-        if let Some(expr) = found {
-            return Ok((expr.contains(" OR ") || expr.contains(" AND ")).then(|| expr.to_owned()));
-        }
-    }
-    Ok(None)
+    ]
+    .into_iter()
+    .flatten()
+    .next()
+    .and_then(|expr| (expr.contains(" OR ") || expr.contains(" AND ")).then(|| expr.to_owned())))
 }
 
 fn badges(root: &Path, _doc: &Dossier, cfg: &Readme) -> std::result::Result<String, Error> {
@@ -414,7 +412,7 @@ fn install(root: &Path, doc: &Dossier, cfg: &Readme) -> std::result::Result<Stri
             "```toml\n[dependencies]\n{key} = {{ {rename}git = \"{url}\", tag = \"{tag}\" }}\n```"
         ));
     }
-    if let Some(node) = node {
+    if node.is_some() {
         let verb = if doc.kind == "cli" {
             "pnpm add -g"
         } else {
@@ -503,13 +501,13 @@ fn commands(root: &Path, _doc: &Dossier, _cfg: &Readme) -> std::result::Result<S
     Ok(rows.join("\n"))
 }
 
-fn docs(root: &Path, _doc: &Dossier, _cfg: &Readme) -> std::result::Result<String, Error> {
+fn docs(root: &Path, _doc: &Dossier, _cfg: &Readme) -> String {
     let lines: Vec<String> = DOCS
         .iter()
         .filter(|(path, _)| root.join(path).exists())
         .map(|(path, title)| format!("- [{title}]({path})"))
         .collect();
-    Ok(lines.join("\n"))
+    lines.join("\n")
 }
 
 fn features_block(
@@ -558,30 +556,21 @@ fn non_blank_lines(content: &str) -> Vec<&str> {
         .collect()
 }
 
-pub(super) fn check(root: &Path) -> Result<CheckResult> {
+pub(super) fn check(root: &Path) -> CheckResult {
     if !root.join(config::FILE_NAME).is_file() {
-        return Ok(CheckResult::not_applicable(
-            NAME,
-            "no README blocks declared",
-        ));
+        return CheckResult::not_applicable(NAME, "no README blocks declared");
     }
     let doc = match config::load(root) {
         Ok(doc) => doc,
-        Err(error) => return Ok(CheckResult::unknown(NAME, error.to_string())),
+        Err(error) => return CheckResult::unknown(NAME, error.to_string()),
     };
     let Some(cfg) = doc.readme.as_ref() else {
-        return Ok(CheckResult::not_applicable(
-            NAME,
-            "no README blocks declared",
-        ));
+        return CheckResult::not_applicable(NAME, "no README blocks declared");
     };
     let current = match pyfs::read_text(&root.join(README)) {
         Ok(text) => text,
         Err(error) => {
-            return Ok(CheckResult::unknown(
-                NAME,
-                format!("cannot read {README}: {error}"),
-            ));
+            return CheckResult::unknown(NAME, format!("cannot read {README}: {error}"));
         }
     };
     let mut fresh = current.clone();
@@ -590,26 +579,26 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
             "badges" => badges(root, &doc, cfg),
             "install" => install(root, &doc, cfg),
             "commands" => commands(root, &doc, cfg),
-            "docs" => docs(root, &doc, cfg),
+            "docs" => Ok(docs(root, &doc, cfg)),
             "features" => features_block(root, &doc, cfg),
             _ => continue,
         };
         let body = match rendered {
             Ok(body) => body,
-            Err(Error::Unknown(msg)) => return Ok(CheckResult::unknown(NAME, msg)),
-            Err(Error::Fail(msg)) => return Ok(CheckResult::fail(NAME, msg)),
+            Err(Error::Unknown(msg)) => return CheckResult::unknown(NAME, msg),
+            Err(Error::Fail(msg)) => return CheckResult::fail(NAME, msg),
         };
         fresh = match splice(&fresh, &format!("readme-{block}"), &body) {
             Ok(updated) => updated,
-            Err(Error::Unknown(msg)) => return Ok(CheckResult::unknown(NAME, msg)),
-            Err(Error::Fail(msg)) => return Ok(CheckResult::fail(NAME, msg)),
+            Err(Error::Unknown(msg)) => return CheckResult::unknown(NAME, msg),
+            Err(Error::Fail(msg)) => return CheckResult::fail(NAME, msg),
         };
     }
     if non_blank_lines(&current) == non_blank_lines(&fresh) {
-        return Ok(CheckResult::ok(NAME, "README blocks match the repo"));
+        return CheckResult::ok(NAME, "README blocks match the repo");
     }
-    Ok(CheckResult::fail(
+    CheckResult::fail(
         NAME,
         "README blocks differ from the repo's facts; run `dossier readme --write`",
-    ))
+    )
 }

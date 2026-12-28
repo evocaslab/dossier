@@ -149,15 +149,14 @@ fn cargo_package(manifest: &Path, workspace: &Table) -> Option<Package> {
         return None;
     }
     let parent = manifest.parent().unwrap_or_else(|| Path::new(""));
-    let readme = match declared.and_then(Value::as_str) {
-        Some(name) => parent.join(name),
-        None => {
-            let fallback = parent.join(SOURCE);
-            if !fallback.is_file() {
-                return None;
-            }
-            fallback
+    let readme = if let Some(name) = declared.and_then(Value::as_str) {
+        parent.join(name)
+    } else {
+        let fallback = parent.join(SOURCE);
+        if !fallback.is_file() {
+            return None;
         }
+        fallback
     };
     let version = inherited(table, "version", workspace)
         .and_then(Value::as_str)
@@ -234,8 +233,7 @@ pub fn packages(root: &Path) -> Vec<Package> {
     let masthead_repo = config::load(root)
         .ok()
         .and_then(|doc| doc.masthead)
-        .map(|m| m.repo)
-        .unwrap_or_default();
+        .map_or_else(String::new, |m| m.repo);
     let mut out = Vec::new();
     for manifest in manifests(root) {
         let package = if pyfs::name(&manifest) == "Cargo.toml" {
@@ -378,7 +376,10 @@ fn render(root: &Path, source: &Path, version: &str, repo: &str) -> Result<Strin
     Ok(format!("{HEADER}{rewritten}"))
 }
 
-fn copies(root: &Path, found: &[Package]) -> Result<(Vec<(PathBuf, String)>, Vec<String>)> {
+type RenderedCopy = (PathBuf, String);
+type CopyPlan = (Vec<RenderedCopy>, Vec<String>);
+
+fn copies(root: &Path, found: &[Package]) -> Result<CopyPlan> {
     let mut order: Vec<PathBuf> = Vec::new();
     let mut wanted: HashMap<PathBuf, BTreeSet<(String, String)>> = HashMap::new();
     for pkg in found {

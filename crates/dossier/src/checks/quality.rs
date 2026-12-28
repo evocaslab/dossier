@@ -11,7 +11,6 @@ use needs_core::yaml::{self, Mapping, Value};
 use regex::Regex;
 
 use super::testindex;
-use crate::error::Result;
 use crate::model::{CheckResult, Finding, Status};
 use crate::pat::{fancy, full, re};
 use crate::{proc, pyfs, text, yv};
@@ -610,33 +609,21 @@ fn retired_and_index_problems(
     problems
 }
 
-pub(super) fn check(root: &Path) -> Result<CheckResult> {
+pub(super) fn check(root: &Path) -> CheckResult {
     if !opted_in(root) {
-        return Ok(CheckResult::not_applicable(
-            NAME,
-            format!("not opted in (no {PAGE})"),
-        ));
+        return CheckResult::not_applicable(NAME, format!("not opted in (no {PAGE})"));
     }
     let page = root.join(PAGE);
     if !page.is_file() {
-        return Ok(CheckResult::fail(
-            NAME,
-            format!("{PAGE} not found, but the repo opted in"),
-        ));
+        return CheckResult::fail(NAME, format!("{PAGE} not found, but the repo opted in"));
     }
     let content = read(&page);
     if content.is_empty() {
-        return Ok(CheckResult::unknown(
-            NAME,
-            format!("{PAGE} is empty or cannot be read"),
-        ));
+        return CheckResult::unknown(NAME, format!("{PAGE} is empty or cannot be read"));
     }
     let found_entries = entries(&content);
     if found_entries.is_empty() {
-        return Ok(CheckResult::fail(
-            NAME,
-            format!("{PAGE} has no `## QA-n: <title>` entries"),
-        ));
+        return CheckResult::fail(NAME, format!("{PAGE} has no `## QA-n: <title>` entries"));
     }
     let sections = text::sections(&content, 2);
     let mut problems: Vec<Finding> = sections
@@ -677,18 +664,18 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
                 .collect::<Vec<_>>()
                 .join("; ")
         );
-        return Ok(CheckResult {
+        return CheckResult {
             check: NAME.to_owned(),
             status: Status::Fail,
             message,
             findings: problems,
-        });
+        };
     }
-    Ok(CheckResult::ok(
+    CheckResult::ok(
         NAME,
         format!(
             "{} requirement(s) valid, index current",
             found_entries.len()
         ),
-    ))
+    )
 }

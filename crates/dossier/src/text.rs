@@ -346,7 +346,7 @@ pub fn outside_code(
                 if item || (!stripped.is_empty() && !is_indented) {
                     in_list = item;
                 }
-                kept = line.to_owned();
+                line.clone_into(&mut kept);
             }
         }
         out.push(kept);

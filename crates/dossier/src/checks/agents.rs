@@ -178,7 +178,7 @@ fn fnmatch(name: &str, pattern: &str) -> bool {
     Regex::new(&regex).is_ok_and(|compiled| compiled.is_match(name))
 }
 
-fn walk_agents(root: &Path, here: &Path, ignored: &mut Ignore<'_>, found: &mut Vec<PathBuf>) {
+fn walk_agents(here: &Path, ignored: &mut Ignore<'_>, found: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(here) else {
         return;
     };
@@ -205,14 +205,14 @@ fn walk_agents(root: &Path, here: &Path, ignored: &mut Ignore<'_>, found: &mut V
     }
     dirs.sort();
     for dir in dirs {
-        walk_agents(root, &here.join(dir), ignored, found);
+        walk_agents(&here.join(dir), ignored, found);
     }
 }
 
 fn agent_files(root: &Path) -> Vec<PathBuf> {
     let mut ignored = Ignore::new(root);
     let mut found = Vec::new();
-    walk_agents(root, root, &mut ignored, &mut found);
+    walk_agents(root, &mut ignored, &mut found);
     found.sort_by(|a, b| {
         a.components()
             .count()
