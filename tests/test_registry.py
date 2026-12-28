@@ -1,7 +1,9 @@
 import shutil
+import time
 import urllib.error
 import urllib.request
 from dataclasses import FrozenInstanceError
+from email.message import Message
 from pathlib import Path
 
 import pytest
@@ -238,6 +240,34 @@ def test_probe_reports_transport_error_as_zero(monkeypatch: pytest.MonkeyPatch) 
         raise urllib.error.URLError(msg)
 
     monkeypatch.setattr(urllib.request, "urlopen", unavailable)
+    delays: list[float] = []
+    monkeypatch.setattr(time, "sleep", delays.append)
     result = registry.probe(FIXTURES / "pass")
     assert result.status is Status.UNKNOWN
     assert result.message.count(" (0)") == 2
+
+
+@pytest.mark.parametrize(
+    ("codes", "expected", "slept"),
+    [
+        ([503, 200], Status.OK, [2]),
+        ([429, 503, 500, 200], Status.OK, [2, 8, 20]),
+        ([503, 503, 503, 503], Status.UNKNOWN, [2, 8, 20]),
+        ([404], Status.FAIL, []),
+    ],
+)
+def test_probe_asks_again_after_a_transient_answer(
+    monkeypatch: pytest.MonkeyPatch, codes: list[int], expected: Status, slept: list[int]
+) -> None:
+    answers: dict[str, list[int]] = {}
+
+    def urlopen(request: urllib.request.Request, **_kwargs: object) -> None:
+        code = answers.setdefault(request.full_url, list(codes)).pop(0)
+        # urllib raises for an error status; 200 is raised too, to avoid a fake response.
+        raise urllib.error.HTTPError(request.full_url, code, "", Message(), None)
+
+    delays: list[float] = []
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(time, "sleep", delays.append)
+    assert registry.probe(FIXTURES / "pass").status is expected
+    assert delays == slept * len(answers)
