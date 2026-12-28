@@ -3,6 +3,7 @@
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -47,12 +48,28 @@ pub fn which_in(root: &Path, command: &str) -> Option<PathBuf> {
     }
 }
 
-fn drain<R: Read + Send + 'static>(mut stream: R) -> thread::JoinHandle<String> {
+fn drain<R: Read + Send + 'static>(mut stream: R) -> Receiver<String> {
+    let (tx, rx) = mpsc::sync_channel(1);
     thread::spawn(move || {
         let mut bytes = Vec::new();
         drop(stream.read_to_end(&mut bytes));
-        py::universal_newlines(&String::from_utf8_lossy(&bytes))
-    })
+        drop(tx.send(py::universal_newlines(&String::from_utf8_lossy(&bytes))));
+    });
+    rx
+}
+
+fn recv_output(rx: Option<Receiver<String>>, deadline: Instant) -> Option<String> {
+    let Some(receiver) = rx else {
+        return Some(String::new());
+    };
+    let wait = deadline
+        .saturating_duration_since(Instant::now())
+        .max(Duration::from_millis(50));
+    match receiver.recv_timeout(wait) {
+        Ok(text) => Some(text),
+        Err(RecvTimeoutError::Disconnected) => Some(String::new()),
+        Err(RecvTimeoutError::Timeout) => None,
+    }
 }
 
 /// Run `exe args` in `cwd`; `None` when it did not finish within `timeout` (it is killed then).
@@ -119,6 +136,7 @@ pub fn run_with_env(
     let out = child.stdout.take().map(drain);
     let err = child.stderr.take().map(drain);
     let started = Instant::now();
+    let deadline = started + timeout;
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
@@ -136,12 +154,16 @@ pub fn run_with_env(
             }
         }
     };
-    let join = |handle: Option<thread::JoinHandle<String>>| {
-        handle.and_then(|h| h.join().ok()).unwrap_or_default()
+    let Some(status) = status else {
+        return Ok(None);
     };
-    let stdout = join(out);
-    let stderr = join(err);
-    Ok(status.map(|status| Output {
+    let Some(stdout) = recv_output(out, deadline) else {
+        return Ok(None);
+    };
+    let Some(stderr) = recv_output(err, deadline) else {
+        return Ok(None);
+    };
+    Ok(Some(Output {
         code: exit_code(status),
         stdout,
         stderr,

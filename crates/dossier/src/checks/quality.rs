@@ -566,6 +566,50 @@ fn markers(content: &str) -> Option<(usize, usize)> {
     None
 }
 
+fn retired_and_index_problems(
+    content: &str,
+    sections: &[(String, String)],
+    found_entries: &[(String, String, String)],
+    counts: &BTreeMap<&str, usize>,
+) -> Vec<Finding> {
+    let mut problems = Vec::new();
+    let mut retired = BTreeSet::new();
+    for (title, body) in sections {
+        if title == "Retired" {
+            for line in py::splitlines(body) {
+                if let Some(matched) = ID.find(line) {
+                    retired.insert(matched.as_str().to_owned());
+                }
+            }
+        }
+    }
+    for rid in retired {
+        if counts.contains_key(rid.as_str()) {
+            problems.push(finding(
+                "retired-reused",
+                &rid,
+                format!("{rid} is retired but used again"),
+            ));
+        }
+    }
+    match markers(content) {
+        None => problems.push(page_finding(
+            "index",
+            "no quality-index markers; add them and run `dossier quality --write`",
+        )),
+        Some((start, end))
+            if content.get(start..end).map(py::strip) != Some(render(found_entries).as_str()) =>
+        {
+            problems.push(page_finding(
+                "index",
+                "index is out of date; run `dossier quality --write`",
+            ));
+        }
+        Some(_) => {}
+    }
+    problems
+}
+
 pub(super) fn check(root: &Path) -> Result<CheckResult> {
     if !opted_in(root) {
         return Ok(CheckResult::not_applicable(
@@ -614,43 +658,15 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
             problems.push(finding("duplicate", rid, "id used twice"));
         }
     }
-    let mut retired = BTreeSet::new();
-    for (title, body) in &sections {
-        if title == "Retired" {
-            for line in py::splitlines(body) {
-                if let Some(matched) = ID.find(line) {
-                    retired.insert(matched.as_str().to_owned());
-                }
-            }
-        }
-    }
-    for rid in retired {
-        if counts.contains_key(rid.as_str()) {
-            problems.push(finding(
-                "retired-reused",
-                &rid,
-                format!("{rid} is retired but used again"),
-            ));
-        }
-    }
     for (rid, _, body) in &found_entries {
         problems.extend(entry_problems(root, rid, body));
     }
-    match markers(&content) {
-        None => problems.push(page_finding(
-            "index",
-            "no quality-index markers; add them and run `dossier quality --write`",
-        )),
-        Some((start, end))
-            if content.get(start..end).map(py::strip) != Some(render(&found_entries).as_str()) =>
-        {
-            problems.push(page_finding(
-                "index",
-                "index is out of date; run `dossier quality --write`",
-            ));
-        }
-        Some(_) => {}
-    }
+    problems.extend(retired_and_index_problems(
+        &content,
+        &sections,
+        &found_entries,
+        &counts,
+    ));
     if !problems.is_empty() {
         let message = format!(
             "{} problem(s): {}",

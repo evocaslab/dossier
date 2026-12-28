@@ -9,7 +9,7 @@ use needs_core::yaml::{self, Mapping, Value};
 use regex::Regex;
 
 use crate::pat::{fancy, re};
-use crate::pyfs;
+use crate::{html_entities, pyfs};
 
 static FENCE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(```|~~~)"));
 static HEADING: LazyLock<Regex> = LazyLock::new(|| re(r"^(#{1,6})\s+(.*?)\s*#*\s*$"));
@@ -401,11 +401,6 @@ pub fn unescape_html(text: &str) -> String {
         if let Some(semi) = after_amp.find(';') {
             let entity = after_amp.get(..semi).unwrap_or_default();
             let decoded = match entity {
-                "amp" => Some("&".to_owned()),
-                "lt" => Some("<".to_owned()),
-                "gt" => Some(">".to_owned()),
-                "quot" => Some("\"".to_owned()),
-                "apos" | "#39" => Some("'".to_owned()),
                 _ if entity.starts_with("#x") || entity.starts_with("#X") => entity
                     .get(2..)
                     .and_then(|hex_str| u32::from_str_radix(hex_str, 16).ok())
@@ -416,7 +411,7 @@ pub fn unescape_html(text: &str) -> String {
                     .and_then(|dec_str| dec_str.parse::<u32>().ok())
                     .and_then(char::from_u32)
                     .map(|c| c.to_string()),
-                _ => None,
+                _ => html_entities::lookup(entity).map(str::to_owned),
             };
             if let Some(ch) = decoded {
                 out.push_str(&ch);
@@ -525,8 +520,8 @@ mod tests {
             ["# T", "``", "", "", "", "[e](f)"]
         );
         assert_eq!(
-            unescape_html("a&amp;b &lt;c&gt; &#39;d&#x27;"),
-            "a&b <c> 'd'"
+            unescape_html("a&amp;b &lt;c&gt; &#39;d&#x27; &eacute; &unknown;"),
+            "a&b <c> 'd' é &unknown;"
         );
     }
 }
