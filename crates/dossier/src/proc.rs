@@ -1,6 +1,6 @@
 //! Run a command the repo declares: argv without a shell, in the repo root, with a timeout.
 
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::thread;
@@ -50,14 +50,41 @@ fn drain<R: Read + Send + 'static>(mut stream: R) -> thread::JoinHandle<String> 
 ///
 /// The command could not start (Python raises `OSError` there).
 pub fn run(exe: &Path, args: &[String], cwd: &Path, timeout: Duration) -> Result<Option<Output>> {
+    run_with_input(exe, args, cwd, None, timeout)
+}
+
+/// Run `exe args` in `cwd` with optional `stdin` text; `None` when it did not finish within `timeout`.
+///
+/// # Errors
+///
+/// The command could not start (Python raises `OSError` there).
+pub fn run_with_input(
+    exe: &Path,
+    args: &[String],
+    cwd: &Path,
+    input: Option<&str>,
+    timeout: Duration,
+) -> Result<Option<Output>> {
     let mut child = Command::new(exe)
         .args(args)
         .current_dir(cwd)
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| Failure::crash(format!("cannot run {}: {e}", exe.display())))?;
+    if let Some(text) = input
+        && let Some(mut stdin) = child.stdin.take()
+    {
+        let bytes = text.as_bytes().to_vec();
+        thread::spawn(move || {
+            drop(stdin.write_all(&bytes));
+        });
+    }
     let out = child.stdout.take().map(drain);
     let err = child.stderr.take().map(drain);
     let started = Instant::now();
