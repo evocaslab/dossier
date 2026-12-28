@@ -50,7 +50,8 @@ Conformance: dev-flow
 - Releases: `just release X.Y.Z` on a clean `main` equal to `origin/main`. It runs the gate, then `scripts/release.sh`
   refuses without the version, its changelog heading and a green latest nightly, and pushes the tag `vX.Y.Z`.
   `release.yml` checks tag = `pyproject.toml` version, lint, types, tests and `dossier check`, builds, creates the GitHub
-  release and publishes to PyPI when `PUBLISH_PYPI` is `true`. That run is the smoke; there is no deployed
+  release, publishes the crate to crates.io (trusted publishing, environment `crates-io`) and publishes to PyPI when
+  `PUBLISH_PYPI` is `true`. That run is the smoke; there is no deployed
   environment and no stage. Rollback = yank plus a patch release.
 - Changelog: a user-visible change adds its line under `## Unreleased` in `CHANGELOG.md` in the same commit; the release
   renames that section to `## X.Y.Z - date`, and the `contracts` check fails when the version has no heading. Internal-only
