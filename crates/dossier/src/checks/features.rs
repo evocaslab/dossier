@@ -8,9 +8,10 @@ use needs_core::py;
 use needs_core::yaml::{self, Value};
 use regex::Regex;
 
+use super::stories;
 use crate::model::CheckResult;
 use crate::pat::full;
-use crate::{pyfs, text, yv};
+use crate::{pyfs, yv};
 
 const NAME: &str = "features";
 const FILE: &str = "docs/features.yaml";
@@ -19,60 +20,20 @@ const STORIES_PAGE: &str = "docs/user-stories.md";
 const STATUSES: [&str; 3] = ["built", "partial", "planned"];
 
 static STORY_ID: LazyLock<Regex> = LazyLock::new(|| full(r"[A-Z]{2,4}-[0-9]+"));
-static STORY_ENTRY: LazyLock<Regex> = LazyLock::new(|| full(r"([A-Z]{2,4}-[0-9]+):\s*(.+)"));
 
-fn story_statuses(root: &Path) -> Result<Option<HashMap<String, String>>, String> {
-    let page = root.join(STORIES_PAGE);
-    if !page.is_file() {
-        return Ok(None);
-    }
-    let content = pyfs::read_text(&page).map_err(|e| format!("cannot read {STORIES_PAGE}: {e}"))?;
-    let mut entries: HashMap<String, Vec<&str>> = HashMap::new();
-    let mut target: Option<String> = None;
-    let mut fenced = false;
-    for line in py::splitlines(&content) {
-        if text::is_fence(line) {
-            fenced = !fenced;
-        }
-        let heading = if fenced { None } else { text::heading(line) };
-        if let Some((depth, title)) = heading {
-            if depth == 2 {
-                if title == "Index" || title == "Retired" {
-                    target = None;
-                } else if let Some(caps) = STORY_ENTRY.captures(&title)
-                    && let Some(sid) = caps.get(1).map(|m| m.as_str().to_owned())
-                {
-                    entries.entry(sid.clone()).or_default();
-                    target = Some(sid);
-                } else {
-                    target = None;
-                }
-                continue;
-            }
-            if depth == 1 {
-                target = None;
-                continue;
-            }
-        }
-        if let Some(sid) = target.as_deref()
-            && let Some(lines) = entries.get_mut(sid)
-        {
-            lines.push(line);
-        }
-    }
-    let mut found = HashMap::new();
-    for (sid, lines) in entries {
-        let blocks = text::yaml_blocks(&lines);
-        let status = if let [block] = blocks.as_slice()
-            && let Ok(Value::Map(map)) = yaml::load(block)
-        {
-            yv::py_str_or(map.get("status"), "")
-        } else {
-            String::new()
-        };
-        found.insert(sid, status);
-    }
-    Ok(Some(found))
+/// One entry of `docs/features.yaml`, with the problems found in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Feature {
+    /// Feature name.
+    pub name: String,
+    /// Feature summary.
+    pub summary: String,
+    /// `built`, `partial`, or `planned`.
+    pub status: String,
+    /// Whether `public: true`.
+    pub public: bool,
+    /// Problems found in this entry.
+    pub problems: Vec<String>,
 }
 
 fn story_problems(
@@ -110,11 +71,15 @@ fn check_entry(
     raw: &Value,
     seen: &mut HashSet<String>,
     known: Option<&HashMap<String, String>>,
-    problems: &mut Vec<String>,
-) -> bool {
+) -> Feature {
     let Some(data) = raw.as_map() else {
-        problems.push(format!("entry {number} is not a mapping"));
-        return false;
+        return Feature {
+            name: String::new(),
+            summary: String::new(),
+            status: String::new(),
+            public: false,
+            problems: vec![format!("entry {number} is not a mapping")],
+        };
     };
     let fid = yv::py_str_or(data.get("id"), "");
     let label = if fid.is_empty() {
@@ -122,7 +87,7 @@ fn check_entry(
     } else {
         fid.clone()
     };
-    let before = problems.len();
+    let mut problems = Vec::new();
     let valid_id = fid.strip_prefix("f.").is_some_and(|rest| {
         let stripped = rest.replace('-', "");
         !stripped.is_empty()
@@ -135,8 +100,12 @@ fn check_entry(
         problems.push(format!("{label}: duplicate id"));
     }
     seen.insert(fid);
-    for key in ["name", "summary"] {
-        if yv::text(data.get(key)).is_none_or(|v| py::strip(v).is_empty()) {
+    let mut name = String::new();
+    let mut summary = String::new();
+    for (key, slot) in [("name", &mut name), ("summary", &mut summary)] {
+        if let Some(value) = yv::text(data.get(key)).filter(|v| !py::strip(v).is_empty()) {
+            *slot = py::split_words(value).collect::<Vec<_>>().join(" ");
+        } else {
             problems.push(format!("{label}: `{key}` must be a non-empty string"));
         }
     }
@@ -155,8 +124,47 @@ fn check_entry(
             false
         }
     };
-    story_problems(&label, &status, data.get("usecases"), known, problems);
-    public && status == "built" && problems.len() == before
+    story_problems(&label, &status, data.get("usecases"), known, &mut problems);
+    Feature {
+        name,
+        summary,
+        status,
+        public,
+        problems,
+    }
+}
+
+/// Read every entry of `docs/features.yaml`; `Err` when the file cannot be read as a list.
+pub(super) fn load(root: &Path) -> Result<Vec<Feature>, String> {
+    let path = root.join(FILE);
+    let content = pyfs::read_text(&path).map_err(|error| format!("cannot read {FILE}: {error}"))?;
+    let parsed = yaml::load(&content).map_err(|error| format!("cannot read {FILE}: {error}"))?;
+    let data = parsed.as_map();
+    let entries = data.and_then(|m| m.get("features")).and_then(Value::as_seq);
+    let Some(entries) =
+        entries.filter(|_| data.is_some_and(|m| m.get("schema").is_some_and(Value::equals_one)))
+    else {
+        return Err(format!(
+            "{FILE} needs `schema: {SCHEMA}` and a `features` list"
+        ));
+    };
+    let known =
+        stories::statuses(root).map_err(|error| format!("cannot read {STORIES_PAGE}: {error}"))?;
+    let mut seen = HashSet::new();
+    Ok(entries
+        .iter()
+        .enumerate()
+        .map(|(index, raw)| check_entry(index + 1, raw, &mut seen, known.as_ref()))
+        .collect())
+}
+
+/// Return what a public page may show: `public: true`, built, and nothing wrong with the entry.
+#[must_use]
+pub(super) fn published(found: &[Feature]) -> Vec<&Feature> {
+    found
+        .iter()
+        .filter(|f| f.public && f.status == "built" && f.problems.is_empty())
+        .collect()
 }
 
 pub(super) fn check(root: &Path) -> CheckResult {
@@ -164,40 +172,15 @@ pub(super) fn check(root: &Path) -> CheckResult {
     if !path.is_file() {
         return CheckResult::not_applicable(NAME, format!("no {FILE}"));
     }
-    let content = match pyfs::read_text(&path) {
-        Ok(text) => text,
-        Err(error) => {
-            return CheckResult::unknown(NAME, format!("cannot read {FILE}: {error}"));
-        }
-    };
-    let parsed = match yaml::load(&content) {
-        Ok(value) => value,
-        Err(error) => {
-            return CheckResult::unknown(NAME, format!("cannot read {FILE}: {error}"));
-        }
-    };
-    let data = parsed.as_map();
-    let entries = data.and_then(|m| m.get("features")).and_then(Value::as_seq);
-    let Some(entries) =
-        entries.filter(|_| data.is_some_and(|m| m.get("schema").is_some_and(Value::equals_one)))
-    else {
-        return CheckResult::unknown(
-            NAME,
-            format!("{FILE} needs `schema: {SCHEMA}` and a `features` list"),
-        );
-    };
-    let known = match story_statuses(root) {
-        Ok(known) => known,
+    let found = match load(root) {
+        Ok(found) => found,
         Err(message) => return CheckResult::unknown(NAME, message),
     };
-    let mut seen = HashSet::new();
-    let mut problems = Vec::new();
-    let mut public_count = 0_usize;
-    for (index, raw) in entries.iter().enumerate() {
-        if check_entry(index + 1, raw, &mut seen, known.as_ref(), &mut problems) {
-            public_count += 1;
-        }
-    }
+    let problems: Vec<&str> = found
+        .iter()
+        .flat_map(|f| f.problems.iter().map(String::as_str))
+        .collect();
+    let public_count = published(&found).len();
     if !problems.is_empty() {
         return CheckResult::fail(
             NAME,
@@ -206,6 +189,6 @@ pub(super) fn check(root: &Path) -> CheckResult {
     }
     CheckResult::ok(
         NAME,
-        format!("{} feature(s) valid, {public_count} public", entries.len()),
+        format!("{} feature(s) valid, {public_count} public", found.len()),
     )
 }

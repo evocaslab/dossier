@@ -2,13 +2,24 @@
 //!
 //! A check without a function here is still Python only: the binary says `unknown`, never a pass.
 
+mod agents;
 mod boundaries;
+mod claims;
+mod contracts;
 mod decisions;
 mod dossier;
+mod drift;
 mod features;
 mod freshness;
 mod front_door;
+mod links;
+mod placeholders;
+mod quality;
 mod reachable;
+mod readme_current;
+mod registry;
+mod stories;
+mod testindex;
 
 use std::path::Path;
 
@@ -22,22 +33,25 @@ pub type Check = fn(&Path) -> Result<CheckResult>;
 /// Every check of the tool, in the order it runs, with its function when it is ported.
 pub const CHECKS: [(&str, Option<Check>); 17] = [
     ("front-door", Some(front_door::check)),
-    ("links", None),
+    ("links", Some(links::check)),
     ("dossier", Some(|root| Ok(dossier::check(root)))),
     ("reachable", Some(|root| Ok(reachable::check(root)))),
     ("decisions", Some(decisions::check)),
-    ("stories", None),
+    ("stories", Some(stories::check)),
     ("features", Some(|root| Ok(features::check(root)))),
-    ("placeholders", None),
-    ("quality", None),
+    ("placeholders", Some(placeholders::check)),
+    ("quality", Some(|root| Ok(quality::check(root)))),
     ("freshness", Some(freshness::check)),
-    ("drift", None),
-    ("contracts", None),
+    ("drift", Some(drift::check)),
+    ("contracts", Some(contracts::check)),
     ("boundaries", Some(boundaries::check)),
-    ("registry", None),
-    ("claims", None),
-    ("readme-current", None),
-    ("agents", None),
+    ("registry", Some(registry::check)),
+    ("claims", Some(claims::check)),
+    (
+        "readme-current",
+        Some(|root| Ok(readme_current::check(root))),
+    ),
+    ("agents", Some(agents::check)),
 ];
 
 /// Run one check; a file it cannot read makes it `unknown`, never a crash that stops the others.

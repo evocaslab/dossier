@@ -105,6 +105,36 @@ pub fn normalize(path: &Path) -> PathBuf {
     }
 }
 
+/// `os.path.normpath`: lexically collapse `.` and `..` components; an empty path is `.`.
+#[must_use]
+pub fn normpath(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    let mut rooted = false;
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                let can_pop = matches!(out.components().next_back(), Some(Component::Normal(_)));
+                if can_pop {
+                    out.pop();
+                } else if !rooted {
+                    out.push(component.as_os_str());
+                }
+            }
+            Component::RootDir | Component::Prefix(_) => {
+                rooted = true;
+                out.push(component.as_os_str());
+            }
+            Component::Normal(_) => out.push(component.as_os_str()),
+        }
+    }
+    if out.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        out
+    }
+}
+
 /// `Path.resolve()`: links followed; a path with a missing component is first collapsed by its text.
 #[must_use]
 pub fn resolve(path: &Path) -> PathBuf {
@@ -155,6 +185,15 @@ pub fn suffix(path: &Path) -> String {
         Some((head, tail)) if !head.is_empty() && !tail.is_empty() => format!(".{tail}"),
         _ => String::new(),
     }
+}
+
+/// Name the license file a badge links to: the first that exists, else `LICENSE`.
+#[must_use]
+pub fn license_file(root: &Path) -> &'static str {
+    ["LICENSE", "LICENSE.md", "LICENSE.txt"]
+        .into_iter()
+        .find(|name| root.join(name).is_file())
+        .unwrap_or("LICENSE")
 }
 
 /// Today's date in UTC as `YYYY-MM-DD` parts: `(year, month, day)`.
