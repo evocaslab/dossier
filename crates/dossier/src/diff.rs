@@ -13,20 +13,20 @@ enum Tag {
 #[derive(Debug, Clone, Copy)]
 struct Opcode {
     tag: Tag,
-    i1: usize,
-    i2: usize,
-    j1: usize,
-    j2: usize,
+    old_start: usize,
+    old_end: usize,
+    new_start: usize,
+    new_end: usize,
 }
 
-fn build_b2j<'a>(b: &[&'a str]) -> HashMap<&'a str, Vec<usize>> {
+fn build_b2j<'a>(new: &[&'a str]) -> HashMap<&'a str, Vec<usize>> {
     let mut b2j: HashMap<&'a str, Vec<usize>> = HashMap::new();
-    for (i, &elt) in b.iter().enumerate() {
-        b2j.entry(elt).or_default().push(i);
+    for (idx, &elt) in new.iter().enumerate() {
+        b2j.entry(elt).or_default().push(idx);
     }
-    let n = b.len();
-    if n >= 200 {
-        let ntest = n / 100 + 1;
+    let count = new.len();
+    if count >= 200 {
+        let ntest = count / 100 + 1;
         let popular: HashSet<&str> = b2j
             .iter()
             .filter(|(_, idxs)| idxs.len() > ntest)
@@ -39,100 +39,113 @@ fn build_b2j<'a>(b: &[&'a str]) -> HashMap<&'a str, Vec<usize>> {
     b2j
 }
 
+fn lines_equal(old: &[&str], old_idx: usize, new: &[&str], new_idx: usize) -> bool {
+    old.get(old_idx) == new.get(new_idx)
+}
+
 fn find_longest_match(
-    a: &[&str],
-    b: &[&str],
+    old: &[&str],
+    new: &[&str],
     b2j: &HashMap<&str, Vec<usize>>,
-    alo: usize,
-    ahi: usize,
-    blo: usize,
-    bhi: usize,
+    old_lo: usize,
+    old_hi: usize,
+    new_lo: usize,
+    new_hi: usize,
 ) -> (usize, usize, usize) {
-    let mut besti = alo;
-    let mut bestj = blo;
-    let mut bestsize = 0;
+    let mut best_old = old_lo;
+    let mut best_new = new_lo;
+    let mut best_len = 0;
     let mut j2len: HashMap<usize, usize> = HashMap::new();
-    for (i, &elt) in a.iter().enumerate().take(ahi).skip(alo) {
-        let mut newj2len: HashMap<usize, usize> = HashMap::new();
+    for (old_idx, &elt) in old.iter().enumerate().take(old_hi).skip(old_lo) {
+        let mut next_j2len: HashMap<usize, usize> = HashMap::new();
         if let Some(indices) = b2j.get(elt) {
-            for &j in indices {
-                if j < blo {
+            for &new_idx in indices {
+                if new_idx < new_lo {
                     continue;
                 }
-                if j >= bhi {
+                if new_idx >= new_hi {
                     break;
                 }
-                let prev = j
+                let prev = new_idx
                     .checked_sub(1)
                     .and_then(|pj| j2len.get(&pj).copied())
                     .unwrap_or(0);
-                let k = prev + 1;
-                newj2len.insert(j, k);
-                if k > bestsize {
-                    besti = i + 1 - k;
-                    bestj = j + 1 - k;
-                    bestsize = k;
+                let run_len = prev + 1;
+                next_j2len.insert(new_idx, run_len);
+                if run_len > best_len {
+                    best_old = old_idx + 1 - run_len;
+                    best_new = new_idx + 1 - run_len;
+                    best_len = run_len;
                 }
             }
         }
-        j2len = newj2len;
+        j2len = next_j2len;
     }
-    while besti > alo && bestj > blo && a.get(besti - 1) == b.get(bestj - 1) {
-        besti -= 1;
-        bestj -= 1;
-        bestsize += 1;
-    }
-    while besti + bestsize < ahi
-        && bestj + bestsize < bhi
-        && a.get(besti + bestsize) == b.get(bestj + bestsize)
+    while best_old > old_lo
+        && best_new > new_lo
+        && lines_equal(old, best_old - 1, new, best_new - 1)
     {
-        bestsize += 1;
+        best_old -= 1;
+        best_new -= 1;
+        best_len += 1;
     }
-    (besti, bestj, bestsize)
+    while best_old + best_len < old_hi
+        && best_new + best_len < new_hi
+        && lines_equal(old, best_old + best_len, new, best_new + best_len)
+    {
+        best_len += 1;
+    }
+    (best_old, best_new, best_len)
 }
 
-fn matching_blocks(a: &[&str], b: &[&str]) -> Vec<(usize, usize, usize)> {
-    let b2j = build_b2j(b);
-    let mut queue = vec![(0, a.len(), 0, b.len())];
+fn matching_blocks(old: &[&str], new: &[&str]) -> Vec<(usize, usize, usize)> {
+    let b2j = build_b2j(new);
+    let mut queue = vec![(0, old.len(), 0, new.len())];
     let mut blocks = Vec::new();
-    while let Some((alo, ahi, blo, bhi)) = queue.pop() {
-        let (i, j, k) = find_longest_match(a, b, &b2j, alo, ahi, blo, bhi);
-        if k > 0 {
-            blocks.push((i, j, k));
-            if alo < i && blo < j {
-                queue.push((alo, i, blo, j));
+    while let Some((old_lo, old_hi, new_lo, new_hi)) = queue.pop() {
+        let (old_start, new_start, match_len) =
+            find_longest_match(old, new, &b2j, old_lo, old_hi, new_lo, new_hi);
+        if match_len > 0 {
+            blocks.push((old_start, new_start, match_len));
+            if old_lo < old_start && new_lo < new_start {
+                queue.push((old_lo, old_start, new_lo, new_start));
             }
-            if i + k < ahi && j + k < bhi {
-                queue.push((i + k, ahi, j + k, bhi));
+            if old_start + match_len < old_hi && new_start + match_len < new_hi {
+                queue.push((
+                    old_start + match_len,
+                    old_hi,
+                    new_start + match_len,
+                    new_hi,
+                ));
             }
         }
     }
     blocks.sort_unstable();
     let mut non_adjacent: Vec<(usize, usize, usize)> = Vec::new();
-    let (mut i1, mut j1, mut k1) = (0, 0, 0);
-    for (i2, j2, k2) in blocks {
-        if i1 + k1 == i2 && j1 + k1 == j2 {
-            k1 += k2;
+    let (mut prev_old, mut prev_new, mut prev_len) = (0, 0, 0);
+    for (cur_old, cur_new, cur_len) in blocks {
+        if prev_old + prev_len == cur_old && prev_new + prev_len == cur_new {
+            prev_len += cur_len;
         } else {
-            if k1 > 0 {
-                non_adjacent.push((i1, j1, k1));
+            if prev_len > 0 {
+                non_adjacent.push((prev_old, prev_new, prev_len));
             }
-            (i1, j1, k1) = (i2, j2, k2);
+            (prev_old, prev_new, prev_len) = (cur_old, cur_new, cur_len);
         }
     }
-    if k1 > 0 {
-        non_adjacent.push((i1, j1, k1));
+    if prev_len > 0 {
+        non_adjacent.push((prev_old, prev_new, prev_len));
     }
-    non_adjacent.push((a.len(), b.len(), 0));
+    non_adjacent.push((old.len(), new.len(), 0));
     non_adjacent
 }
 
-fn opcodes(a: &[&str], b: &[&str]) -> Vec<Opcode> {
-    let mut i = 0;
-    let mut j = 0;
+fn opcodes(old: &[&str], new: &[&str]) -> Vec<Opcode> {
+    let mut old_pos = 0;
+    let mut new_pos = 0;
     let mut answer = Vec::new();
-    for (ai, bj, size) in matching_blocks(a, b) {
-        let tag = match (i < ai, j < bj) {
+    for (match_old, match_new, size) in matching_blocks(old, new) {
+        let tag = match (old_pos < match_old, new_pos < match_new) {
             (true, true) => Some(Tag::Replace),
             (true, false) => Some(Tag::Delete),
             (false, true) => Some(Tag::Insert),
@@ -141,70 +154,71 @@ fn opcodes(a: &[&str], b: &[&str]) -> Vec<Opcode> {
         if let Some(tag) = tag {
             answer.push(Opcode {
                 tag,
-                i1: i,
-                i2: ai,
-                j1: j,
-                j2: bj,
+                old_start: old_pos,
+                old_end: match_old,
+                new_start: new_pos,
+                new_end: match_new,
             });
         }
-        i = ai + size;
-        j = bj + size;
+        old_pos = match_old + size;
+        new_pos = match_new + size;
         if size > 0 {
             answer.push(Opcode {
                 tag: Tag::Equal,
-                i1: ai,
-                i2: i,
-                j1: bj,
-                j2: j,
+                old_start: match_old,
+                old_end: old_pos,
+                new_start: match_new,
+                new_end: new_pos,
             });
         }
     }
     answer
 }
 
-fn grouped_opcodes(a: &[&str], b: &[&str], n: usize) -> Vec<Vec<Opcode>> {
-    let mut codes = opcodes(a, b);
+fn grouped_opcodes(old: &[&str], new: &[&str], context: usize) -> Vec<Vec<Opcode>> {
+    let mut codes = opcodes(old, new);
     if codes.is_empty() {
         codes.push(Opcode {
             tag: Tag::Equal,
-            i1: 0,
-            i2: 0,
-            j1: 0,
-            j2: 0,
+            old_start: 0,
+            old_end: 0,
+            new_start: 0,
+            new_end: 0,
         });
     }
     if let Some(first) = codes.first_mut()
         && first.tag == Tag::Equal
     {
-        first.i1 = first.i1.max(first.i2.saturating_sub(n));
-        first.j1 = first.j1.max(first.j2.saturating_sub(n));
+        first.old_start = first.old_start.max(first.old_end.saturating_sub(context));
+        first.new_start = first.new_start.max(first.new_end.saturating_sub(context));
     }
     if let Some(last) = codes.last_mut()
         && last.tag == Tag::Equal
     {
-        last.i2 = last.i2.min(last.i1 + n);
-        last.j2 = last.j2.min(last.j1 + n);
+        last.old_end = last.old_end.min(last.old_start + context);
+        last.new_end = last.new_end.min(last.new_start + context);
     }
-    let nn = n + n;
+    let span_limit = context + context;
     let mut groups = Vec::new();
     let mut group = Vec::new();
     for mut code in codes {
-        if code.tag == Tag::Equal && code.i2 - code.i1 > nn {
+        if code.tag == Tag::Equal && code.old_end - code.old_start > span_limit {
             group.push(Opcode {
                 tag: code.tag,
-                i1: code.i1,
-                i2: code.i2.min(code.i1 + n),
-                j1: code.j1,
-                j2: code.j2.min(code.j1 + n),
+                old_start: code.old_start,
+                old_end: code.old_end.min(code.old_start + context),
+                new_start: code.new_start,
+                new_end: code.new_end.min(code.new_start + context),
             });
             groups.push(group);
             group = Vec::new();
-            code.i1 = code.i1.max(code.i2.saturating_sub(n));
-            code.j1 = code.j1.max(code.j2.saturating_sub(n));
+            code.old_start = code.old_start.max(code.old_end.saturating_sub(context));
+            code.new_start = code.new_start.max(code.new_end.saturating_sub(context));
         }
         group.push(code);
     }
-    if !group.is_empty() && !(group.len() == 1 && group[0].tag == Tag::Equal) {
+    let only_equal = matches!(group.as_slice(), [Opcode { tag: Tag::Equal, .. }]);
+    if !group.is_empty() && !only_equal {
         groups.push(group);
     }
     groups
@@ -229,36 +243,36 @@ fn finish_line(line: String) -> String {
     }
 }
 
-/// Render a unified diff between `a` and `b` with `fromfile` and `tofile` headers.
+/// Render a unified diff between `old` and `new` with `fromfile` and `tofile` headers.
 #[must_use]
-pub fn unified_diff(a: &[&str], b: &[&str], fromfile: &str, tofile: &str) -> String {
+pub fn unified_diff(old: &[&str], new: &[&str], fromfile: &str, tofile: &str) -> String {
     let mut out = Vec::new();
     let mut started = false;
-    for group in grouped_opcodes(a, b, 3) {
+    for group in grouped_opcodes(old, new, 3) {
         if !started {
             started = true;
             out.push(format!("--- {fromfile}\n"));
             out.push(format!("+++ {tofile}\n"));
         }
         if let (Some(first), Some(last)) = (group.first(), group.last()) {
-            let file1_range = format_range_unified(first.i1, last.i2);
-            let file2_range = format_range_unified(first.j1, last.j2);
+            let file1_range = format_range_unified(first.old_start, last.old_end);
+            let file2_range = format_range_unified(first.new_start, last.new_end);
             out.push(format!("@@ -{file1_range} +{file2_range} @@\n"));
         }
         for code in group {
             if code.tag == Tag::Equal {
-                for &line in a.get(code.i1..code.i2).unwrap_or_default() {
+                for &line in old.get(code.old_start..code.old_end).unwrap_or_default() {
                     out.push(finish_line(format!(" {line}")));
                 }
                 continue;
             }
             if matches!(code.tag, Tag::Replace | Tag::Delete) {
-                for &line in a.get(code.i1..code.i2).unwrap_or_default() {
+                for &line in old.get(code.old_start..code.old_end).unwrap_or_default() {
                     out.push(finish_line(format!("-{line}")));
                 }
             }
             if matches!(code.tag, Tag::Replace | Tag::Insert) {
-                for &line in b.get(code.j1..code.j2).unwrap_or_default() {
+                for &line in new.get(code.new_start..code.new_end).unwrap_or_default() {
                     out.push(finish_line(format!("+{line}")));
                 }
             }
@@ -273,9 +287,9 @@ mod tests {
 
     #[test]
     fn renders_unified_diff_with_no_newline() {
-        let a: Vec<&str> = "one\ntwo\n".split_inclusive('\n').collect();
-        let b: Vec<&str> = "one\nthree".split_inclusive('\n').collect();
-        let diff = unified_diff(&a, &b, "a/f.txt", "b/f.txt");
+        let old: Vec<&str> = "one\ntwo\n".split_inclusive('\n').collect();
+        let new: Vec<&str> = "one\nthree".split_inclusive('\n').collect();
+        let diff = unified_diff(&old, &new, "a/f.txt", "b/f.txt");
         assert_eq!(
             diff,
             "--- a/f.txt\n+++ b/f.txt\n@@ -1,2 +1,2 @@\n one\n-two\n+three\n\\ No newline at end of file\n"
@@ -284,7 +298,7 @@ mod tests {
 
     #[test]
     fn empty_diff_for_equal_inputs() {
-        let a: Vec<&str> = "a\nb\n".split_inclusive('\n').collect();
-        assert_eq!(unified_diff(&a, &a, "a/x", "b/x"), "");
+        let old: Vec<&str> = "a\nb\n".split_inclusive('\n').collect();
+        assert_eq!(unified_diff(&old, &old, "a/x", "b/x"), "");
     }
 }
