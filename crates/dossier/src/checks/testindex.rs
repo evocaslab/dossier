@@ -35,7 +35,7 @@ static JS_CASE: LazyLock<Fancy> =
 static SHELL_DEF: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?m)^[ \t]*(?:function[ \t]+([\w-]+)|([\w-]+)[ \t]*\(\))"));
 
-fn scan_defs(text: &str, tests_only: bool) -> (HashSet<String>, HashSet<String>) {
+pub(super) fn scan_defs(text: &str, tests_only: bool) -> (HashSet<String>, HashSet<String>) {
     let mut live = HashSet::new();
     let mut skipped = HashSet::new();
     let mut attrs: Vec<&str> = Vec::new();
@@ -64,7 +64,7 @@ fn scan_defs(text: &str, tests_only: bool) -> (HashSet<String>, HashSet<String>)
     (live, skipped)
 }
 
-fn scan_cases(text: &str) -> (HashSet<String>, HashSet<String>) {
+pub(super) fn scan_cases(text: &str) -> (HashSet<String>, HashSet<String>) {
     let mut live = HashSet::new();
     let mut skipped = HashSet::new();
     for caps in JS_CASE.captures_iter(text).flatten() {
@@ -81,7 +81,7 @@ fn scan_cases(text: &str) -> (HashSet<String>, HashSet<String>) {
     (live, skipped)
 }
 
-fn scan_shell(text: &str) -> (HashSet<String>, HashSet<String>) {
+pub(super) fn scan_shell(text: &str) -> (HashSet<String>, HashSet<String>) {
     let live = SHELL_DEF
         .captures_iter(text)
         .filter_map(|caps| {

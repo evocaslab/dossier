@@ -65,8 +65,24 @@ pub fn run_with_input(
     input: Option<&str>,
     timeout: Duration,
 ) -> Result<Option<Output>> {
-    let mut child = Command::new(exe)
-        .args(args)
+    run_with_env(exe, args, cwd, input, &[], timeout)
+}
+
+/// Run `exe args` in `cwd` with `GIT_DIR`/`GIT_WORK_TREE` or other `remove_env` keys cleared.
+///
+/// # Errors
+///
+/// The command could not start (Python raises `OSError` there).
+pub fn run_with_env(
+    exe: &Path,
+    args: &[String],
+    cwd: &Path,
+    input: Option<&str>,
+    remove_env: &[&str],
+    timeout: Duration,
+) -> Result<Option<Output>> {
+    let mut cmd = Command::new(exe);
+    cmd.args(args)
         .current_dir(cwd)
         .stdin(if input.is_some() {
             Stdio::piped()
@@ -74,7 +90,11 @@ pub fn run_with_input(
             Stdio::null()
         })
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+    for key in remove_env {
+        cmd.env_remove(key);
+    }
+    let mut child = cmd
         .spawn()
         .map_err(|e| Failure::crash(format!("cannot run {}: {e}", exe.display())))?;
     if let Some(text) = input
