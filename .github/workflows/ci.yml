@@ -81,6 +81,16 @@ jobs:
           UV_FIND_LINKS: ${{ runner.temp }}/dist
         with:
           mode: check
+      # The hook as a `pre-commit` user gets it (`language: rust`), from another repo.
+      - name: The hook builds and runs under pre-commit
+        run: |
+          repo="$PWD"
+          git init -q "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          printf '# consumer\n' > README.md
+          git add README.md
+          uvx pre-commit@4.3.0 try-repo "$repo" dossier --all-files --verbose 2>&1 | tee ../hook.log || true
+          grep -q '^summary: ' ../hook.log
   # The README's marked quick start, run in a clean checkout (never a commit hook): a failing line fails the job.
   quickstart:
     runs-on: ubuntu-latest

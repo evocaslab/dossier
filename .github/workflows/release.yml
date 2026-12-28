@@ -1,10 +1,12 @@
-# One tag vX.Y.Z publishes the package (PyPI wheels + sdist and crates.io), the prek hook rev and the Action
+# One tag vX.Y.Z publishes the package (PyPI wheels + sdist), the prek hook rev and the Action
 # together (HQ practice tool-pins-and-toolsets.md, rule 4). The PyPI job runs only when the repo variable
-# PUBLISH_PYPI is "true" (trusted publishing must be set up on PyPI first).
+# PUBLISH_PYPI is "true" (trusted publishing must be set up on PyPI first). Run by hand (workflow_dispatch) it
+# only builds every wheel and the sdist: nothing is published.
 name: release
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
 permissions: {}
 # One release run per tag; a run that started always finishes.
 concurrency:
@@ -59,7 +61,7 @@ jobs:
           # No cache where the published package is built: zizmor cache-poisoning.
           enable-cache: false
       - name: Tag equals the package version
-        if: matrix.test
+        if: matrix.test && github.ref_type == 'tag'
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -75,7 +77,8 @@ jobs:
           uv sync --locked
           DOSSIER_BIN=target/debug/dossier uv run --no-sync pytest -q
           ./target/debug/dossier check
-          ./target/debug/dossier registry --live
+          # the links name the release tag, so they answer only once it is pushed
+          if [ "$GITHUB_REF_TYPE" = tag ]; then ./target/debug/dossier registry --live; fi
       - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
           command: build
@@ -88,6 +91,7 @@ jobs:
           retention-days: 14
   github-release:
     needs: build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -117,7 +121,7 @@ jobs:
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file release-notes.md
   pypi:
     needs: build
-    if: vars.PUBLISH_PYPI == 'true'
+    if: github.ref_type == 'tag' && vars.PUBLISH_PYPI == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: pypi

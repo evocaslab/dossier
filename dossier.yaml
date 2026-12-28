@@ -23,9 +23,9 @@ generated:
   - path: README.md
     block: commands
     cmd: [uv, run, --frozen, dossier, agent-help, --commands]
-# Rust crate check via cargo.
+# The crate's layers (ARCHITECTURE.md); through uv so a global `dossier` finds the project's pytest.
 boundaries:
-  cmd: [cargo, check, --locked]
+  cmd: [uv, run, --frozen, --no-install-project, pytest, -q, tests/test_layers.py]
 # The README install line, written by `dossier readme --write`; a version bump changes it.
 readme:
   blocks: [install]

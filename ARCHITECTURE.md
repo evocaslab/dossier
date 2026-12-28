@@ -25,6 +25,9 @@ One Rust crate, `crates/dossier/` (packaged for PyPI with `maturin` `bindings = 
 | wiring | `wiring.rs` | which ecosystem checkers the repo's hooks, workflows and recipes run (the `uses` badges) |
 | model | `model.rs` | `CheckResult`, `Status`, the exit code rule |
 
+A lower layer never names a module of a higher one: `tests/test_layers.py` holds it, in the gate and as this
+repo's `boundaries` command.
+
 `quickstart.rs` backs the command of that name and is not in `CHECKS`. `checks/testindex.rs` reads test names for
 `stories` and `quality`.
 
