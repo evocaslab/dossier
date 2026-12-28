@@ -63,7 +63,7 @@ def _subfolders(folder: Path) -> list[Path]:
     )
 
 
-def _tag_version(root: Path) -> tuple[str, str] | None:
+def tag_version(root: Path) -> tuple[str, str] | None:
     """(version, "git tag NAME") of the highest release tag merged into `HEAD`; None when git has none."""
     git = shutil.which("git")
     if git is None:
@@ -106,7 +106,7 @@ def declared_version(root: Path) -> tuple[str, str] | None:
     named by its path relative to the root.
     """
     if _takes_tag(root):
-        return _tag_version(root)
+        return tag_version(root)
     level = [root]
     for depth in range(MAX_DEPTH + 1):
         for folder in level:
