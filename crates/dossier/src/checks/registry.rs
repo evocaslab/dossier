@@ -277,7 +277,7 @@ fn rewrite_srcset(value: &str, change: &mut dyn FnMut(&str) -> String) -> String
 
 fn rewrite_outside_code(chunk: &str, change: &mut dyn FnMut(&str) -> String) -> String {
     TARGET
-        .replace_all(chunk, |caps: &fancy_regex::Captures<'_>| {
+        .replace_all(chunk, |caps: &fancy_regex::Captures<'_, str>| {
             if let (Some(md), Some(md_url)) = (caps.name("md"), caps.name("md_url")) {
                 return format!("{}{}", md.as_str(), change(md_url.as_str()));
             }

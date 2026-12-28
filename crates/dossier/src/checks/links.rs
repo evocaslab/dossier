@@ -43,7 +43,7 @@ static TAG_END: LazyLock<Regex> = LazyLock::new(|| re(r"\A\s*/?>"));
 /// GitHub-style anchor for a heading.
 fn slug(heading: &str) -> String {
     let lower = heading.to_lowercase();
-    let stripped = EMPHASIS.replace_all(&lower, |caps: &fancy_regex::Captures<'_>| {
+    let stripped = EMPHASIS.replace_all(&lower, |caps: &fancy_regex::Captures<'_, str>| {
         caps.get(1)
             .or_else(|| caps.get(3))
             .map_or("", |m| m.as_str())
