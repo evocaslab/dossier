@@ -10,8 +10,10 @@
   counts when the folder or one of its files is linked. `AGENTS.md` and `LICENSE*` are exempt (meant for agents and
   hosting, not readers).
 - `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
-- `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
-  for `built` entries, an exact Index and no reused retired id.
+- `stories`: `docs/user-stories.md` has one keyed yaml block per entry (allowed keys: `schema` integer `1`, `id`, `actor`,
+  `goal`, `why`, `status`, `accept` list of `{gwt, test}`, `proof` `{cmd, screen}`, with unknown keys or wrong types
+  naming `docs/user-stories.md:LINE:COL`), Given/when/then lines, tests that exist for `built` entries, an exact Index
+  and no reused retired id.
 - `features`: `docs/features.yaml` (schema 1) has well-formed, unique `f.` ids, texts and statuses; a story id in
   `usecases` exists, and a `built` feature names only `built` stories. It cannot check that the feature works.
 - `placeholders`: no page `dossier new` writes (WHY, architecture, decisions, user stories, security, contributing,

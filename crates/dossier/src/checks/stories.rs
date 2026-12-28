@@ -1,12 +1,16 @@
 //! `stories`: `docs/user-stories.md` follows the keyed-block form.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::fmt;
 use std::path::Path;
 use std::sync::LazyLock;
 
 use needs_core::py;
 use needs_core::yaml::{self, Value};
 use regex::Regex;
+use serde::Deserialize;
+use serde::de::{self, Deserializer, Visitor};
+use serde_saphyr::{Error as YamlError, Location, Options, Spanned};
 
 use crate::error::Result;
 use crate::model::{CheckResult, Finding, Status};
@@ -18,7 +22,6 @@ use super::testindex;
 const NAME: &str = "stories";
 const PAGE: &str = "docs/user-stories.md";
 const STATUSES: [&str; 4] = ["built", "partial", "planned", "gap"];
-const REQUIRED: [&str; 5] = ["id", "actor", "goal", "status", "accept"];
 
 static ID: LazyLock<Regex> = LazyLock::new(|| full(r"[A-Z]{2,4}-[0-9]+"));
 static ID_SEARCH: LazyLock<Regex> = LazyLock::new(|| re(r"[A-Z]{2,4}-[0-9]+"));
@@ -31,14 +34,14 @@ enum Target {
 }
 
 struct Split<'a> {
-    entries: Vec<(String, Vec<&'a str>)>,
+    entries: Vec<(String, Vec<(usize, &'a str)>)>,
     index: Vec<&'a str>,
     retired: Vec<&'a str>,
     bad: Vec<String>,
 }
 
 fn split(content: &str) -> Split<'_> {
-    let mut entries: Vec<(String, Vec<&str>)> = Vec::new();
+    let mut entries: Vec<(String, Vec<(usize, &str)>)> = Vec::new();
     let mut by_id: HashMap<String, usize> = HashMap::new();
     let mut index = Vec::new();
     let mut retired = Vec::new();
@@ -47,7 +50,8 @@ fn split(content: &str) -> Split<'_> {
     let mut target: Option<Target> = None;
     let mut fenced = false;
 
-    for line in py::splitlines(content) {
+    for (idx, line) in py::splitlines(content).into_iter().enumerate() {
+        let line_no = idx + 1;
         if text::is_fence(line) {
             fenced = !fenced;
         }
@@ -86,7 +90,7 @@ fn split(content: &str) -> Split<'_> {
             Some(Target::Retired) => retired.push(line),
             Some(Target::Entry(pos)) => {
                 if let Some((_, lines)) = entries.get_mut(pos) {
-                    lines.push(line);
+                    lines.push((line_no, line));
                 }
             }
             None => {}
@@ -101,6 +105,123 @@ fn split(content: &str) -> Split<'_> {
     }
 }
 
+fn yaml_blocks_with_lines(lines: &[(usize, &str)]) -> Vec<(usize, String)> {
+    let mut out = Vec::new();
+    let mut inside = false;
+    let mut is_yaml = false;
+    let mut start_line = 1;
+    let mut current: Vec<&str> = Vec::new();
+    for &(line_no, line) in lines {
+        if text::is_fence(line) {
+            if !inside {
+                let lang = py::strip(py::strip(line).trim_start_matches(['`', '~']));
+                is_yaml = matches!(lang, "yaml" | "yml");
+                start_line = line_no + 1;
+                current.clear();
+            } else if is_yaml {
+                out.push((start_line, current.join("\n")));
+            }
+            inside = !inside;
+            continue;
+        }
+        if inside {
+            current.push(line);
+        }
+    }
+    out
+}
+
+#[derive(Debug, Default)]
+enum Field<T> {
+    #[default]
+    Missing,
+    Null,
+    Value(T),
+}
+
+impl<T> Field<T> {
+    const fn is_missing(&self) -> bool {
+        matches!(self, Self::Missing)
+    }
+
+    const fn as_ref(&self) -> Option<&T> {
+        match self {
+            Self::Value(v) => Some(v),
+            Self::Missing | Self::Null => None,
+        }
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Field<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        struct FieldVisitor<T>(std::marker::PhantomData<T>);
+
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for FieldVisitor<T> {
+            type Value = Field<T>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a value or null")
+            }
+
+            fn visit_none<E: de::Error>(self) -> std::result::Result<Self::Value, E> {
+                Ok(Field::Null)
+            }
+
+            fn visit_unit<E: de::Error>(self) -> std::result::Result<Self::Value, E> {
+                Ok(Field::Null)
+            }
+
+            fn visit_some<D: Deserializer<'de>>(
+                self,
+                deserializer: D,
+            ) -> std::result::Result<Self::Value, D::Error> {
+                T::deserialize(deserializer).map(Field::Value)
+            }
+        }
+
+        deserializer.deserialize_option(FieldVisitor(std::marker::PhantomData))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AcceptItem {
+    #[serde(default)]
+    gwt: Field<Spanned<String>>,
+    #[serde(default)]
+    test: Field<Spanned<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProofBlock {
+    #[serde(default, rename = "cmd")]
+    _cmd: Field<Spanned<String>>,
+    #[serde(default)]
+    screen: Field<Spanned<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoryBlock {
+    #[serde(default)]
+    schema: Field<Spanned<i64>>,
+    #[serde(default)]
+    id: Field<Spanned<String>>,
+    #[serde(default)]
+    actor: Field<Spanned<String>>,
+    #[serde(default)]
+    goal: Field<Spanned<String>>,
+    #[serde(default, rename = "why")]
+    _why: Field<Spanned<String>>,
+    #[serde(default)]
+    status: Field<Spanned<String>>,
+    #[serde(default)]
+    accept: Field<Spanned<Vec<Field<Spanned<AcceptItem>>>>>,
+    #[serde(default)]
+    proof: Field<Spanned<ProofBlock>>,
+}
+
 /// Story ids and their status (`""` when the block does not give one); `None` without the page.
 pub(super) fn statuses(root: &Path) -> Result<Option<HashMap<String, String>>> {
     let page = root.join(PAGE);
@@ -111,8 +232,8 @@ pub(super) fn statuses(root: &Path) -> Result<Option<HashMap<String, String>>> {
     let parsed = split(&content);
     let mut found = HashMap::new();
     for (sid, lines) in parsed.entries {
-        let blocks = text::yaml_blocks(&lines);
-        let status = if let [block] = blocks.as_slice()
+        let blocks = yaml_blocks_with_lines(&lines);
+        let status = if let [(_, block)] = blocks.as_slice()
             && let Ok(Value::Map(map)) = yaml::load(block)
         {
             yv::py_str_or(map.get("status"), "")
@@ -140,6 +261,18 @@ fn page_finding(rule: &str, message: impl Into<String>) -> Finding {
     }
 }
 
+fn format_pos(start_line: usize, loc: Option<Location>) -> String {
+    match loc {
+        Some(loc) if loc.line() > 0 && loc.column() > 0 => {
+            let offset = usize::try_from(loc.line()).unwrap_or(1).saturating_sub(1);
+            let line = start_line + offset;
+            let col = loc.column();
+            format!("{PAGE}:{line}:{col}")
+        }
+        _ => format!("{PAGE}:{start_line}:1"),
+    }
+}
+
 fn gwt_ok(text: &str) -> bool {
     let low = text.to_lowercase();
     text.starts_with("Given ") && low.contains(" when ") && low.contains(" then ")
@@ -147,11 +280,11 @@ fn gwt_ok(text: &str) -> bool {
 
 fn test_problem(
     sid: &str,
-    test: Option<&Value>,
+    test: Option<&str>,
     index: Option<&(HashSet<String>, HashSet<String>)>,
     line_num: usize,
 ) -> Vec<Finding> {
-    let Some(test) = yv::text(test).filter(|t| !t.is_empty()) else {
+    let Some(test) = test.filter(|t| !t.is_empty()) else {
         return vec![story_finding(
             "test-unnamed",
             sid,
@@ -180,12 +313,16 @@ fn test_problem(
 
 fn check_accept(
     sid: &str,
-    data: &needs_core::yaml::Mapping,
+    data: &StoryBlock,
     root: &Path,
     index: Option<&(HashSet<String>, HashSet<String>)>,
 ) -> Vec<Finding> {
-    let accept = data.get("accept").and_then(Value::as_seq);
-    let Some(accept) = accept.filter(|items| !items.is_empty()) else {
+    let accept = data
+        .accept
+        .as_ref()
+        .map(|s| s.value.as_slice())
+        .filter(|items| !items.is_empty());
+    let Some(accept) = accept else {
         return vec![story_finding(
             "accept-empty",
             sid,
@@ -193,11 +330,11 @@ fn check_accept(
         )];
     };
     let mut problems = Vec::new();
-    let is_built = yv::text(data.get("status")) == Some("built");
+    let is_built = data.status.as_ref().is_some_and(|s| s.value == "built");
     for (idx, item) in accept.iter().enumerate() {
         let line_num = idx + 1;
-        let line = item.as_map();
-        let gwt = line.and_then(|map| yv::text(map.get("gwt")));
+        let line = item.as_ref().map(|s| &s.value);
+        let gwt = line.and_then(|entry| entry.gwt.as_ref().map(|s| s.value.as_str()));
         let Some(gwt) = gwt else {
             problems.push(story_finding(
                 "gwt-missing",
@@ -214,15 +351,15 @@ fn check_accept(
             ));
         }
         if is_built {
-            problems.extend(test_problem(
-                sid,
-                line.and_then(|map| map.get("test")),
-                index,
-                line_num,
-            ));
+            let test = line.and_then(|entry| entry.test.as_ref().map(|s| s.value.as_str()));
+            problems.extend(test_problem(sid, test, index, line_num));
         }
     }
-    let screen = yv::map(data.get("proof")).and_then(|map| yv::text(map.get("screen")));
+    let screen = data
+        .proof
+        .as_ref()
+        .and_then(|p| p.value.screen.as_ref())
+        .map(|s| s.value.as_str());
     if let Some(screen) = screen
         && screen.contains('/')
     {
@@ -238,59 +375,143 @@ fn check_accept(
     problems
 }
 
+fn yaml_options() -> Options {
+    let mut opts = Options::default();
+    opts.no_schema = true;
+    opts.strict_booleans = true;
+    opts.with_snippet = false;
+    opts
+}
+
+fn classify_yaml_error(sid: &str, start_line: usize, block: &str, err: &YamlError) -> Finding {
+    let pos = format_pos(start_line, err.location());
+    match err {
+        YamlError::SerdeUnknownField { field, .. } => {
+            story_finding("key-unknown", sid, format!("{pos}: unknown key '{field}'"))
+        }
+        YamlError::Eof { .. } => story_finding("yaml-mapping", sid, "yaml block is not a mapping"),
+        YamlError::Unexpected { expected, .. } => match yaml::load(block) {
+            Ok(val) if val.as_map().is_none() => {
+                story_finding("yaml-mapping", sid, "yaml block is not a mapping")
+            }
+            Ok(_) => story_finding(
+                "wrong-type",
+                sid,
+                format!("{pos}: wrong type, expected {expected}"),
+            ),
+            Err(_) => story_finding("yaml-parse", sid, "yaml block does not parse"),
+        },
+        YamlError::SerdeInvalidType {
+            unexpected,
+            expected,
+            ..
+        } => match yaml::load(block) {
+            Ok(val) if val.as_map().is_none() => {
+                story_finding("yaml-mapping", sid, "yaml block is not a mapping")
+            }
+            Ok(_) => story_finding(
+                "wrong-type",
+                sid,
+                format!("{pos}: wrong type ({unexpected}), expected {expected}"),
+            ),
+            Err(_) => story_finding("yaml-parse", sid, "yaml block does not parse"),
+        },
+        YamlError::SerdeInvalidValue {
+            unexpected,
+            expected,
+            ..
+        } => story_finding(
+            "wrong-type",
+            sid,
+            format!("{pos}: invalid value ({unexpected}), expected {expected}"),
+        ),
+        YamlError::InvalidScalar { ty, .. } => story_finding(
+            "wrong-type",
+            sid,
+            format!("{pos}: wrong type, expected {ty}"),
+        ),
+        YamlError::QuotingRequired { value, .. } => story_finding(
+            "wrong-type",
+            sid,
+            format!("{pos}: wrong type for string, got unquoted {value}"),
+        ),
+        YamlError::InvalidBooleanStrict { .. } => story_finding(
+            "wrong-type",
+            sid,
+            format!("{pos}: wrong type, invalid boolean"),
+        ),
+        YamlError::NullIntoString { .. }
+        | YamlError::TaggedScalarCannotDeserializeIntoString { .. } => story_finding(
+            "wrong-type",
+            sid,
+            format!("{pos}: wrong type, expected string"),
+        ),
+        _ => story_finding("yaml-parse", sid, "yaml block does not parse"),
+    }
+}
+
 fn check_entry(
     sid: &str,
-    lines: &[&str],
+    lines: &[(usize, &str)],
     root: &Path,
     index: Option<&(HashSet<String>, HashSet<String>)>,
 ) -> Vec<Finding> {
-    let blocks = text::yaml_blocks(lines);
-    if blocks.len() != 1 {
+    let blocks = yaml_blocks_with_lines(lines);
+    let [(start_line, block)] = blocks.as_slice() else {
         return vec![story_finding(
             "yaml-blocks",
             sid,
             format!("{} yaml blocks, want 1", blocks.len()),
         )];
+    };
+    let data: StoryBlock = match serde_saphyr::from_str_with_options(block, yaml_options()) {
+        Ok(parsed) => parsed,
+        Err(err) => return vec![classify_yaml_error(sid, *start_line, block, &err)],
+    };
+    let mut problems = Vec::new();
+    if let Some(schema) = data.schema.as_ref()
+        && schema.value != 1
+    {
+        let pos = format_pos(*start_line, Some(schema.referenced));
+        problems.push(story_finding(
+            "wrong-type",
+            sid,
+            format!("{pos}: wrong type for 'schema', expected integer 1"),
+        ));
     }
-    let Ok(parsed) = yaml::load(&blocks[0]) else {
-        return vec![story_finding(
-            "yaml-parse",
-            sid,
-            "yaml block does not parse",
-        )];
-    };
-    let Some(data) = parsed.as_map() else {
-        return vec![story_finding(
-            "yaml-mapping",
-            sid,
-            "yaml block is not a mapping",
-        )];
-    };
-    let mut problems: Vec<Finding> = REQUIRED
-        .iter()
-        .filter(|key| !data.contains(key))
-        .map(|key| story_finding("key-missing", sid, format!("no {key}")))
-        .collect();
-    if yv::text(data.get("id")) != Some(sid) {
+    let missing = [
+        ("id", data.id.is_missing()),
+        ("actor", data.actor.is_missing()),
+        ("goal", data.goal.is_missing()),
+        ("status", data.status.is_missing()),
+        ("accept", data.accept.is_missing()),
+    ];
+    for (key, is_missing) in missing {
+        if is_missing {
+            problems.push(story_finding("key-missing", sid, format!("no {key}")));
+        }
+    }
+    if data.id.as_ref().map(|s| s.value.as_str()) != Some(sid) {
         let repr = data
-            .get("id")
-            .map_or_else(|| "None".to_owned(), Value::py_repr);
+            .id
+            .as_ref()
+            .map_or_else(|| "None".to_owned(), |s| py::str_repr(&s.value));
         problems.push(story_finding(
             "id-mismatch",
             sid,
             format!("block id {repr} differs from the heading"),
         ));
     }
-    let status_val = data.get("status");
-    if !yv::text(status_val).is_some_and(|status| STATUSES.contains(&status)) {
-        let repr = status_val.map_or_else(|| "None".to_owned(), Value::py_repr);
+    let status_text = data.status.as_ref().map(|s| s.value.as_str());
+    if !status_text.is_some_and(|status| STATUSES.contains(&status)) {
+        let repr = status_text.map_or_else(|| "None".to_owned(), py::str_repr);
         problems.push(story_finding(
             "status",
             sid,
             format!("status {repr} not in {}", STATUSES.join(", ")),
         ));
     }
-    problems.extend(check_accept(sid, data, root, index));
+    problems.extend(check_accept(sid, &data, root, index));
     problems
 }
 
@@ -347,7 +568,7 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
     let built = parsed
         .entries
         .iter()
-        .any(|(_, lines)| lines.join("\n").contains("status: built"));
+        .any(|(_, lines)| lines.iter().any(|(_, line)| line.contains("status: built")));
     let tests = built.then(|| testindex::names(root));
     for (sid, lines) in &parsed.entries {
         problems.extend(check_entry(sid, lines, root, tests.as_ref()));
@@ -388,4 +609,217 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
         NAME,
         format!("{} stor(y/ies) valid, Index matches", parsed.entries.len()),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fmt::Write as _;
+    use std::fs;
+    use std::time::{Duration, Instant};
+
+    use tempfile::TempDir;
+
+    use super::*;
+
+    fn write_stories(body: &str) -> (TempDir, CheckResult) {
+        let dir = TempDir::new().unwrap();
+        let docs = dir.path().join("docs");
+        fs::create_dir_all(&docs).unwrap();
+        fs::write(docs.join("user-stories.md"), body).unwrap();
+        let res = check(dir.path()).unwrap();
+        (dir, res)
+    }
+
+    fn doc_with_block(block: &str) -> String {
+        format!(
+            "# Stories\n\n## Index\n\n| Id | Goal |\n| --- | --- |\n| US-1 | g |\n\n## US-1: g\n\n{block}"
+        )
+    }
+
+    #[test]
+    fn unknown_key_reports_markdown_line_and_col() {
+        let body = doc_with_block(
+            "```yaml\nschema: 1\nid: US-1\nactor: user\ngoal: g\nstatus: planned\nextra: bad\naccept:\n  - gwt: Given a, when b, then c.\n```\n",
+        );
+        let (_dir, res) = write_stories(&body);
+        assert_eq!(res.status, Status::Fail);
+        assert_eq!(res.findings.len(), 1);
+        assert_eq!(res.findings[0].rule, "key-unknown");
+        // Line 11: ```yaml, line 17: extra: bad
+        assert!(
+            res.findings[0]
+                .message
+                .contains("docs/user-stories.md:17:1"),
+            "{}",
+            res.findings[0].message
+        );
+    }
+
+    #[test]
+    fn unknown_nested_keys_report_markdown_line_and_col() {
+        let body = doc_with_block(
+            "```yaml\nid: US-1\nactor: user\ngoal: g\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.\n    note: bad\n```\n",
+        );
+        let (_dir, res) = write_stories(&body);
+        assert_eq!(res.status, Status::Fail);
+        assert_eq!(res.findings[0].rule, "key-unknown");
+        assert!(
+            res.findings[0]
+                .message
+                .contains("docs/user-stories.md:18:5"),
+            "{}",
+            res.findings[0].message
+        );
+
+        let body_proof = doc_with_block(
+            "```yaml\nid: US-1\nactor: user\ngoal: g\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.\nproof:\n  cmd: demo\n  url: https://example.com\n```\n",
+        );
+        let (_dir2, res2) = write_stories(&body_proof);
+        assert_eq!(res2.status, Status::Fail);
+        assert_eq!(res2.findings[0].rule, "key-unknown");
+        assert!(
+            res2.findings[0]
+                .message
+                .contains("docs/user-stories.md:20:3"),
+            "{}",
+            res2.findings[0].message
+        );
+    }
+
+    #[test]
+    fn indented_fence_preserves_markdown_column() {
+        let body = doc_with_block(
+            "    ```yaml\n    schema: 1\n    id: US-1\n    actor: user\n    goal: g\n    status: planned\n    bogus: 1\n    accept:\n      - gwt: Given a, when b, then c.\n    ```\n",
+        );
+        let (_dir, res) = write_stories(&body);
+        assert_eq!(res.status, Status::Fail);
+        assert_eq!(res.findings[0].rule, "key-unknown");
+        assert!(
+            res.findings[0]
+                .message
+                .contains("docs/user-stories.md:17:5"),
+            "{}",
+            res.findings[0].message
+        );
+    }
+
+    #[test]
+    fn wrong_types_report_markdown_line_and_col() {
+        let cases = [
+            (
+                "schema: \"1\"\nid: US-1\nactor: user\ngoal: g\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.",
+                "docs/user-stories.md:12:9",
+            ),
+            (
+                "schema: 2\nid: US-1\nactor: user\ngoal: g\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.",
+                "docs/user-stories.md:12:9",
+            ),
+            (
+                "id: US-1\nactor: 123\ngoal: g\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.",
+                "docs/user-stories.md:13:8",
+            ),
+            (
+                "id: US-1\nactor: user\ngoal: true\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.",
+                "docs/user-stories.md:14:7",
+            ),
+            (
+                "id: US-1\nactor: user\ngoal: g\nstatus: planned\naccept: nope",
+                "docs/user-stories.md:16:9",
+            ),
+            (
+                "id: US-1\nactor: user\ngoal: g\nstatus: planned\naccept:\n  - just a string",
+                "docs/user-stories.md:17:5",
+            ),
+            (
+                "id: US-1\nactor: user\ngoal: g\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.\nproof: nope",
+                "docs/user-stories.md:18:8",
+            ),
+            (
+                "id: US-1\nactor: user\ngoal: g\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.\nproof:\n  cmd: [a, b]",
+                "docs/user-stories.md:19:8",
+            ),
+        ];
+        for (yaml_body, expected_pos) in cases {
+            let body = doc_with_block(&format!("```yaml\n{yaml_body}\n```\n"));
+            let (_dir, res) = write_stories(&body);
+            assert_eq!(res.status, Status::Fail, "for {yaml_body}");
+            assert_eq!(res.findings[0].rule, "wrong-type", "for {yaml_body}");
+            assert!(
+                res.findings[0].message.contains(expected_pos),
+                "expected {expected_pos} in {}",
+                res.findings[0].message
+            );
+        }
+    }
+
+    #[test]
+    fn null_optional_values_keep_passing() {
+        let body = doc_with_block(
+            "```yaml\nschema:\nid: US-1\nactor:\ngoal: g\nwhy:\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.\n    test:\nproof:\n  cmd:\n  screen:\n```\n",
+        );
+        let (_dir, res) = write_stories(&body);
+        assert_eq!(res.status, Status::Ok, "{}", res.message);
+
+        let body_null_proof = doc_with_block(
+            "```yaml\nid: US-1\nactor: user\ngoal: g\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.\nproof:\n```\n",
+        );
+        let (_dir2, res2) = write_stories(&body_null_proof);
+        assert_eq!(res2.status, Status::Ok, "{}", res2.message);
+    }
+
+    #[test]
+    fn missing_key_and_bad_status_keep_existing_findings_once() {
+        let body = doc_with_block(
+            "```yaml\nid: US-1\nactor: user\nstatus: bogus\naccept:\n  - gwt: Given a, when b, then c.\n```\n",
+        );
+        let (_dir, res) = write_stories(&body);
+        assert_eq!(res.status, Status::Fail);
+        let rules: Vec<&str> = res.findings.iter().map(|f| f.rule.as_str()).collect();
+        assert_eq!(rules, vec!["key-missing", "status"]);
+        assert_eq!(res.findings[0].message, "US-1: no goal");
+        assert_eq!(
+            res.findings[1].message,
+            "US-1: status 'bogus' not in built, partial, planned, gap"
+        );
+    }
+
+    #[test]
+    fn non_mapping_and_syntax_error_keep_existing_rules() {
+        let non_map = doc_with_block("```yaml\n- item\n```\n");
+        let (_dir, res1) = write_stories(&non_map);
+        assert_eq!(res1.findings[0].rule, "yaml-mapping");
+
+        let syntax_err = doc_with_block("```yaml\nid: [unclosed\n```\n");
+        let (_dir2, res2) = write_stories(&syntax_err);
+        assert_eq!(res2.findings[0].rule, "yaml-parse");
+    }
+
+    #[test]
+    fn large_story_file_runs_under_one_second() {
+        let mut doc = String::from("# Stories\n\n## Index\n\n| Id | Goal |\n| --- | --- |\n");
+        for i in 1..=500 {
+            writeln!(doc, "| US-{i} | goal {i} |").unwrap();
+        }
+        for i in 1..=500 {
+            write!(
+                doc,
+                "\n## US-{i}: goal {i}\n\n```yaml\nschema: 1\nid: US-{i}\nactor: user\ngoal: goal {i}\nwhy: because {i}\nstatus: planned\naccept:\n  - gwt: Given a, when b, then c.\nproof:\n  cmd: demo {i}\n```\n"
+            )
+            .unwrap();
+        }
+        let dir = TempDir::new().unwrap();
+        let docs = dir.path().join("docs");
+        fs::create_dir_all(&docs).unwrap();
+        fs::write(docs.join("user-stories.md"), doc).unwrap();
+
+        let start = Instant::now();
+        let res = check(dir.path()).unwrap();
+        let elapsed = start.elapsed();
+
+        assert_eq!(res.status, Status::Ok, "{}", res.message);
+        assert!(
+            elapsed < Duration::from_secs(1),
+            "check stories took {elapsed:?} for 500 stories"
+        );
+    }
 }
