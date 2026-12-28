@@ -17,38 +17,26 @@ const NAME: &str = "placeholders";
 const STORIES: &str = "docs/user-stories.md";
 
 const TEMPLATES_MD: [(&str, &str); 8] = [
+    (include_str!("../../templates/WHY.md"), "WHY.md"),
     (
-        include_str!("../../../../src/dossier/templates/WHY.md"),
-        "WHY.md",
-    ),
-    (
-        include_str!("../../../../src/dossier/templates/decision.md"),
+        include_str!("../../templates/decision.md"),
         "docs/decisions/{id}.md",
     ),
     (
-        include_str!("../../../../src/dossier/templates/ARCHITECTURE.md"),
+        include_str!("../../templates/ARCHITECTURE.md"),
         "ARCHITECTURE.md",
     ),
     (
-        include_str!("../../../../src/dossier/templates/user-stories.md"),
+        include_str!("../../templates/user-stories.md"),
         "docs/user-stories.md",
     ),
+    (include_str!("../../templates/CHANGELOG.md"), "CHANGELOG.md"),
+    (include_str!("../../templates/SECURITY.md"), "SECURITY.md"),
     (
-        include_str!("../../../../src/dossier/templates/CHANGELOG.md"),
-        "CHANGELOG.md",
-    ),
-    (
-        include_str!("../../../../src/dossier/templates/SECURITY.md"),
-        "SECURITY.md",
-    ),
-    (
-        include_str!("../../../../src/dossier/templates/CONTRIBUTING.md"),
+        include_str!("../../templates/CONTRIBUTING.md"),
         "CONTRIBUTING.md",
     ),
-    (
-        include_str!("../../../../src/dossier/templates/AGENTS.md"),
-        "AGENTS.md",
-    ),
+    (include_str!("../../templates/AGENTS.md"), "AGENTS.md"),
 ];
 
 static TOKEN: LazyLock<Regex> = LazyLock::new(|| re(r"<[^<>\n]+>"));

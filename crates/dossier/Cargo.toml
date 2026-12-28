@@ -8,8 +8,7 @@ license.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-# Not published to crates.io yet: the PyPI package is still the Python one (the maturin wheel is a follow-up).
-publish = false
+readme = "../../README.registry.md"
 
 [lib]
 name = "dossier"
