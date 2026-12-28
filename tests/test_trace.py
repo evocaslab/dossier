@@ -253,6 +253,33 @@ def test_trace_diff_warns_unless_story_unchanged_trailer(tmp_path: Path) -> None
     assert "ok      trace: I-1: valid (US-3)" in with_trailer.stdout
 
 
+def test_trace_diff_from_a_subfolder_root_and_an_appended_story(tmp_path: Path) -> None:
+    root = tmp_path / "sub"
+    _seed_repo(root)
+    stories_path = root / "docs" / "user-stories.md"
+    before = STORIES_DOC.split("## Retired", maxsplit=1)[0].rstrip() + "\n"
+    _ = stories_path.write_text(before, encoding="utf-8")
+    _git(tmp_path, "init")
+    _git(tmp_path, "config", "user.email", "test@example.com")
+    _git(tmp_path, "config", "user.name", "Test User")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-m", "init stories")
+    _ = stories_path.write_text(before + "\n## US-4: fourth goal\n", encoding="utf-8")
+    _git(tmp_path, "commit", "-am", "append US-4")
+
+    items_file = tmp_path / "items.json"
+    _ = items_file.write_text(json.dumps([{"id": "I-1", "affects": ["US-3"]}]), encoding="utf-8")
+    args = ("trace", "--items", str(items_file), "--root", str(root), "--diff")
+
+    appended = run_cli(*args, "HEAD~1..HEAD")
+    assert appended.exit_code == 0, appended.output
+    assert "warning: affected story US-3 unchanged" in appended.stdout
+
+    single_revision = run_cli(*args, "HEAD")
+    assert single_revision.exit_code == 2, single_revision.output
+    assert "expected BASE..HEAD" in single_revision.stdout
+
+
 def test_trace_unknown_errors_exit_2(tmp_path: Path) -> None:
     missing_items = run_cli(
         "trace",

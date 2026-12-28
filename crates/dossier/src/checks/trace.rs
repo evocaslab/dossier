@@ -205,7 +205,7 @@ fn resolve_endpoints(
         }
         return Ok((base.to_owned(), head.to_owned()));
     }
-    Ok((format!("{range}^"), range.to_owned()))
+    Err(format!("invalid diff range '{range}': expected BASE..HEAD"))
 }
 
 fn show_stories_at(root: &Path, git_exe: &Path, rev: &str) -> std::result::Result<String, String> {
@@ -215,7 +215,8 @@ fn show_stories_at(root: &Path, git_exe: &Path, rev: &str) -> std::result::Resul
         git_exe,
         &["rev-parse", "--verify", "--end-of-options", &commit_ref],
     )?;
-    let spec = format!("{rev}:{STORIES_PAGE}");
+    // `./` makes git resolve the path from `--root`, which may be below the repository root.
+    let spec = format!("{rev}:./{STORIES_PAGE}");
     Ok(git_run(root, git_exe, &["show", "--end-of-options", &spec]).unwrap_or_default())
 }
 
@@ -226,15 +227,17 @@ fn read_diff_context(root: &Path, range: &str) -> std::result::Result<DiffContex
         ));
     }
     let git_exe = proc::which("git").ok_or_else(|| "git not installed".to_owned())?;
-    let log_out = git_run(
-        root,
-        &git_exe,
-        &["log", "--format=%B", "-z", "--end-of-options", range],
-    )?;
-    let unchanged_trailers = parse_unchanged_trailers(&log_out);
     let (base, head) = resolve_endpoints(root, &git_exe, range)?;
     let old_content = show_stories_at(root, &git_exe, &base)?;
     let new_content = show_stories_at(root, &git_exe, &head)?;
+    // The commits the two compared versions differ by; for `A...B` not those only on A.
+    let commits = format!("{base}..{head}");
+    let log_out = git_run(
+        root,
+        &git_exe,
+        &["log", "--format=%B", "-z", "--end-of-options", &commits],
+    )?;
+    let unchanged_trailers = parse_unchanged_trailers(&log_out);
     let old_blocks = stories::blocks(&old_content);
     let new_blocks = stories::blocks(&new_content);
     let mut changed_stories = HashSet::new();

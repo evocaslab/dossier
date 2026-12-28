@@ -305,7 +305,8 @@ pub(super) fn blocks(content: &str) -> HashMap<String, String> {
                 .map(|(_, line)| line)
                 .collect::<Vec<_>>()
                 .join("\n");
-            (sid, text)
+            // A story appended after this one adds a blank line here; that is not a change.
+            (sid, text.trim_end().to_owned())
         })
         .collect()
 }
