@@ -25,7 +25,7 @@ generated:
     cmd: [uv, run, --frozen, dossier, agent-help, --commands]
 # The crate's layers (ARCHITECTURE.md); through uv so a global `dossier` finds the project's pytest.
 boundaries:
-  cmd: [uv, run, --frozen, --no-install-project, pytest, -q, tests/test_layers.py]
+  cmd: [uv, run, --frozen, pytest, -q, tests/test_layers.py]
 # The README install line, written by `dossier readme --write`; a version bump changes it.
 readme:
   blocks: [install]
