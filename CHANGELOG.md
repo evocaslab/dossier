@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- `registry --live` asks a URL again (after 2, 8 and 20 s) when the host answers 429 or 5xx, or does not answer, so one
+  bad answer no longer stops a release.
+
 ## 0.8.0 - 2026-12-28
 
 - The README `install` block works for a Cargo workspace (the member named after the repo, else the only publishable
