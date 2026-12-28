@@ -1,15 +1,13 @@
 import datetime as dt
+import json
 from pathlib import Path
+from typing import cast
 
 import pytest
-from typer.testing import CliRunner
 
-from dossier import quality
-from dossier.cli import app
-from dossier.model import Status
+from cli_helper import check_one, run_cli
 
 FIXTURES = Path(__file__).parent / "fixtures" / "quality"
-runner = CliRunner()
 
 ENTRY = """\
 id: QA-1
@@ -24,11 +22,6 @@ source: "AGENTS.md:1"
 stories: [US-1]
 decisions: [D-261101-bundles]
 """
-
-
-@pytest.fixture(autouse=True)
-def _pin_today(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(quality, "today", lambda: dt.date(2026, 12, 1))
 
 
 def _put(root: Path, name: str, text: str) -> None:
@@ -51,17 +44,22 @@ def _repo(root: Path, entry: str = ENTRY, *, tail: str = "") -> Path:
         f"## QA-1: Back within an hour\n\n```yaml\n{entry}```\n{tail}"
     )
     _put(root, "docs/quality.md", page)
-    _ = quality.write(root)
+    assert run_cli("quality", "--write", "--root", str(root)).exit_code == 0
     return root
 
 
 def _rules(root: Path) -> set[str]:
-    return {f.rule for f in quality.check(root).findings}
+    res = run_cli("check", "quality", "--root", str(root), "--format", "check-result")
+    rules: set[str] = set()
+    for line in res.stdout.splitlines():
+        row = cast("dict[str, object]", json.loads(line))
+        rules.add(str(row["check"]).removeprefix("quality."))
+    return rules
 
 
 def test_quality_valid_page_passes(tmp_path: Path) -> None:
-    result = quality.check(_repo(tmp_path))
-    assert (result.status, result.findings) == (Status.OK, ())
+    status, msg, _ = check_one("quality", _repo(tmp_path))
+    assert status == "ok", msg
 
 
 @pytest.mark.parametrize(
@@ -77,7 +75,8 @@ def test_quality_valid_page_passes(tmp_path: Path) -> None:
     ],
 )
 def test_quality_other_valid_forms_pass(tmp_path: Path, old: str, new: str) -> None:
-    assert quality.check(_repo(tmp_path, ENTRY.replace(old, new))).status is Status.OK
+    status, msg, _ = check_one("quality", _repo(tmp_path, ENTRY.replace(old, new)))
+    assert status == "ok", msg
 
 
 @pytest.mark.parametrize(
@@ -110,11 +109,13 @@ def test_quality_each_rule_fails(tmp_path: Path, old: str, new: str, rule: str) 
 def test_quality_shell_function_with_its_file(tmp_path: Path, function: str, *, passes: bool) -> None:
     _put(tmp_path, "tests/restore.sh", "restore_works() {\n  true\n}\n")
     entry = ENTRY.replace("tests/test_restore.py: test_restore", f"tests/restore.sh: {function}")
-    assert (quality.check(_repo(tmp_path, entry)).status is Status.OK) is passes
+    assert (check_one("quality", _repo(tmp_path, entry))[0] == "ok") is passes
 
 
-@pytest.mark.parametrize(("last", "passes"), [("2026-11-01", True), ("2026-01-01", False), ("never", False)])
-def test_quality_manual_check_age(tmp_path: Path, last: str, *, passes: bool) -> None:
+@pytest.mark.parametrize(("days_ago", "passes"), [(30, True), (200, False), (None, False)])
+def test_quality_manual_check_age(tmp_path: Path, days_ago: int | None, *, passes: bool) -> None:
+    today = dt.datetime.now(dt.UTC).date()
+    last = "never" if days_ago is None else (today - dt.timedelta(days=days_ago)).isoformat()
     entry = ENTRY.replace("kind: test", "kind: manual").replace("status: enforced", "status: measured")
     root = _repo(tmp_path, f'{entry}last: "{last}"\n')
     assert ("manual-age" not in _rules(root)) is passes
@@ -139,13 +140,13 @@ def test_quality_duplicate_retired_and_stale_index_fail(tmp_path: Path) -> None:
 
 
 def test_quality_opt_in(tmp_path: Path) -> None:
-    assert quality.check(tmp_path).status is Status.NOT_APPLICABLE
+    assert check_one("quality", tmp_path)[0] == "n-a"
     _put(tmp_path, "AGENTS.md", "Conformance: quality-requirements\n")
-    assert quality.check(tmp_path).status is Status.FAIL
+    assert check_one("quality", tmp_path)[0] == "fail"
 
 
 def test_quality_fixtures_and_cli() -> None:
-    assert quality.check(FIXTURES / "pass").status is Status.OK
-    assert quality.check(FIXTURES / "fail").status is Status.FAIL
-    shown = runner.invoke(app, ["quality", "--help"])
+    assert check_one("quality", FIXTURES / "pass")[0] == "ok"
+    assert check_one("quality", FIXTURES / "fail")[0] == "fail"
+    shown = run_cli("quality", "--help")
     assert "cannot check" in shown.output

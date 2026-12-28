@@ -1,4 +1,3 @@
-import datetime as dt
 import re
 import subprocess
 import time
@@ -7,16 +6,13 @@ from typing import Protocol, cast
 
 import pytest
 from jsonschema import Draft202012Validator
-from typer.testing import CliRunner
 
-from dossier import PACKAGE, __version__, freshness, scaffold
+from cli_helper import check_one, run_cli
+from dossier import PACKAGE, __version__
 from dossier.checks import CHECKS
-from dossier.cli import app
 from dossier.model import Result, Status, as_list, as_map, exit_code, parse_json
 
 FIXTURES = Path(__file__).parent / "fixtures"
-PINNED_TODAY = dt.date(2026, 11, 25)
-runner = CliRunner()
 
 
 class _Validator(Protocol):
@@ -50,27 +46,21 @@ def _rows(value: object) -> list[dict[str, object]]:
     return [_row(item) for item in items]
 
 
-@pytest.fixture(autouse=True)
-def _pin_today(monkeypatch: pytest.MonkeyPatch) -> None:
-    for module in (freshness, scaffold):
-        monkeypatch.setattr(module, "today", lambda: PINNED_TODAY)
-
-
 FIXTURE_CHECKS = sorted(n for n in CHECKS if n != "drift")
 
 
 @pytest.mark.parametrize("name", FIXTURE_CHECKS)
 def test_pass_fixture_is_ok(name: str) -> None:
-    assert CHECKS[name](FIXTURES / name / "pass").status is Status.OK
+    assert check_one(name, FIXTURES / name / "pass")[0] == "ok"
 
 
 @pytest.mark.parametrize("name", FIXTURE_CHECKS)
 def test_fail_fixture_fails(name: str) -> None:
-    assert CHECKS[name](FIXTURES / name / "fail").status is Status.FAIL
+    assert check_one(name, FIXTURES / name / "fail")[0] == "fail"
 
 
 def test_links_fail_names_both_problems() -> None:
-    msg = CHECKS["links"](FIXTURES / "links" / "fail").message
+    msg = check_one("links", FIXTURES / "links" / "fail")[1]
     assert "file not found" in msg
     assert "heading not found" in msg
 
@@ -93,11 +83,11 @@ def test_links_dead_target_in_each_form_names_file_and_line(
     (tmp_path / "brand").mkdir()
     _ = (tmp_path / "brand" / "ok.svg").write_text("<svg/>", encoding="utf-8")
     _ = (tmp_path / page).write_text(body, encoding="utf-8")
-    result = CHECKS["links"](tmp_path)
-    assert result.status is Status.FAIL
-    assert f"{page}:{line}: " in result.message
-    assert "gone" in result.message
-    assert "file not found" in result.message
+    status, msg, _ = check_one("links", tmp_path)
+    assert status == "fail", msg
+    assert f"{page}:{line}: " in msg
+    assert "gone" in msg
+    assert "file not found" in msg
 
 
 def test_links_live_targets_in_each_form_pass(tmp_path: Path) -> None:
@@ -107,7 +97,7 @@ def test_links_live_targets_in_each_form_pass(tmp_path: Path) -> None:
         ' <source srcset="a.svg 1x, a.svg 2x"> [web](https://example.com/gone)\n\n[x]: a.svg\n'
     )
     _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
-    assert CHECKS["links"](tmp_path).status is Status.OK
+    assert check_one("links", tmp_path)[0] == "ok"
 
 
 def test_links_in_code_are_not_checked(tmp_path: Path) -> None:
@@ -116,15 +106,15 @@ def test_links_in_code_are_not_checked(tmp_path: Path) -> None:
         "```md\n[f](gone.md)\n```\n\n````md\n```\n[n](gone.md)\n```\n````\n\n> ~~~\n> [q](gone.md)\n> ~~~\n"
     )
     _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
-    result = CHECKS["links"](tmp_path)
-    assert result.status is Status.OK
-    assert result.message.startswith("0 relative link(s)")
+    status, msg, _ = check_one("links", tmp_path)
+    assert status == "ok", msg
+    assert msg.startswith("0 relative link(s)")
 
 
 def test_links_beside_code_are_still_checked(tmp_path: Path) -> None:
     page = "# T\n\n[`a`](one.md) `b`\n\n- item\n\n    more of it: [c](two.md)\n\n\\`[d](three.md)\\`\n"
     _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
-    message = CHECKS["links"](tmp_path).message
+    message = check_one("links", tmp_path)[1]
     assert "3 broken" in message
     assert "README.md:3: one.md" in message
     assert "README.md:7: two.md" in message
@@ -137,8 +127,8 @@ def test_links_anchor_keeps_underscores_inside_words(tmp_path: Path) -> None:
         "## UI_ICONS, uiIconsKey\n\n## An _emphasised_ __word__\n\n## `_slug` helper\n"
     )
     _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
-    result = CHECKS["links"](tmp_path)
-    assert result.status is Status.OK, result.message
+    status, msg, _ = check_one("links", tmp_path)
+    assert status == "ok", msg
 
 
 def test_links_accept_an_explicit_html_anchor(tmp_path: Path) -> None:
@@ -147,7 +137,7 @@ def test_links_accept_an_explicit_html_anchor(tmp_path: Path) -> None:
         '<a id="size-budget"></a>\n\n## Limits\n\n<a name=\'old-name\'></a>Text\n\n`<a id="in-code">`\n'
     )
     _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
-    assert CHECKS["links"](tmp_path).message == "1 broken: README.md:3: #in-code (heading not found)"
+    assert check_one("links", tmp_path)[1] == "1 broken: README.md:3: #in-code (heading not found)"
 
 
 @pytest.mark.parametrize(
@@ -165,8 +155,8 @@ def test_links_accept_an_explicit_html_anchor(tmp_path: Path) -> None:
 )
 def test_links_accept_each_form_of_an_html_anchor(tmp_path: Path, html: str) -> None:
     _ = (tmp_path / "README.md").write_text(f"# T\n\n[a](#x)\n\n{html}\n", encoding="utf-8")
-    result = CHECKS["links"](tmp_path)
-    assert result.status is Status.OK, result.message
+    status, msg, _ = check_one("links", tmp_path)
+    assert status == "ok", msg
 
 
 @pytest.mark.parametrize(
@@ -184,7 +174,7 @@ def test_links_accept_each_form_of_an_html_anchor(tmp_path: Path, html: str) -> 
 )
 def test_links_refuse_what_is_no_html_anchor(tmp_path: Path, html: str) -> None:
     _ = (tmp_path / "README.md").write_text(f"# T\n\n[a](#x)\n\n{html}\n", encoding="utf-8")
-    assert "#x (heading not found)" in CHECKS["links"](tmp_path).message
+    assert "#x (heading not found)" in check_one("links", tmp_path)[1]
 
 
 @pytest.mark.parametrize("part", ["<a ", "<a b ", "<a b='", "<a b=\"' "])
@@ -192,9 +182,9 @@ def test_links_reads_a_long_line_of_open_tags_fast(tmp_path: Path, part: str) ->
     limit_s = 5  # it takes well under a second; the time must not grow with the square of the length
     page = "# T\n\n[a](#x)\n\n" + part * 20_000 + "\n"
     _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
-    start = time.process_time()
-    _ = CHECKS["links"](tmp_path)
-    assert time.process_time() - start < limit_s
+    start = time.monotonic()
+    _ = check_one("links", tmp_path)
+    assert time.monotonic() - start < limit_s
 
 
 def test_links_refuse_a_file_outside_the_repo(tmp_path: Path) -> None:
@@ -203,10 +193,10 @@ def test_links_refuse_a_file_outside_the_repo(tmp_path: Path) -> None:
     (repo / "pkg").mkdir(parents=True)
     for page in ("other.md", "pkg/README.md"):
         _ = (repo / page).write_text("# T\n\n[a](../other.md) [b](../../beside.md)\n", encoding="utf-8")
-    message = CHECKS["links"](repo / "pkg").message
+    message = check_one("links", repo / "pkg")[1]
     assert "../other.md (outside the repo)" in message
     _ = subprocess.run(["git", "init", "-q", str(repo)], check=True)  # noqa: S603, S607
-    message = CHECKS["links"](repo / "pkg").message
+    message = check_one("links", repo / "pkg")[1]
     assert message == "1 broken: README.md:3: ../../beside.md (outside the repo)"
 
 
@@ -219,35 +209,35 @@ def test_links_skips_gitignored_folders(tmp_path: Path) -> None:
     _ = (tmp_path / "docs" / "node_modules" / "pkg" / "x.md").write_text(
         "[gone](nope.md)\n", encoding="utf-8"
     )
-    assert CHECKS["links"](tmp_path).status is Status.OK
+    assert check_one("links", tmp_path)[0] == "ok"
 
 
 def test_links_long_readme_warns_but_passes(tmp_path: Path) -> None:
     _ = (tmp_path / "README.md").write_text("# T\n" + "line\n" * 160, encoding="utf-8")
-    result = CHECKS["links"](tmp_path)
-    assert result.status is Status.OK
-    assert "warning: README.md has" in result.message
+    status, msg, _ = check_one("links", tmp_path)
+    assert status == "ok", msg
+    assert "warning: README.md has" in msg
 
 
 def test_links_one_dominant_section_warns_but_passes(tmp_path: Path) -> None:
     body = "# T\n\n## A\n\nshort\n\n## B\n\nshort\n\n## C\n\n" + "long\n" * 50
     _ = (tmp_path / "README.md").write_text(body, encoding="utf-8")
-    result = CHECKS["links"](tmp_path)
-    assert result.status is Status.OK
-    assert "warning: one README.md section" in result.message
+    status, msg, _ = check_one("links", tmp_path)
+    assert status == "ok", msg
+    assert "warning: one README.md section" in msg
 
 
 def test_dossier_fail_names_missing_part_path_and_reason() -> None:
-    msg = CHECKS["dossier"](FIXTURES / "dossier" / "fail").message
+    msg = check_one("dossier", FIXTURES / "dossier" / "fail")[1]
     assert "WHY.md not found" in msg or "exempt" in msg
 
 
 def test_links_without_markdown_is_unknown(tmp_path: Path) -> None:
-    assert CHECKS["links"](tmp_path).status is Status.UNKNOWN
+    assert check_one("links", tmp_path)[0] == "unknown"
 
 
 def test_dossier_without_file_fails(tmp_path: Path) -> None:
-    assert CHECKS["dossier"](tmp_path).status is Status.FAIL
+    assert check_one("dossier", tmp_path)[0] == "fail"
 
 
 def test_exit_code_unknown_is_not_a_pass() -> None:
@@ -258,38 +248,36 @@ def test_exit_code_unknown_is_not_a_pass() -> None:
 
 
 def test_version_prints_name_version_package_schema() -> None:
-    result = runner.invoke(app, ["--version"])
+    result = run_cli("--version")
     assert result.exit_code == 0
     assert result.output.strip() == f"dossier {__version__} ({PACKAGE}; dossier.yaml schema 1, json schema 1)"
 
 
 def test_cli_pass_exit_0_one_line_per_check() -> None:
     root = FIXTURES / "dossier" / "pass"
-    result = runner.invoke(app, ["check", "dossier", "--root", str(root)])
+    result = run_cli("check", "dossier", "--root", str(root))
     assert result.exit_code == 0
     assert result.output.startswith("ok")
     assert len(result.output.strip().splitlines()) == 2  # the check and the summary
 
 
 def test_cli_fail_exit_1() -> None:
-    result = runner.invoke(app, ["check", "links", "--root", str(FIXTURES / "links" / "fail")])
+    result = run_cli("check", "links", "--root", str(FIXTURES / "links" / "fail"))
     assert result.exit_code == 1
 
 
 def test_cli_unknown_exit_2(tmp_path: Path) -> None:
-    result = runner.invoke(app, ["check", "links", "--root", str(tmp_path)])
+    result = run_cli("check", "links", "--root", str(tmp_path))
     assert result.exit_code == 2
     assert result.output.startswith("unknown")
 
 
 def test_cli_bad_check_name_exit_2() -> None:
-    assert runner.invoke(app, ["check", "nope"]).exit_code == 2
+    assert run_cli("check", "nope").exit_code == 2
 
 
 def test_cli_json() -> None:
-    result = runner.invoke(
-        app, ["check", "front-door", "--json", "--root", str(FIXTURES / "front-door" / "pass")]
-    )
+    result = run_cli("check", "front-door", "--json", "--root", str(FIXTURES / "front-door" / "pass"))
     data = _obj(result.output)
     assert data["schema_version"] == 1
     first = _rows(data["results"])[0]
@@ -315,8 +303,8 @@ def test_cli_check_result(
     args = ["check", "--root", str(root)]
     if name is not None:
         args.append(name)
-    legacy = runner.invoke(app, [*args, "--json"])
-    result = runner.invoke(app, [*args, "--format", "check-result"])
+    legacy = run_cli(*args, "--json")
+    result = run_cli(*args, "--format", "check-result")
 
     assert result.exit_code == legacy.exit_code == code
     assert result.stderr == ""
@@ -339,7 +327,7 @@ def test_cli_check_result(
 
 def test_cli_check_result_names_rule_and_part_per_finding() -> None:
     root = FIXTURES / "stories" / "fail"
-    result = runner.invoke(app, ["check", "stories", "--root", str(root), "--format", "check-result"])
+    result = run_cli("check", "stories", "--root", str(root), "--format", "check-result")
 
     assert result.exit_code == 1
     validator = _check_result_validator()
@@ -361,14 +349,14 @@ def test_cli_check_result_names_rule_and_part_per_finding() -> None:
 
 
 def test_cli_check_result_with_json_is_usage_error() -> None:
-    result = runner.invoke(app, ["check", "--format", "check-result", "--json"])
+    result = run_cli("check", "--format", "check-result", "--json")
     assert result.exit_code == 2
     assert result.stdout == ""
     assert "cannot be used with --json" in re.sub(r"\x1b\[[0-9;]*m", "", result.stderr)
 
 
 def test_check_all_runs_every_check(tmp_path: Path) -> None:
-    result = runner.invoke(app, ["check", "--root", str(tmp_path)])
+    result = run_cli("check", "--root", str(tmp_path))
     assert len(result.output.strip().splitlines()) == len(CHECKS) + 1  # and the summary
     assert result.exit_code == 1
 
@@ -386,35 +374,35 @@ def _reachable_repo(tmp_path: Path, part: str, readme: str, extra: dict[str, str
 
 
 def test_reachable_three_links_away_fails_and_names_file() -> None:
-    result = CHECKS["reachable"](FIXTURES / "reachable" / "fail")
-    assert result.status is Status.FAIL
-    assert "docs/deep.md" in result.message
-    assert "docs/why.md" not in result.message
+    status, msg, _ = check_one("reachable", FIXTURES / "reachable" / "fail")
+    assert status == "fail", msg
+    assert "docs/deep.md" in msg
+    assert "docs/why.md" not in msg
 
 
 def test_reachable_two_links_away_passes(tmp_path: Path) -> None:
     root = _reachable_repo(
         tmp_path, "docs/b.md", "[a](docs/a.md)\n", {"docs/a.md": "[b](b.md#top)\n", "docs/b.md": "# B\n"}
     )
-    assert CHECKS["reachable"](root).status is Status.OK
+    assert check_one("reachable", root)[0] == "ok"
 
 
 @pytest.mark.parametrize("link", ["docs/dir/", "docs/dir", "docs/dir/page.md"])
 def test_reachable_folder_part_reached_by_folder_or_file_link(tmp_path: Path, link: str) -> None:
     root = _reachable_repo(tmp_path, "docs/dir/", f"[x]({link})\n", {"docs/dir/page.md": "# P\n"})
-    assert CHECKS["reachable"](root).status is Status.OK
+    assert check_one("reachable", root)[0] == "ok"
 
 
 def test_reachable_folder_part_unlinked_fails(tmp_path: Path) -> None:
     root = _reachable_repo(tmp_path, "docs/dir/", "# R\n", {"docs/dir/page.md": "# P\n"})
-    result = CHECKS["reachable"](root)
-    assert result.status is Status.FAIL
-    assert "docs/dir/" in result.message
+    status, msg, _ = check_one("reachable", root)
+    assert status == "fail", msg
+    assert "docs/dir/" in msg
 
 
 def test_reachable_html_link_counts(tmp_path: Path) -> None:
     root = _reachable_repo(tmp_path, "docs/a.md", '<a href="docs/a.md">a</a>\n', {"docs/a.md": "# A\n"})
-    assert CHECKS["reachable"](root).status is Status.OK
+    assert check_one("reachable", root)[0] == "ok"
 
 
 def test_reachable_agents_and_license_are_exempt(tmp_path: Path) -> None:
@@ -433,10 +421,10 @@ parts:
     _ = (tmp_path / "README.md").write_text("# R\n", encoding="utf-8")
     _ = (tmp_path / "AGENTS.md").write_text("# A\n", encoding="utf-8")
     _ = (tmp_path / "LICENSE-MIT").write_text("MIT\n", encoding="utf-8")
-    assert CHECKS["reachable"](tmp_path).status is Status.NOT_APPLICABLE
+    assert check_one("reachable", tmp_path)[0] == "n-a"
 
 
 def test_reachable_without_readme_or_config_is_unknown(tmp_path: Path) -> None:
-    assert CHECKS["reachable"](tmp_path).status is Status.UNKNOWN
+    assert check_one("reachable", tmp_path)[0] == "unknown"
     _ = (tmp_path / "README.md").write_text("# R\n", encoding="utf-8")
-    assert CHECKS["reachable"](tmp_path).status is Status.UNKNOWN
+    assert check_one("reachable", tmp_path)[0] == "unknown"

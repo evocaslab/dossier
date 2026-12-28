@@ -5,14 +5,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
-from dossier import contracts, fix, masthead
-from dossier.cli import app
-
-runner = CliRunner()
+from cli_helper import run_cli
+from dossier import contracts
 
 CHECKS = ("contracts", "claims", "quality", "registry")
+START = "<!-- dossier:masthead:start -->"
+END = "<!-- dossier:masthead:end -->"
 DOSSIER = """\
 schema: 1
 kind: cli
@@ -38,8 +37,8 @@ Repository = "https://github.com/acme/demo"
 README = f"""\
 # demo
 
-{masthead.START}
-{masthead.END}
+{START}
+{END}
 
 <!-- dossier:cmds:start -->
 
@@ -97,7 +96,7 @@ def _state(root: Path) -> dict[str, tuple[bytes, int]]:
 
 
 def _run(root: Path, *args: str) -> tuple[int, str, str]:
-    done = runner.invoke(app, ["check", *args, "--root", str(root)])
+    done = run_cli("check", *args, "--root", str(root))
     return done.exit_code, done.stdout, done.stderr
 
 
@@ -137,7 +136,7 @@ def test_a_second_run_changes_nothing(tmp_path: Path) -> None:
     errors = _fix(root)
     assert "fixed" not in errors
     assert _state(root) == once
-    assert fix.plan(root, CHECKS) == []
+    assert _run(root, "--diff")[1] == ""
 
 
 def test_current_files_are_untouched(tmp_path: Path) -> None:
@@ -148,7 +147,7 @@ def test_current_files_are_untouched(tmp_path: Path) -> None:
     text = page.read_text(encoding="utf-8").replace("-->\n\n| Id", "-->\n\n\n| Id")
     _ = page.write_text(text, encoding="utf-8")
     before = _state(root)
-    assert fix.plan(root, CHECKS) == []
+    assert _run(root, "--diff")[1] == ""
     _ = _fix(root)
     assert _state(root) == before
 
@@ -166,7 +165,7 @@ def test_diff_prints_a_patch_that_applies_and_writes_nothing(tmp_path: Path) -> 
     _ = patch.write_text(out, encoding="utf-8")
     _ = subprocess.run(["git", "init", "-q"], cwd=root, check=True)  # noqa: S607
     _ = subprocess.run(["git", "apply", str(patch)], cwd=root, check=True)  # noqa: S603, S607
-    assert fix.plan(root, CHECKS) == []
+    assert _run(root, "--diff")[1] == ""
 
 
 def test_skipped_and_unselected_checks_are_never_fixed(tmp_path: Path) -> None:

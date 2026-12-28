@@ -4,13 +4,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
-from dossier import features, fix, readme
-from dossier.cli import app
-from dossier.model import Status
-
-runner = CliRunner()
+from cli_helper import check_one, run_cli
 
 
 def _put(root: Path, name: str, text: str) -> None:
@@ -31,10 +26,9 @@ def _repo(root: Path, *blocks: str, kind: str = "cli") -> None:
 
 
 def _written(root: Path) -> str:
-    assert readme.check(root).status is Status.FAIL
-    assert readme.write(root)
-    assert readme.check(root).status is Status.OK
-    assert not readme.write(root)
+    assert run_cli("readme", "--root", str(root)).exit_code == 1
+    assert run_cli("readme", "--write", "--root", str(root)).exit_code == 0
+    assert run_cli("readme", "--root", str(root)).exit_code == 0
     text = (root / "README.md").read_text(encoding="utf-8")
     assert "Hand-written." in text
     return text
@@ -78,7 +72,7 @@ def test_install_of_a_cargo_workspace_picks_one_member(
     for name, extra in members.items():
         _put(tmp_path, f"crates/{name}/Cargo.toml", f'[package]\nname = "{name}"\n{extra}')
     if installed is None:
-        assert readme.check(tmp_path).status is Status.UNKNOWN
+        assert run_cli("readme", "--root", str(tmp_path)).exit_code == 2
     else:
         assert f"cargo install --git https://github.com/{installed}\n" in _written(tmp_path)
 
@@ -189,9 +183,9 @@ def test_features_block_shows_only_public_built_features(tmp_path: Path) -> None
     assert "NoKey" not in text
     assert "Plan" not in text
     assert "Over" not in text
-    result = features.check(tmp_path)
-    assert result.status is Status.FAIL
-    assert "f.over: built, but story US-2 is partial" in result.message
+    status, msg, _ = check_one("features", tmp_path)
+    assert status == "fail", msg
+    assert "f.over: built, but story US-2 is partial" in msg
 
 
 @pytest.mark.parametrize(
@@ -206,31 +200,31 @@ def test_features_block_shows_only_public_built_features(tmp_path: Path) -> None
 )
 def test_features_rejects(tmp_path: Path, entry: str, problem: str) -> None:
     _features(tmp_path, entry)
-    result = features.check(tmp_path)
-    assert result.status is Status.FAIL
-    assert problem in result.message
+    status, msg, _ = check_one("features", tmp_path)
+    assert status == "fail", msg
+    assert problem in msg
 
 
 def test_missing_markers_fail_and_missing_facts_are_unknown(tmp_path: Path) -> None:
     _repo(tmp_path, "install")
-    assert readme.check(tmp_path).status is Status.UNKNOWN
+    assert run_cli("readme", "--root", str(tmp_path)).exit_code == 2
     _put(tmp_path, "pyproject.toml", '[project]\nname = "a"\nversion = "1.0.0"\n')
     _put(tmp_path, "README.md", "# T\n")
-    assert readme.check(tmp_path).status is Status.FAIL
+    assert run_cli("readme", "--root", str(tmp_path)).exit_code == 1
 
 
 def test_without_the_section_nothing_applies(tmp_path: Path) -> None:
-    assert readme.check(tmp_path).status is Status.NOT_APPLICABLE
-    assert features.check(tmp_path).status is Status.NOT_APPLICABLE
+    assert check_one("readme-current", tmp_path)[0] == "n-a"
+    assert check_one("features", tmp_path)[0] == "n-a"
 
 
 def test_fix_and_command_write_the_blocks(tmp_path: Path) -> None:
     _repo(tmp_path, "docs")
     _put(tmp_path, "SECURITY.md", "# S\n")
-    assert runner.invoke(app, ["readme", "--root", str(tmp_path)]).exit_code == 1
-    assert [c.name for c in fix.plan(tmp_path, [readme.NAME])] == ["README.md"]
-    assert runner.invoke(app, ["readme", "--root", str(tmp_path), "--write"]).exit_code == 0
-    assert fix.plan(tmp_path, [readme.NAME]) == []
+    assert run_cli("readme", "--root", str(tmp_path)).exit_code == 1
+    assert "README.md" in run_cli("check", "readme-current", "--diff", "--root", str(tmp_path)).stdout
+    assert run_cli("readme", "--root", str(tmp_path), "--write").exit_code == 0
+    assert run_cli("check", "readme-current", "--diff", "--root", str(tmp_path)).stdout == ""
 
 
 def test_write_stays_inside_the_repo(tmp_path: Path) -> None:
@@ -241,6 +235,5 @@ def test_write_stays_inside_the_repo(tmp_path: Path) -> None:
     _ = outside.write_text(_markers("docs"), encoding="utf-8")
     (root / "README.md").unlink()
     (root / "README.md").symlink_to(outside)
-    with pytest.raises(readme.ReadmeError):
-        _ = readme.write(root)
+    assert run_cli("readme", "--write", "--root", str(root)).exit_code != 0
     assert "Security" not in outside.read_text(encoding="utf-8")

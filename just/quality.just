@@ -54,6 +54,7 @@ q-rust:
     cargo clippy --locked --all-targets -- -D warnings
     cargo test --locked --quiet
     cargo build --locked --quiet
+    DOSSIER_BIN=target/debug/dossier uv run pytest -q
     uv run python scripts/parity.py target/debug/dossier
 
 # The gate: sync, lint, needs, reuse, actions, types, tests, own dossier, the Rust port.
