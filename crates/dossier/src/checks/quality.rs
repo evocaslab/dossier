@@ -15,8 +15,8 @@ use crate::model::{CheckResult, Finding, Status};
 use crate::pat::{fancy, full, re};
 use crate::{proc, pyfs, text, yv};
 
-const NAME: &str = "quality";
-const PAGE: &str = "docs/quality.md";
+pub(crate) const NAME: &str = "quality";
+pub(crate) const PAGE: &str = "docs/quality.md";
 const OPT_IN: &str = "quality-requirements";
 const START: &str = "<!-- quality-index:start";
 const END: &str = "<!-- quality-index:end -->";
@@ -607,6 +607,29 @@ fn retired_and_index_problems(
         Some(_) => {}
     }
     problems
+}
+
+pub(crate) fn fixed(root: &Path, text: &str) -> String {
+    let Some((start, end)) = markers(text) else {
+        return text.to_owned();
+    };
+    let found_entries = entries(text);
+    if !opted_in(root) || found_entries.is_empty() {
+        return text.to_owned();
+    }
+    if found_entries
+        .iter()
+        .any(|(_, _, body)| load_block(body).is_err())
+    {
+        return text.to_owned();
+    }
+    let rendered = render(&found_entries);
+    if text.get(start..end).map(py::strip) == Some(rendered.as_str()) {
+        return text.to_owned();
+    }
+    let before = text.get(..start).unwrap_or_default();
+    let after = text.get(end..).unwrap_or_default();
+    format!("{before}\n\n{rendered}\n\n{after}")
 }
 
 pub(super) fn check(root: &Path) -> CheckResult {

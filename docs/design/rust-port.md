@@ -21,7 +21,7 @@ One step for everything was not taken: the Python code grows while the port is o
 | --- | --- |
 | `check` options `--root`, `--json`, `--format`, `--skip`, `--version` | done |
 | all 17 checks | done |
-| `--fix`, `--diff` | open |
+| `--fix`, `--diff` | done |
 | `new`, `masthead`, `readme`, `quality`, `quickstart`, `registry`, `agent-help` | open |
 | hook, Action and PyPI wheel (`maturin`, `bindings = "bin"`), removal of the Python code | last, one release |
 

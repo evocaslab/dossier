@@ -15,7 +15,7 @@ use crate::model::CheckResult;
 use crate::pat::{fancy, re};
 use crate::{config, pyfs, text};
 
-const NAME: &str = "registry";
+pub(crate) const NAME: &str = "registry";
 const SOURCE: &str = "README.md";
 const COPY: &str = "README.registry.md";
 const HEADER: &str =
@@ -343,12 +343,21 @@ pub fn targets(content: &str) -> Vec<(usize, String)> {
     out
 }
 
-fn render(root: &Path, source: &Path, version: &str, repo: &str) -> Result<String> {
+fn render(
+    root: &Path,
+    source: &Path,
+    version: &str,
+    repo: &str,
+    text_override: Option<&str>,
+) -> Result<String> {
     let base = source
         .parent()
         .and_then(|parent| parent.strip_prefix(root).ok())
         .unwrap_or_else(|| Path::new(""));
-    let content = pyfs::read_text(source)?;
+    let content = match text_override {
+        Some(text) => text.to_owned(),
+        None => pyfs::read_text(source)?,
+    };
     let rewritten = walk_targets(&content, &mut |target| {
         if SCHEME.is_match(target) {
             return target.to_owned();
@@ -379,7 +388,11 @@ fn render(root: &Path, source: &Path, version: &str, repo: &str) -> Result<Strin
 type RenderedCopy = (PathBuf, String);
 type CopyPlan = (Vec<RenderedCopy>, Vec<String>);
 
-fn copies(root: &Path, found: &[Package]) -> Result<CopyPlan> {
+pub(crate) fn copies_with_texts(
+    root: &Path,
+    found: &[Package],
+    texts: &HashMap<PathBuf, String>,
+) -> Result<CopyPlan> {
     let mut order: Vec<PathBuf> = Vec::new();
     let mut wanted: HashMap<PathBuf, BTreeSet<(String, String)>> = HashMap::new();
     for pkg in found {
@@ -414,11 +427,16 @@ fn copies(root: &Path, found: &[Package]) -> Result<CopyPlan> {
                     "{name}: needs a version and a GitHub `repository` in the manifest"
                 ));
             } else {
-                fresh.push((copy, render(root, &source, version, repo)?));
+                let text_override = texts.get(&source).map(String::as_str);
+                fresh.push((copy, render(root, &source, version, repo, text_override)?));
             }
         }
     }
     Ok((fresh, problems))
+}
+
+fn copies(root: &Path, found: &[Package]) -> Result<CopyPlan> {
+    copies_with_texts(root, found, &HashMap::new())
 }
 
 pub(super) fn check(root: &Path) -> Result<CheckResult> {

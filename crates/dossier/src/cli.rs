@@ -9,7 +9,7 @@ use needs_core::py;
 
 use crate::checks::{self, CHECKS};
 use crate::model::{CheckResult, Status, exit_code};
-use crate::{NAME, PACKAGE, VERSION, config, pyfs, yv};
+use crate::{NAME, PACKAGE, VERSION, config, fix, pyfs, yv};
 
 const JSON_SCHEMA_VERSION: u32 = 1;
 const SKIP_REASON: &str = "not run (--skip)";
@@ -57,6 +57,12 @@ struct CheckArgs {
     /// Do not run this check (repeatable).
     #[arg(long)]
     skip: Vec<String>,
+    /// Write the safe fixes, then check the result.
+    #[arg(long = "fix", conflicts_with = "diff")]
+    apply: bool,
+    /// Print the safe fixes as a patch, write nothing; the report goes to stderr.
+    #[arg(long)]
+    diff: bool,
 }
 
 /// Run the program.
@@ -102,6 +108,34 @@ fn usage_problem(args: &CheckArgs) -> Option<String> {
         .map(|name| format!("'{name}' is both named and skipped"))
 }
 
+fn apply_fixes(root: &Path, selected: &[&str]) -> io::Result<()> {
+    let mut err = io::stderr().lock();
+    for change in fix::plan(root, selected) {
+        match fix::write(&change) {
+            Ok(()) => writeln!(err, "fixed {} ({})", change.name, change.checks.join(", "))?,
+            Err(exc) => writeln!(err, "not fixed {}: {exc}", change.name)?,
+        }
+    }
+    Ok(())
+}
+
+fn write_report(
+    out: &mut impl Write,
+    args: &CheckArgs,
+    root: &Path,
+    results: &[CheckResult],
+    left_out: &[&str],
+    code: u8,
+) -> io::Result<()> {
+    if args.as_json {
+        writeln!(out, "{}", render_json(root, results, left_out, code))
+    } else if matches!(args.format, Some(Format::CheckResult)) {
+        write_check_results(out, root, results, left_out)
+    } else {
+        write_lines(out, results, left_out)
+    }
+}
+
 fn check(args: &CheckArgs) -> io::Result<u8> {
     let problem = usage_problem(args).or_else(|| {
         (!args.root.is_dir()).then(|| format!("{} is not a directory", args.root.display()))
@@ -112,10 +146,23 @@ fn check(args: &CheckArgs) -> io::Result<u8> {
     }
     let root = pyfs::resolve(&args.root);
     let skipped = |name: &str| args.skip.iter().any(|s| s == name);
+    let selected: Vec<&str> = CHECKS
+        .iter()
+        .map(|(name, _)| *name)
+        .filter(|name| args.name.as_deref().is_none_or(|one| one == *name))
+        .filter(|name| !skipped(name))
+        .collect();
+    if args.apply {
+        apply_fixes(&root, &selected)?;
+    } else if args.diff {
+        let out = &mut io::stdout().lock();
+        for change in fix::plan(&root, &selected) {
+            write!(out, "{}", fix::patch(&change))?;
+        }
+    }
     let results: Vec<CheckResult> = CHECKS
         .into_iter()
-        .filter(|(name, _)| args.name.as_deref().is_none_or(|one| one == *name))
-        .filter(|(name, _)| !skipped(name))
+        .filter(|(name, _)| selected.contains(name))
         .map(|(name, check)| checks::run(name, check, &root))
         .collect();
     let code = u8::try_from(exit_code(&results)).unwrap_or(1);
@@ -124,13 +171,12 @@ fn check(args: &CheckArgs) -> io::Result<u8> {
         .map(|(name, _)| *name)
         .filter(|name| skipped(name))
         .collect();
-    let out = &mut io::stdout().lock();
-    if args.as_json {
-        writeln!(out, "{}", render_json(&root, &results, &left_out, code))?;
-    } else if matches!(args.format, Some(Format::CheckResult)) {
-        write_check_results(out, &root, &results, &left_out)?;
+    if args.diff {
+        let out = &mut io::stderr().lock();
+        write_report(out, args, &root, &results, &left_out, code)?;
     } else {
-        write_lines(out, &results, &left_out)?;
+        let out = &mut io::stdout().lock();
+        write_report(out, args, &root, &results, &left_out, code)?;
     }
     Ok(code)
 }

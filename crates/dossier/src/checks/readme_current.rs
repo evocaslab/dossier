@@ -16,8 +16,8 @@ use crate::model::CheckResult;
 use crate::pat::{full, re};
 use crate::{proc, pyfs, text};
 
-const NAME: &str = "readme-current";
-const README: &str = "README.md";
+pub(crate) const NAME: &str = "readme-current";
+pub(crate) const README: &str = "README.md";
 const TIMEOUT_S: u64 = 60;
 const MAX_DEPTH: usize = 2;
 const SKIP_DIRS: [&str; 7] = [
@@ -556,6 +556,38 @@ fn non_blank_lines(content: &str) -> Vec<&str> {
         .collect()
 }
 
+fn render_all(
+    root: &Path,
+    doc: &Dossier,
+    cfg: &Readme,
+    current: &str,
+) -> std::result::Result<String, Error> {
+    let mut fresh = current.to_owned();
+    for block in &cfg.blocks {
+        let body = match block.as_str() {
+            "badges" => badges(root, doc, cfg),
+            "install" => install(root, doc, cfg),
+            "commands" => commands(root, doc, cfg),
+            "docs" => Ok(docs(root, doc, cfg)),
+            "features" => features_block(root, doc, cfg),
+            _ => continue,
+        }?;
+        fresh = splice(&fresh, &format!("readme-{block}"), &body)?;
+    }
+    Ok(fresh)
+}
+
+pub(crate) fn wanted(root: &Path, current: &str) -> Option<String> {
+    let doc = config::load(root).ok()?;
+    let cfg = doc.readme.as_ref()?;
+    let fresh = render_all(root, &doc, cfg, current).ok()?;
+    if non_blank_lines(current) == non_blank_lines(&fresh) {
+        Some(current.to_owned())
+    } else {
+        Some(fresh)
+    }
+}
+
 pub(super) fn check(root: &Path) -> CheckResult {
     if !root.join(config::FILE_NAME).is_file() {
         return CheckResult::not_applicable(NAME, "no README blocks declared");
@@ -573,27 +605,11 @@ pub(super) fn check(root: &Path) -> CheckResult {
             return CheckResult::unknown(NAME, format!("cannot read {README}: {error}"));
         }
     };
-    let mut fresh = current.clone();
-    for block in &cfg.blocks {
-        let rendered = match block.as_str() {
-            "badges" => badges(root, &doc, cfg),
-            "install" => install(root, &doc, cfg),
-            "commands" => commands(root, &doc, cfg),
-            "docs" => Ok(docs(root, &doc, cfg)),
-            "features" => features_block(root, &doc, cfg),
-            _ => continue,
-        };
-        let body = match rendered {
-            Ok(body) => body,
-            Err(Error::Unknown(msg)) => return CheckResult::unknown(NAME, msg),
-            Err(Error::Fail(msg)) => return CheckResult::fail(NAME, msg),
-        };
-        fresh = match splice(&fresh, &format!("readme-{block}"), &body) {
-            Ok(updated) => updated,
-            Err(Error::Unknown(msg)) => return CheckResult::unknown(NAME, msg),
-            Err(Error::Fail(msg)) => return CheckResult::fail(NAME, msg),
-        };
-    }
+    let fresh = match render_all(root, &doc, cfg, &current) {
+        Ok(updated) => updated,
+        Err(Error::Unknown(msg)) => return CheckResult::unknown(NAME, msg),
+        Err(Error::Fail(msg)) => return CheckResult::fail(NAME, msg),
+    };
     if non_blank_lines(&current) == non_blank_lines(&fresh) {
         return CheckResult::ok(NAME, "README blocks match the repo");
     }
