@@ -6,9 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from dossier.checks import CHECKS
-from dossier.contracts import declared_version
-from dossier.model import Status
+from cli_helper import check_one
 
 
 def _git(root: Path, *args: str) -> None:
@@ -43,28 +41,33 @@ def test_highest_release_tag_merged_into_head_is_the_version(tmp_path: Path) -> 
     _git(tmp_path, "commit", "-qm", "side", "--allow-empty")
     _git(tmp_path, "tag", "v9.0.0")
     _git(tmp_path, "switch", "-q", "main")
-    assert declared_version(tmp_path) == ("0.10.0", "git tag v0.10.0")
-    assert CHECKS["contracts"](tmp_path).status is Status.OK
+    status, msg, _ = check_one("contracts", tmp_path)
+    assert status == "ok", msg
+    _ = (tmp_path / "CHANGELOG.md").write_text("## 0.9.0\n## 2.0.0-rc.1\n## 9.0.0\n", encoding="utf-8")
+    status, msg, _ = check_one("contracts", tmp_path)
+    assert status == "fail", msg
+    assert "0.10.0" in msg
+    assert "git tag v0.10.0" in msg
 
 
 def test_a_release_tag_without_a_heading_fails(tmp_path: Path) -> None:
     _repo(tmp_path, log="## Unreleased\n")
     _git(tmp_path, "tag", "1.2.3")
-    result = CHECKS["contracts"](tmp_path)
-    assert result.status is Status.FAIL
-    assert "git tag 1.2.3" in result.message
+    status, msg, _ = check_one("contracts", tmp_path)
+    assert status == "fail", msg
+    assert "git tag 1.2.3" in msg
 
 
 def test_no_tag_is_unknown_even_with_a_manifest(tmp_path: Path) -> None:
     _ = (tmp_path / "package.json").write_text('{"version": "0.10.0"}', encoding="utf-8")
     _repo(tmp_path)
-    result = CHECKS["contracts"](tmp_path)
-    assert result.status is Status.UNKNOWN
-    assert "no vX.Y.Z tag" in result.message
+    status, msg, _ = check_one("contracts", tmp_path)
+    assert status == "unknown", msg
+    assert "no vX.Y.Z tag" in msg
 
 
 def test_another_version_value_is_refused(tmp_path: Path) -> None:
     _repo(tmp_path, version="git")
-    result = CHECKS["contracts"](tmp_path)
-    assert result.status is Status.FAIL
-    assert "version must be tag" in result.message
+    status, msg, _ = check_one("contracts", tmp_path)
+    assert status == "fail", msg
+    assert "version must be tag" in msg

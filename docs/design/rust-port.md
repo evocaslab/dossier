@@ -34,3 +34,31 @@ Parity covers standard output on the corpus. These are not covered and may diffe
 - `registry --live`, which needs the network.
 
 Before the switch, each needs a corpus case or a line in the release notes.
+
+## Python-only tests and their Rust twins
+
+Tests that call pure functions or inject parameters not exposed on the CLI stay Python-only in `tests/`, each with an equivalent Rust unit test in `crates/dossier/`:
+
+| Python test | Kind | Rust twin |
+| --- | --- | --- |
+| `tests/test_checks.py::test_exit_code_unknown_is_not_a_pass` | pure function | `crates/dossier/src/model.rs::tests::exit_code_ranks_fail_over_unknown` |
+| `tests/test_drift.py::test_parse_rests_on_front_matter_and_comment_skips_fences` | pure function | `crates/dossier/src/checks/drift.rs::tests::parse_rests_on_front_matter_and_comment_skips_fences` |
+| `tests/test_drift.py::test_parse_rests_on_single_string_and_absent` | pure function | `crates/dossier/src/checks/drift.rs::tests::parse_rests_on_single_string_and_absent` |
+| `tests/test_drift.py::test_matches_glob` | pure function | `crates/dossier/src/checks/drift.rs::tests::matches_glob_cases` |
+| `tests/test_fix.py::test_an_output_that_would_blank_or_break_a_block_is_refused` | pure function | `crates/dossier/src/checks/contracts.rs::tests::with_block_refuses_blank_or_breaking_output` |
+| `tests/test_quickstart.py::test_marked_block_is_parsed` | pure function | `crates/dossier/src/quickstart.rs::tests::marked_and_unmarked_blocks` |
+| `tests/test_quickstart.py::test_unmarked_block_is_never_collected` | pure function | `crates/dossier/src/quickstart.rs::tests::marked_and_unmarked_blocks` |
+| `tests/test_quickstart.py::test_marker_inside_a_fence_is_documentation_not_a_marker` | pure function | `crates/dossier/src/quickstart.rs::tests::skips_marker_inside_fence` |
+| `tests/test_quickstart.py::test_comments_blanks_prompts_and_continuations` | pure function | `crates/dossier/src/quickstart.rs::tests::comments_blanks_prompts_and_continuations` |
+| `tests/test_quickstart.py::test_blank_line_between_marker_and_fence_is_fine` | pure function | `crates/dossier/src/quickstart.rs::tests::comments_blanks_prompts_and_continuations` |
+| `tests/test_quickstart.py::test_marker_without_a_block_is_an_error` | pure function | `crates/dossier/src/quickstart.rs::tests::parse_errors_name_line_or_unclosed` |
+| `tests/test_quickstart.py::test_non_shell_block_is_an_error` | pure function | `crates/dossier/src/quickstart.rs::tests::rejects_non_shell_language` |
+| `tests/test_quickstart.py::test_unclosed_block_is_an_error` | pure function | `crates/dossier/src/quickstart.rs::tests::parse_errors_name_line_or_unclosed` |
+| `tests/test_quickstart.py::test_timeout_fails` | timeout parameter | `crates/dossier/src/quickstart.rs::tests::timeout_fails` |
+| `tests/test_registry.py::test_every_link_form_is_found_and_code_is_skipped` | pure function | `crates/dossier/src/checks/registry.rs::tests::every_link_form_is_found_and_code_is_skipped` |
+| `tests/test_registry.py::test_probe_reports_dead_and_unasked` | injected HTTP status | `crates/dossier/src/checks/registry.rs::tests::probe_reports_dead_and_unasked` |
+| `tests/test_registry.py::test_probe_skips_missing_readmes_and_unknown_repositories` | injected HTTP status | `crates/dossier/src/checks/registry.rs::tests::probe_skips_missing_readmes_and_unknown_repositories` |
+| `tests/test_registry.py::test_probe_filters_and_deduplicates_urls` | injected HTTP status | `crates/dossier/src/checks/registry.rs::tests::probe_filters_and_deduplicates_urls` |
+| `tests/test_registry.py::test_probe_classifies_http_statuses` | injected HTTP status | `crates/dossier/src/checks/registry.rs::tests::probe_classifies_http_statuses` |
+| `tests/test_registry.py::test_probe_reports_transport_error_as_zero` | injected HTTP status | `crates/dossier/src/checks/registry.rs::tests::probe_reports_transport_error_as_zero` |
+| `tests/test_registry.py::test_probe_asks_again_after_a_transient_answer` | injected HTTP status | `crates/dossier/src/checks/registry.rs::tests::probe_asks_again_after_a_transient_answer` |

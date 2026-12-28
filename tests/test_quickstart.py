@@ -1,13 +1,11 @@
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
+from cli_helper import run_cli
 from dossier import quickstart
-from dossier.cli import app
 from dossier.model import Status
 
-runner = CliRunner()
 MARK = quickstart.MARKER
 
 
@@ -58,35 +56,35 @@ def test_unclosed_block_is_an_error() -> None:
 
 def test_run_ok(tmp_path: Path) -> None:
     root = _readme(tmp_path, f"{MARK}\n```bash\ntouch made\n```\n")
-    result = quickstart.run(root)
-    assert result.status is Status.OK
+    res = run_cli("quickstart", "--root", str(root))
+    assert res.exit_code == 0, res.output
     assert (root / "made").exists()
 
 
 def test_failing_line_fails_and_is_printed(tmp_path: Path) -> None:
     root = _readme(tmp_path, f"{MARK}\n```bash\ntrue\necho boom >&2; exit 3\necho never > after\n```\n")
-    result = quickstart.run(root)
-    assert result.status is Status.FAIL
-    assert "exit 3" in result.message
-    assert "echo boom >&2; exit 3" in result.message
-    assert "boom" in result.message
+    res = run_cli("quickstart", "--root", str(root))
+    assert res.exit_code == 1, res.output
+    assert "exit 3" in res.output
+    assert "echo boom >&2; exit 3" in res.output
+    assert "boom" in res.output
     assert not (root / "after").exists()
 
 
 def test_unmarked_block_is_not_run(tmp_path: Path) -> None:
     root = _readme(tmp_path, f"```bash\ntouch unmarked\n```\n\n{MARK}\n```bash\ntouch marked\n```\n")
-    assert quickstart.run(root).status is Status.OK
+    assert run_cli("quickstart", "--root", str(root)).exit_code == 0
     assert (root / "marked").exists()
     assert not (root / "unmarked").exists()
 
 
 def test_no_marked_block_is_unknown(tmp_path: Path) -> None:
     root = _readme(tmp_path, "```bash\ntrue\n```\n")
-    assert quickstart.run(root).status is Status.UNKNOWN
+    assert run_cli("quickstart", "--root", str(root)).exit_code == 2
 
 
 def test_missing_readme_is_unknown(tmp_path: Path) -> None:
-    assert quickstart.run(tmp_path).status is Status.UNKNOWN
+    assert run_cli("quickstart", "--root", str(tmp_path)).exit_code == 2
 
 
 def test_timeout_fails(tmp_path: Path) -> None:
@@ -98,8 +96,8 @@ def test_timeout_fails(tmp_path: Path) -> None:
 
 def test_cli_exit_codes(tmp_path: Path) -> None:
     root = _readme(tmp_path, f"{MARK}\n```bash\nexit 1\n```\n")
-    out = runner.invoke(app, ["quickstart", "--root", str(root)])
+    out = run_cli("quickstart", "--root", str(root))
     assert out.exit_code == 1
     assert "exit 1" in out.output
     _ = (root / "README.md").write_text(f"{MARK}\n```bash\ntrue\n```\n", encoding="utf-8")
-    assert runner.invoke(app, ["quickstart", "--root", str(root)]).exit_code == 0
+    assert run_cli("quickstart", "--root", str(root)).exit_code == 0

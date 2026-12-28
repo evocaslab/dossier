@@ -1,16 +1,15 @@
 """The published prek hook passes in a repo whose dossier is complete, and `--skip` behaves."""
 
 from pathlib import Path
+from typing import cast
 
 import pytest
-from typer.testing import CliRunner
+import yaml
 
-from dossier.cli import app
-from dossier.model import as_list, as_map, parse_yaml
+from cli_helper import run_cli
 from filled import fill_templates
 
 REPO = Path(__file__).resolve().parent.parent
-runner = CliRunner()
 
 README = """# Demo
 
@@ -34,7 +33,7 @@ demo --help
 
 def _complete_repo(root: Path) -> None:
     for part in ("purpose", "reasoning", "design", "contract", "trust", "help", "agents"):
-        assert runner.invoke(app, ["new", part, "--root", str(root)]).exit_code == 0, part
+        assert run_cli("new", part, "--root", str(root)).exit_code == 0, part
     fill_templates(root)
     present = {
         "purpose": "WHY.md",
@@ -58,31 +57,32 @@ def _complete_repo(root: Path) -> None:
 
 
 def _hook_argv() -> list[str]:
-    hooks = parse_yaml((REPO / ".pre-commit-hooks.yaml").read_text(encoding="utf-8"))
-    items = as_list(hooks)
-    assert items is not None
-    hook = as_map(items[0])
-    assert hook is not None
+    hooks = cast(
+        "list[object]", yaml.safe_load((REPO / ".pre-commit-hooks.yaml").read_text(encoding="utf-8"))
+    )
+    assert isinstance(hooks, list)
+    assert isinstance(hooks[0], dict)
+    hook = cast("dict[str, object]", hooks[0])
     program, *command = str(hook["entry"]).split()
     assert program == "dossier"
-    args = as_list(hook["args"])
-    assert args is not None
+    args = cast("list[object]", hook["args"])
+    assert isinstance(args, list)
     return [*command, *(str(arg) for arg in args)]
 
 
 def test_hook_passes_a_complete_repo_without_the_project_tools(tmp_path: Path) -> None:
     _complete_repo(tmp_path)
-    result = runner.invoke(app, [*_hook_argv(), "--root", str(tmp_path)])
+    result = run_cli(*_hook_argv(), "--root", str(tmp_path))
     assert result.exit_code == 0, result.output
     assert "skip    boundaries: not run (--skip)" in result.output
 
 
 def test_without_the_skip_the_same_repo_is_unknown(tmp_path: Path) -> None:
     _complete_repo(tmp_path)
-    result = runner.invoke(app, ["check", "--root", str(tmp_path)])
+    result = run_cli("check", "--root", str(tmp_path))
     assert result.exit_code == 2, result.output
 
 
 @pytest.mark.parametrize("argv", [["--skip", "nope"], ["links", "--skip", "links"]])
 def test_bad_skip_is_a_usage_error(argv: list[str]) -> None:
-    assert runner.invoke(app, ["check", *argv]).exit_code == 2
+    assert run_cli("check", *argv).exit_code == 2

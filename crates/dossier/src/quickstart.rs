@@ -137,6 +137,10 @@ fn fail_block(block: &Block, command: &str, why: &str, output: &str) -> CheckRes
 /// Run every marked block of `root/README.md`; stop at the first failing line and print it.
 #[must_use]
 pub fn run(root: &Path) -> CheckResult {
+    run_with_timeout(root, Duration::from_secs(TIMEOUT_SECS))
+}
+
+pub(crate) fn run_with_timeout(root: &Path, timeout: Duration) -> CheckResult {
     let readme = root.join(README);
     if !readme.is_file() {
         return CheckResult::unknown(NAME, format!("no {README}"));
@@ -155,15 +159,16 @@ pub fn run(root: &Path) -> CheckResult {
         for command in &block.commands {
             count += 1;
             let args = vec!["-c".to_owned(), command.clone()];
-            let done = match proc::run(&bash, &args, root, Duration::from_secs(TIMEOUT_SECS)) {
+            let done = match proc::run(&bash, &args, root, timeout) {
                 Ok(Some(output)) => output,
                 Ok(None) => {
-                    return fail_block(
-                        block,
-                        command,
-                        &format!("timed out after {TIMEOUT_SECS}s"),
-                        "",
-                    );
+                    let secs = timeout.as_secs_f64();
+                    let label = if timeout.subsec_nanos() == 0 {
+                        format!("{}s", timeout.as_secs())
+                    } else {
+                        format!("{secs}s")
+                    };
+                    return fail_block(block, command, &format!("timed out after {label}"), "");
                 }
                 Err(error) => {
                     return CheckResult::unknown(NAME, error.to_string());
@@ -194,7 +199,10 @@ pub fn run(root: &Path) -> CheckResult {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
+    use crate::model::Status;
 
     #[test]
     fn skips_marker_inside_fence() {
@@ -210,5 +218,47 @@ mod tests {
         let md = "<!-- dossier:run -->\n```python\nprint(1)\n```\n";
         let err = parse(md).err().unwrap();
         assert!(err.contains("not a shell block"));
+    }
+
+    #[test]
+    fn marked_and_unmarked_blocks() {
+        let text = format!("# T\n\n{MARKER}\n```bash\necho one\necho two\n```\n");
+        let blocks = parse(&text).unwrap();
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].line, 3);
+        assert_eq!(blocks[0].commands, vec!["echo one", "echo two"]);
+        assert!(parse("```bash\nrm -rf /\n```\n").unwrap().is_empty());
+    }
+
+    #[test]
+    fn comments_blanks_prompts_and_continuations() {
+        let text = format!("{MARKER}\n```sh\n# a comment\n\n$ echo a\necho b \\\n  c\n```\n");
+        assert_eq!(
+            parse(&text).unwrap()[0].commands,
+            vec!["echo a", "echo b c"]
+        );
+        let spaced = format!("{MARKER}\n\n```bash\ntrue\n```\n");
+        assert_eq!(parse(&spaced).unwrap()[0].commands, vec!["true"]);
+    }
+
+    #[test]
+    fn parse_errors_name_line_or_unclosed() {
+        let no_block = parse(&format!("{MARKER}\nplain text\n")).err().unwrap();
+        assert!(no_block.contains("line 1"));
+        let unclosed = parse(&format!("{MARKER}\n```bash\ntrue\n")).err().unwrap();
+        assert!(unclosed.contains("never closed"));
+    }
+
+    #[test]
+    fn timeout_fails() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(
+            tmp.path().join(README),
+            format!("{MARKER}\n```bash\nsleep 5\n```\n"),
+        )
+        .unwrap();
+        let result = run_with_timeout(tmp.path(), Duration::from_millis(200));
+        assert_eq!(result.status, Status::Fail);
+        assert!(result.message.contains("timed out"));
     }
 }
