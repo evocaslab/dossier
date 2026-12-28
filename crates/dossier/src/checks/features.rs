@@ -136,7 +136,7 @@ fn check_entry(
     }
     seen.insert(fid);
     for key in ["name", "summary"] {
-        if !yv::text(data.get(key)).is_some_and(|v| !py::strip(v).is_empty()) {
+        if yv::text(data.get(key)).is_none_or(|v| py::strip(v).is_empty()) {
             problems.push(format!("{label}: `{key}` must be a non-empty string"));
         }
     }
