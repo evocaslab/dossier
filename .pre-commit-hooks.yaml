@@ -4,6 +4,6 @@
   entry: dossier check
   # The hook's own environment has none of the project's tools, so `boundaries` would be `unknown` there.
   args: [--skip, boundaries]
-  language: python
+  language: rust
   pass_filenames: false
   always_run: true

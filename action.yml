@@ -40,5 +40,7 @@ runs:
           masthead-update) args=(masthead --write --root "$DOSSIER_ROOT") ;;
           *) echo "unknown mode '$DOSSIER_MODE' (check, masthead-check, masthead-update)" >&2; exit 2 ;;
         esac
-        # From the lock file of the pinned action checkout, not resolved at run time; the cwd stays the caller's repo.
-        uv run --locked --no-dev --project "$ACTION_PATH" dossier "${args[@]}"
+        # Install the published wheel of the version declared in the action checkout's pyproject.toml.
+        # An unreleased ref on main runs the last released version; the cwd stays the caller's repo.
+        version="$(uv run --no-project python -c 'import os, pathlib, tomllib; print(tomllib.loads((pathlib.Path(os.environ["ACTION_PATH"]) / "pyproject.toml").read_text())["project"]["version"])')"
+        uv tool run --from "evocaslab-dossier==$version" dossier "${args[@]}"

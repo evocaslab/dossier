@@ -4,6 +4,7 @@
 [group('quality')]
 q-fmt:
     uv run ruff format .
+    cargo fmt --all
 
 # Check format and lint rules.
 [group('quality')]
@@ -16,15 +17,17 @@ q-lint:
 q-types:
     uv run basedpyright
 
-# Run the tests.
+# Run the tests against the built Rust binary.
 [group('quality')]
 q-test:
+    cargo build --locked --quiet
     uv run pytest -q
 
-# The repo checks its own dossier (import layers included).
+# The repo checks its own dossier.
 [group('quality')]
 q-dossier:
-    uv run dossier check
+    cargo build --locked --quiet
+    ./target/debug/dossier check
 
 # needs.yaml is valid and the README needs table is current (evocaslab-needs==0.1.2).
 [group('quality')]
@@ -47,17 +50,15 @@ q-actions:
 q-reuse:
     uvx reuse@6.2.0 lint
 
-# The Rust port: format, clippy, tests, then the same output as Python on the corpus (scripts/parity.py).
+# The Rust crate: format, clippy, unit tests and binary build.
 [group('quality')]
 q-rust:
     cargo fmt --all --check
     cargo clippy --locked --all-targets -- -D warnings
     cargo test --locked --quiet
     cargo build --locked --quiet
-    DOSSIER_BIN=target/debug/dossier uv run pytest -q
-    uv run python scripts/parity.py target/debug/dossier
 
-# The gate: sync, lint, needs, reuse, actions, types, tests, own dossier, the Rust port.
+# The gate: sync, lint, needs, reuse, actions, types, Rust, tests, own dossier.
 [group('quality')]
 q-check:
     uv sync --quiet
@@ -66,6 +67,6 @@ q-check:
     just q-reuse
     just q-actions
     just q-types
+    just q-rust
     just q-test
     just q-dossier
-    just q-rust

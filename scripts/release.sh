@@ -23,6 +23,7 @@ remote="$(git rev-parse origin/main)"
 [[ "${head}" == "${remote}" ]] || die "main differs from origin/main"
 
 grep -qx "version = \"${version}\"" pyproject.toml || die "pyproject.toml does not have version ${version}"
+grep -qx "version = \"${version}\"" Cargo.toml || die "Cargo.toml does not have version ${version}"
 grep -q "^## ${version//./\\.} - " CHANGELOG.md || die "CHANGELOG.md has no '## ${version} - date' heading"
 
 nightly="$(gh run list --workflow nightly.yml --branch main --status completed --limit 1 \

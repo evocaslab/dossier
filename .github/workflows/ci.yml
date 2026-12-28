@@ -52,10 +52,10 @@ jobs:
       - name: dev-flow rules
         run: uvx prek run dev-flow --all-files
       - run: just q-check
-  # The action itself, from this checkout (`uses: $/`): proves action.yml runs from the lock file.
+  # The action itself, from this checkout (`uses: $/`): proves action.yml runs against a built wheel.
   action:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -71,7 +71,14 @@ jobs:
         env:
           BASE: ${{ inputs.base }}
         run: git -c user.name=gate -c user.email=gate@localhost merge --no-edit "origin/$BASE"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Build wheel for unreleased versions
+        run: uv build --wheel --out-dir "${{ runner.temp }}/dist"
       - uses: $/
+        env:
+          UV_FIND_LINKS: ${{ runner.temp }}/dist
         with:
           mode: check
   # The README's marked quick start, run in a clean checkout (never a commit hook): a failing line fails the job.
