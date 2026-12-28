@@ -20,6 +20,7 @@ pub(crate) mod readme_current;
 pub(crate) mod registry;
 mod stories;
 mod testindex;
+pub(crate) mod trace;
 
 use std::path::Path;
 

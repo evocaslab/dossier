@@ -4,6 +4,11 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **`dossier index` and `dossier trace`:** `dossier index [--json]` lists story ids (with status and `file:line`),
+  retired ids, and feature ids from `docs/user-stories.md` and `docs/features.yaml`. `dossier trace --items FILE
+  [--diff BASE..HEAD]` checks a generic JSON list of items (`id`, `affects`, `feature`, `open`) against that index
+  (unknown id fails, retired warns, valid passes; `--diff` warns when an affected story block did not change without a
+  `Story-unchanged:` trailer).
 - **Strict `stories` YAML parsing:** `dossier check stories` now parses each story's fenced `yaml` block strictly
   (allowed keys `schema`, `id`, `actor`, `goal`, `why`, `status`, `accept` (`gwt`, `test`), `proof` (`cmd`, `screen`);
   `schema` is integer `1`, scalar fields are strings, `accept` is a list of mappings, `proof` is a mapping). Unknown

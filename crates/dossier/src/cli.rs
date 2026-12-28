@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 use needs_core::py;
 
-use crate::checks::{self, CHECKS, claims, quality, readme_current, registry};
+use crate::checks::{self, CHECKS, claims, quality, readme_current, registry, trace};
 use crate::model::{CheckResult, Status, exit_code};
 use crate::{NAME, PACKAGE, VERSION, config, fix, pyfs, quickstart, scaffold, yv};
 
@@ -46,6 +46,10 @@ enum Command {
     Quickstart(RootArgs),
     /// Check (default) the READMEs package registries show. Exit 0 ok, 1 a problem, 2 cannot tell.
     Registry(RegistryArgs),
+    /// Print the index of story, retired and feature ids. Exit 0.
+    Index(IndexArgs),
+    /// Check an items JSON file against the story and feature index. Exit 0 ok/warn, 1 fail, 2 unknown.
+    Trace(TraceArgs),
     /// Print a plain-text page for AI agents: commands, flags, exit codes, JSON shape.
     #[command(name = "agent-help")]
     AgentHelp(AgentHelpArgs),
@@ -119,6 +123,35 @@ struct AgentHelpArgs {
     commands: bool,
 }
 
+#[derive(Debug, clap::Args)]
+struct IndexArgs {
+    /// Repo root.
+    #[arg(long, default_value = ".")]
+    root: PathBuf,
+    /// Machine-readable output.
+    #[arg(long = "json")]
+    as_json: bool,
+}
+
+#[derive(Debug, clap::Args)]
+struct TraceArgs {
+    /// Path to the items JSON file.
+    #[arg(long)]
+    items: PathBuf,
+    /// Git revision range (e.g. BASE..HEAD) to check for unchanged affected stories.
+    #[arg(long)]
+    diff: Option<String>,
+    /// Repo root.
+    #[arg(long, default_value = ".")]
+    root: PathBuf,
+    /// Machine-readable output.
+    #[arg(long = "json")]
+    as_json: bool,
+    /// Write check-result/1 JSON Lines.
+    #[arg(long, value_enum)]
+    format: Option<Format>,
+}
+
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum Format {
     CheckResult,
@@ -168,6 +201,8 @@ pub fn run() -> ExitCode {
             Some(Command::Quality(args)) => quality_cmd(&args),
             Some(Command::Quickstart(args)) => quickstart_cmd(&args),
             Some(Command::Registry(args)) => registry_cmd(&args),
+            Some(Command::Index(args)) => index_cmd(&args),
+            Some(Command::Trace(args)) => trace_cmd(&args),
             Some(Command::AgentHelp(args)) => agent_help_cmd(&args),
             None => Cli::command().print_help().map(|()| BAD_USAGE),
         }
@@ -214,15 +249,16 @@ fn apply_fixes(root: &Path, selected: &[&str]) -> io::Result<()> {
 
 fn write_report(
     out: &mut impl Write,
-    args: &CheckArgs,
+    as_json: bool,
+    format: Option<Format>,
     root: &Path,
     results: &[CheckResult],
     left_out: &[&str],
     code: u8,
 ) -> io::Result<()> {
-    if args.as_json {
+    if as_json {
         writeln!(out, "{}", render_json(root, results, left_out, code))
-    } else if matches!(args.format, Some(Format::CheckResult)) {
+    } else if matches!(format, Some(Format::CheckResult)) {
         write_check_results(out, root, results, left_out)
     } else {
         write_lines(out, results, left_out)
@@ -266,10 +302,26 @@ fn check(args: &CheckArgs) -> io::Result<u8> {
         .collect();
     if args.diff {
         let out = &mut io::stderr().lock();
-        write_report(out, args, &root, &results, &left_out, code)?;
+        write_report(
+            out,
+            args.as_json,
+            args.format,
+            &root,
+            &results,
+            &left_out,
+            code,
+        )?;
     } else {
         let out = &mut io::stdout().lock();
-        write_report(out, args, &root, &results, &left_out, code)?;
+        write_report(
+            out,
+            args.as_json,
+            args.format,
+            &root,
+            &results,
+            &left_out,
+            code,
+        )?;
     }
     Ok(code)
 }
@@ -650,6 +702,79 @@ fn quickstart_cmd(args: &RootArgs) -> io::Result<u8> {
     Ok(u8::try_from(exit_code(&[result])).unwrap_or(1))
 }
 
+fn index_cmd(args: &IndexArgs) -> io::Result<u8> {
+    let Some(root) = require_dir(&args.root)? else {
+        return Ok(BAD_USAGE);
+    };
+    let data = match trace::build_index(&root) {
+        Ok(data) => data,
+        Err(err) => {
+            writeln!(io::stderr(), "error: {err}")?;
+            return Ok(BAD_USAGE);
+        }
+    };
+    if args.as_json {
+        let payload = serde_json::json!({
+            "schema_version": JSON_SCHEMA_VERSION,
+            "tool": NAME,
+            "version": VERSION,
+            "root": pyfs::show(&root),
+            "stories": data.stories,
+            "retired": data.retired,
+            "features": data.features,
+        });
+        let rendered = serde_json::to_string_pretty(&payload).map_err(io::Error::other)?;
+        writeln!(io::stdout(), "{rendered}")?;
+        return Ok(0);
+    }
+    let out = &mut io::stdout().lock();
+    for story in &data.stories {
+        let status = if story.status.is_empty() {
+            "-"
+        } else {
+            story.status.as_str()
+        };
+        writeln!(
+            out,
+            "{:<8} {:<8} {}:{}",
+            story.id, status, story.file, story.line
+        )?;
+    }
+    for retired in &data.retired {
+        writeln!(
+            out,
+            "{:<8} {:<8} {}:{}",
+            retired.id, "retired", retired.file, retired.line
+        )?;
+    }
+    for feat in &data.features {
+        writeln!(
+            out,
+            "{:<8} {:<8} {}:{}",
+            feat.id, feat.status, feat.file, feat.line
+        )?;
+    }
+    Ok(0)
+}
+
+fn trace_cmd(args: &TraceArgs) -> io::Result<u8> {
+    if args.as_json && args.format.is_some() {
+        writeln!(
+            io::stderr(),
+            "error: --format check-result cannot be used with --json"
+        )?;
+        return Ok(BAD_USAGE);
+    }
+    let Some(root) = require_dir(&args.root)? else {
+        return Ok(BAD_USAGE);
+    };
+    let results = trace::trace(&root, &args.items, args.diff.as_deref());
+    let code = u8::try_from(exit_code(&results)).unwrap_or(1);
+    let out = &mut io::stdout().lock();
+    write_report(out, args.as_json, args.format, &root, &results, &[], code)?;
+    Ok(code)
+}
+
 fn agent_help_page() -> String {
     let checks: Vec<&str> = CHECKS.iter().map(|(name, _)| *name).collect();
     let checks = checks.join(", ");
@@ -700,6 +825,13 @@ COMMANDS
       pyproject.toml) has a relative link or image, and that each README.registry.md matches the README.md
       beside it; --write generates the copies with URLs of the tag v<version>. --live also asks this repo's
       own GitHub URLs (network; for a release or a scheduled run), exit 1 on a dead one.
+  dossier index [--root DIR] [--json]
+      List story ids with status and file:line, retired ids, and feature ids from docs/user-stories.md and
+      docs/features.yaml. Exit 0.
+  dossier trace --items FILE [--root DIR] [--diff BASE..HEAD] [--json | --format check-result]
+      Check a generic JSON list of items (id, affects, feature, open) against the story and feature index:
+      unknown ids fail (exit 1), retired ids warn (exit 0), valid ids pass (exit 0). With --diff, an
+      affected story whose block did not change in the range without a Story-unchanged: trailer warns.
   dossier agent-help [--commands]
       This page; --commands prints only the usage lines, as a Markdown block for a README.
   dossier --version

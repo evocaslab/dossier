@@ -33,15 +33,17 @@ enum Target {
     Entry(usize),
 }
 
+type SplitEntry<'a> = (String, usize, Vec<(usize, &'a str)>);
+
 struct Split<'a> {
-    entries: Vec<(String, Vec<(usize, &'a str)>)>,
+    entries: Vec<SplitEntry<'a>>,
     index: Vec<&'a str>,
-    retired: Vec<&'a str>,
+    retired: Vec<(usize, &'a str)>,
     bad: Vec<String>,
 }
 
 fn split(content: &str) -> Split<'_> {
-    let mut entries: Vec<(String, Vec<(usize, &str)>)> = Vec::new();
+    let mut entries: Vec<SplitEntry<'_>> = Vec::new();
     let mut by_id: HashMap<String, usize> = HashMap::new();
     let mut index = Vec::new();
     let mut retired = Vec::new();
@@ -71,7 +73,7 @@ fn split(content: &str) -> Split<'_> {
                     } else {
                         let pos = entries.len();
                         by_id.insert(sid.clone(), pos);
-                        entries.push((sid, Vec::new()));
+                        entries.push((sid, line_no, Vec::new()));
                         target = Some(Target::Entry(pos));
                     }
                 } else {
@@ -87,9 +89,9 @@ fn split(content: &str) -> Split<'_> {
         }
         match target {
             Some(Target::Index) => index.push(line),
-            Some(Target::Retired) => retired.push(line),
+            Some(Target::Retired) => retired.push((line_no, line)),
             Some(Target::Entry(pos)) => {
-                if let Some((_, lines)) = entries.get_mut(pos) {
+                if let Some((_, _, lines)) = entries.get_mut(pos) {
                     lines.push((line_no, line));
                 }
             }
@@ -222,27 +224,101 @@ struct StoryBlock {
     proof: Field<Spanned<ProofBlock>>,
 }
 
-/// Story ids and their status (`""` when the block does not give one); `None` without the page.
-pub(super) fn statuses(root: &Path) -> Result<Option<HashMap<String, String>>> {
+/// One story entry for `dossier index`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StoryIndexEntry {
+    pub(crate) id: String,
+    pub(crate) status: String,
+    pub(crate) file: String,
+    pub(crate) line: usize,
+}
+
+/// One retired story id for `dossier index`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RetiredIndexEntry {
+    pub(crate) id: String,
+    pub(crate) file: String,
+    pub(crate) line: usize,
+}
+
+/// Stories and retired ids from `docs/user-stories.md`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StoryIndex {
+    pub(crate) stories: Vec<StoryIndexEntry>,
+    pub(crate) retired: Vec<RetiredIndexEntry>,
+}
+
+fn entry_status(lines: &[(usize, &str)]) -> String {
+    let blocks = yaml_blocks_with_lines(lines);
+    if let [(_, block)] = blocks.as_slice()
+        && let Ok(Value::Map(map)) = yaml::load(block)
+    {
+        yv::py_str_or(map.get("status"), "")
+    } else {
+        String::new()
+    }
+}
+
+/// Story ids, retired ids and their locations; `None` without the page.
+pub(super) fn index(root: &Path) -> Result<Option<StoryIndex>> {
     let page = root.join(PAGE);
     if !page.is_file() {
         return Ok(None);
     }
     let content = pyfs::read_text(&page)?;
     let parsed = split(&content);
-    let mut found = HashMap::new();
-    for (sid, lines) in parsed.entries {
-        let blocks = yaml_blocks_with_lines(&lines);
-        let status = if let [(_, block)] = blocks.as_slice()
-            && let Ok(Value::Map(map)) = yaml::load(block)
-        {
-            yv::py_str_or(map.get("status"), "")
-        } else {
-            String::new()
-        };
-        found.insert(sid, status);
+    let stories = parsed
+        .entries
+        .into_iter()
+        .map(|(sid, line, lines)| StoryIndexEntry {
+            id: sid,
+            status: entry_status(&lines),
+            file: PAGE.to_owned(),
+            line,
+        })
+        .collect();
+    let mut seen_retired = HashSet::new();
+    let mut retired = Vec::new();
+    for (line_no, line) in parsed.retired {
+        if let Some(m) = ID_SEARCH.find(line) {
+            let rid = m.as_str().to_owned();
+            if seen_retired.insert(rid.clone()) {
+                retired.push(RetiredIndexEntry {
+                    id: rid,
+                    file: PAGE.to_owned(),
+                    line: line_no,
+                });
+            }
+        }
     }
-    Ok(Some(found))
+    Ok(Some(StoryIndex { stories, retired }))
+}
+
+/// Raw block text per story id in `content`, using the same `split` parser.
+pub(super) fn blocks(content: &str) -> HashMap<String, String> {
+    split(content)
+        .entries
+        .into_iter()
+        .map(|(sid, _, lines)| {
+            let text = lines
+                .into_iter()
+                .map(|(_, line)| line)
+                .collect::<Vec<_>>()
+                .join("\n");
+            // A story appended after this one adds a blank line here; that is not a change.
+            (sid, text.trim_end().to_owned())
+        })
+        .collect()
+}
+
+/// Story ids and their status (`""` when the block does not give one); `None` without the page.
+pub(super) fn statuses(root: &Path) -> Result<Option<HashMap<String, String>>> {
+    Ok(index(root)?.map(|idx| {
+        idx.stories
+            .into_iter()
+            .map(|entry| (entry.id, entry.status))
+            .collect()
+    }))
 }
 
 fn story_finding(rule: &str, sid: &str, message: impl Into<String>) -> Finding {
@@ -568,12 +644,16 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
     let built = parsed
         .entries
         .iter()
-        .any(|(_, lines)| lines.iter().any(|(_, line)| line.contains("status: built")));
+        .any(|(_, _, lines)| lines.iter().any(|(_, line)| line.contains("status: built")));
     let tests = built.then(|| testindex::names(root));
-    for (sid, lines) in &parsed.entries {
+    for (sid, _, lines) in &parsed.entries {
         problems.extend(check_entry(sid, lines, root, tests.as_ref()));
     }
-    let entry_ids: BTreeSet<String> = parsed.entries.iter().map(|(sid, _)| sid.clone()).collect();
+    let entry_ids: BTreeSet<String> = parsed
+        .entries
+        .iter()
+        .map(|(sid, _, _)| sid.clone())
+        .collect();
     let listed = index_ids(&parsed.index);
     if listed != entry_ids {
         let missing = py_str_list(entry_ids.difference(&listed).cloned());
@@ -586,7 +666,7 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
     let retired_ids: BTreeSet<String> = parsed
         .retired
         .iter()
-        .filter_map(|line| ID_SEARCH.find(line).map(|m| m.as_str().to_owned()))
+        .filter_map(|(_, line)| ID_SEARCH.find(line).map(|m| m.as_str().to_owned()))
         .collect();
     for reused in entry_ids.intersection(&retired_ids) {
         problems.push(story_finding(

@@ -37,3 +37,18 @@ dossier new reasoning --slug pick-a-db
 
 Writes templates that pass their own checks; keeps an existing file unless `--force` (exit 1 when one was kept).
 `identity` has no template: the brand kit comes from brandforge. `--dry-run` prints what it would write.
+
+## Index and trace
+
+```bash
+dossier index --json
+dossier trace --items items.json [--diff BASE..HEAD] [--json | --format check-result]
+```
+
+`dossier index --json` lists every story id with its status and `file:line`, every retired id, and every feature id
+from `docs/user-stories.md` and `docs/features.yaml` (exit 0).
+
+`dossier trace` checks a generic JSON list of items (`id`, `affects`, `feature`, `open`) against that index: an unknown
+story or feature id fails (exit 1), a retired id warns (exit 0), and a valid one passes (exit 0). With `--diff`, an
+affected story id whose block did not change in the range warns unless a commit in the range carries a
+`Story-unchanged:` trailer for it. Missing inputs, no story page, a bad range or missing `git` exit 2 (`unknown`).
