@@ -43,6 +43,8 @@ Conformance: dev-flow
 | T3 main | `ci.yml` on push to main | `just q-check` again; a release tag needs it green |
 | T4 nightly | `nightly.yml`, daily at 02:34 UTC and by hand | `just q-check`, the hooks, `gitleaks-history` over the whole git history |
 
+- `hq repos-commit` leaves the type check to CI: after a change to Python files run
+  `prek run basedpyright --all-files` before landing.
 - A red T4 blocks the next release tag, never a landing.
 - Releases: `just release X.Y.Z` on a clean `main` equal to `origin/main`. It runs the gate, then `scripts/release.sh`
   refuses without the version, its changelog heading and a green latest nightly, and pushes the tag `vX.Y.Z`.
