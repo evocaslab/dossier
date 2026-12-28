@@ -231,3 +231,23 @@ pub fn patch(change: &Change) -> String {
         &format!("b/{}", change.name),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn patch_renders_new_and_updated_files() {
+        let new_file = Change {
+            path: PathBuf::from("/tmp/repo/README.registry.md"),
+            name: "README.registry.md".to_owned(),
+            old: None,
+            new: "hello\n".to_owned(),
+            checks: vec!["registry".to_owned()],
+        };
+        assert_eq!(
+            patch(&new_file),
+            "--- /dev/null\n+++ b/README.registry.md\n@@ -0,0 +1 @@\n+hello\n"
+        );
+    }
+}
