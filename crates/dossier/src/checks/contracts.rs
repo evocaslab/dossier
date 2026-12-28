@@ -133,7 +133,9 @@ fn takes_tag(root: &Path) -> bool {
     config::load(root).is_ok_and(|doc| doc.version == config::TAG_VERSION)
 }
 
-fn declared_version(root: &Path) -> std::result::Result<Option<(String, String)>, String> {
+pub(crate) fn declared_version(
+    root: &Path,
+) -> std::result::Result<Option<(String, String)>, String> {
     if takes_tag(root) {
         return Ok(tag_version(root));
     }

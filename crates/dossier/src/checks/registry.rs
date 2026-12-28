@@ -4,13 +4,15 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::thread;
+use std::time::Duration;
 
 use fancy_regex::Regex as Fancy;
 use needs_core::py;
 use regex::Regex;
 use toml::{Table, Value};
 
-use crate::error::Result;
+use crate::error::{Failure, Result};
 use crate::model::CheckResult;
 use crate::pat::{fancy, re};
 use crate::{config, pyfs, text};
@@ -439,7 +441,7 @@ fn copies(root: &Path, found: &[Package]) -> Result<CopyPlan> {
     copies_with_texts(root, found, &HashMap::new())
 }
 
-pub(super) fn check(root: &Path) -> Result<CheckResult> {
+pub(crate) fn check(root: &Path) -> Result<CheckResult> {
     let root = pyfs::resolve(root);
     let found = packages(&root);
     if found.is_empty() {
@@ -496,5 +498,99 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
             "{} published README(s) have absolute targets only",
             readmes.len()
         ),
+    ))
+}
+
+pub(crate) fn write(root: &Path) -> Result<(Vec<String>, Vec<String>)> {
+    let root = pyfs::resolve(root);
+    let (fresh, problems) = copies(&root, &packages(&root))?;
+    let mut changed = Vec::new();
+    for (copy, text) in fresh {
+        let same = copy.is_file() && pyfs::read_text(&copy)? == text;
+        if !same {
+            fs::write(&copy, &text).map_err(|source| Failure::Io {
+                path: copy.clone(),
+                source,
+            })?;
+            changed.push(text::rel(&root, &copy));
+        }
+    }
+    Ok((changed, problems))
+}
+
+fn ask_status(agent: &ureq::Agent, url: &str) -> u16 {
+    match agent.head(url).header("User-Agent", "dossier").call() {
+        Ok(response) => response.status().as_u16(),
+        Err(_) => 0,
+    }
+}
+
+fn url_status(agent: &ureq::Agent, url: &str) -> u16 {
+    const RETRY_DELAYS_S: [u64; 3] = [2, 8, 20];
+    let mut code = ask_status(agent, url);
+    for delay in RETRY_DELAYS_S {
+        if code != 0 && code != 429 && code < 500 {
+            break;
+        }
+        thread::sleep(Duration::from_secs(delay));
+        code = ask_status(agent, url);
+    }
+    code
+}
+
+pub(crate) fn probe(root: &Path) -> Result<CheckResult> {
+    const TIMEOUT_S: u64 = 20;
+    let root = pyfs::resolve(root);
+    let mut urls = BTreeSet::new();
+    for package in packages(&root) {
+        if !package.readme.is_file() || package.repo.is_empty() {
+            continue;
+        }
+        let github = format!("https://github.com/{}/", package.repo);
+        let raw = format!("https://raw.githubusercontent.com/{}/", package.repo);
+        let content = pyfs::read_text(&package.readme)?;
+        for (_, target) in targets(&content) {
+            if target.starts_with(&github) || target.starts_with(&raw) {
+                let clean = target.split('#').next().unwrap_or(&target);
+                urls.insert(clean.to_owned());
+            }
+        }
+    }
+    if urls.is_empty() {
+        return Ok(CheckResult::unknown(
+            NAME,
+            "no URL of this repository in a published README",
+        ));
+    }
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(TIMEOUT_S)))
+        .http_status_as_error(false)
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    let mut dead = Vec::new();
+    let mut unasked = Vec::new();
+    for url in &urls {
+        let code = url_status(&agent, url);
+        if code == 404 || code == 410 {
+            dead.push(url.clone());
+        } else if !(200..400).contains(&code) {
+            unasked.push(format!("{url} ({code})"));
+        }
+    }
+    if !dead.is_empty() {
+        return Ok(CheckResult::fail(
+            NAME,
+            format!("{} dead: {}", dead.len(), dead.join("; ")),
+        ));
+    }
+    if !unasked.is_empty() {
+        return Ok(CheckResult::unknown(
+            NAME,
+            format!("could not tell: {}", unasked.join("; ")),
+        ));
+    }
+    Ok(CheckResult::ok(
+        NAME,
+        format!("{} URL(s) answer", urls.len()),
     ))
 }

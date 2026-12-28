@@ -14,6 +14,8 @@ pub mod model;
 pub mod pat;
 pub mod proc;
 pub mod pyfs;
+pub mod quickstart;
+pub mod scaffold;
 pub mod text;
 pub mod wiring;
 pub mod yv;
