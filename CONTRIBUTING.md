@@ -7,7 +7,7 @@ come within a week, and a closed issue is not a verdict on you. Forks are welcom
 
 ```bash
 prek install   # once per clone: the commit hooks (file checks, secret scan, ruff)
-just q-check   # uv sync, ruff, needs.yaml, zizmor, basedpyright, pytest, dossier check
+just q-check   # uv sync, ruff, needs.yaml, reuse, zizmor, basedpyright, cargo fmt/clippy/test, pytest, dossier check
 just release 1.2.3    # maintainer, on main: the gate, then tag v1.2.3 and push it
 ```
 
@@ -21,7 +21,7 @@ The `links` workflow runs [lychee](https://github.com/lycheeverse/lychee) over `
 
 ## Adding a check
 
-1. A module in `src/dossier/` with `NAME` and `check(root) -> Result`; register it in `CHECKS` (`checks.py`).
+1. A module in `crates/dossier/src/checks/` with `NAME` and `check(root) -> Result<CheckResult>`; register it in `CHECKS` (`crates/dossier/src/checks/mod.rs`).
 2. Fixtures `tests/fixtures/<name>/pass` and `fail`; the parametrized tests pick them up.
 3. A missing input or tool returns `unknown`, never `ok`.
 4. The repo's own dossier passes the new rule in the same change.

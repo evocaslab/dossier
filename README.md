@@ -45,7 +45,7 @@ Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGEL
 <!-- dossier:readme-install:start -->
 
 ```bash
-uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.8.2"
+uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.9.0"
 ```
 
 <!-- dossier:readme-install:end -->
@@ -53,7 +53,7 @@ uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0
 ## Use
 
 ```bash
-uvx --from git+https://github.com/evocaslab/dossier@v0.8.2 dossier check   # from any repo
+uvx --from git+https://github.com/evocaslab/dossier@v0.9.0 dossier check   # from any repo
 uvx --from . dossier check            # in a clone: all checks, one line each: ok / fail / unknown
 uvx --from . dossier check links --json
 uvx --from . dossier check --format check-result
@@ -103,18 +103,18 @@ As a prek or pre-commit hook:
 
 ```yaml
 - repo: https://github.com/evocaslab/dossier
-  rev: v0.8.2
+  rev: v0.9.0
   hooks: [{id: dossier}]
 ```
 
-The hook runs in its own virtualenv, without your project's tools, so it passes `--skip boundaries`; run that check
+The hook builds from source with Cargo and passes `--skip boundaries`; run that check
 where the project environment exists (`dossier check boundaries`). `--skip <check>` is repeatable; the skipped check
 shows in every output format. If your `generated:` commands need the project too, set `args: [--skip, boundaries, --skip, contracts]`.
 
-As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
+As a GitHub Action (pin the tag's commit SHA; the comment names the tag; an unreleased ref on `main` runs the last released version):
 
 ```yaml
-- uses: evocaslab/dossier@<40-char sha> # v0.3.0
+- uses: evocaslab/dossier@<40-char sha> # v0.9.0
   with:
     mode: check # check | masthead-check | masthead-update
     check: "" # one check, or empty for all (mode check)
@@ -163,7 +163,8 @@ What this repo needs, by context, is declared in [needs.yaml](needs.yaml).
 | Need | Contexts | Level | Why |
 | --- | --- | --- | --- |
 | `git` (tool) | develop, ci, release | required | version control and worktrees |
-| `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dependencies, runs the gate and needs |
+| `cargo` (tool) | develop, test, ci, release | required | builds the Rust binary, runs unit tests and clippy |
+| `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dev tools, runs the gate and needs |
 | `just` (tool) | develop, ci, release | required | the gate is `just q-check` (CI runs it too); `just release` tags a version |
 | `prek` (tool) | develop, ci | required | runs the commit hooks; the nightly runs them and the history secret scan |
 | `gh` (tool) | develop | optional | issues and pull requests |

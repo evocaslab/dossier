@@ -2,6 +2,18 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## 0.9.0 - 2026-12-28
+
+- **Rust binary:** the `dossier` CLI is now the compiled Rust binary (`crates/dossier/`), with the same output,
+  exit codes and `--json` / `--format check-result` schemas.
+- **No Python dependencies or import API:** PyPI ships binary wheels (`maturin`, `bindings = "bin"`) and an sdist
+  with no runtime Python dependencies; `import dossier` is removed.
+- **Pre-commit hook:** unchanged in use (same `id`, `entry` and `--skip boundaries`), but its install now compiles the
+  binary with `maturin` (Rust is fetched when the machine has none), so the first run is slower.
+- **GitHub Action:** `action.yml` installs the published wheel matching the action checkout's `pyproject.toml` via
+  `uv tool run` (an unreleased ref on `main` runs the last released version).
+- **Standalone script:** `standalone/dossier.py` pins `evocaslab-dossier==0.9.0` and delegates to the installed binary.
+
 ## 0.8.2 - 2026-12-28
 
 - The README `badges` block shows a release badge of the latest tag, not of the latest GitHub release, and only once

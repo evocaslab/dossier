@@ -32,44 +32,29 @@ pub struct Written {
 
 fn templates_for(part: &str) -> &'static [(&'static str, &'static str)] {
     match part {
-        "dossier" => &[(
-            include_str!("../../../src/dossier/templates/dossier.yaml"),
-            "dossier.yaml",
-        )],
-        "purpose" => &[(
-            include_str!("../../../src/dossier/templates/WHY.md"),
-            "WHY.md",
-        )],
+        "dossier" => &[(include_str!("../templates/dossier.yaml"), "dossier.yaml")],
+        "purpose" => &[(include_str!("../templates/WHY.md"), "WHY.md")],
         "reasoning" => &[(
-            include_str!("../../../src/dossier/templates/decision.md"),
+            include_str!("../templates/decision.md"),
             "docs/decisions/{id}.md",
         )],
         "design" => &[
             (
-                include_str!("../../../src/dossier/templates/ARCHITECTURE.md"),
+                include_str!("../templates/ARCHITECTURE.md"),
                 "ARCHITECTURE.md",
             ),
             (
-                include_str!("../../../src/dossier/templates/user-stories.md"),
+                include_str!("../templates/user-stories.md"),
                 "docs/user-stories.md",
             ),
         ],
-        "contract" => &[(
-            include_str!("../../../src/dossier/templates/CHANGELOG.md"),
-            "CHANGELOG.md",
-        )],
-        "trust" => &[(
-            include_str!("../../../src/dossier/templates/SECURITY.md"),
-            "SECURITY.md",
-        )],
+        "contract" => &[(include_str!("../templates/CHANGELOG.md"), "CHANGELOG.md")],
+        "trust" => &[(include_str!("../templates/SECURITY.md"), "SECURITY.md")],
         "help" => &[(
-            include_str!("../../../src/dossier/templates/CONTRIBUTING.md"),
+            include_str!("../templates/CONTRIBUTING.md"),
             "CONTRIBUTING.md",
         )],
-        "agents" => &[(
-            include_str!("../../../src/dossier/templates/AGENTS.md"),
-            "AGENTS.md",
-        )],
+        "agents" => &[(include_str!("../templates/AGENTS.md"), "AGENTS.md")],
         _ => &[],
     }
 }

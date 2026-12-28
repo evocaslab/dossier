@@ -1,14 +1,69 @@
-"""Run the `dossier` CLI as a subprocess (Rust binary when `DOSSIER_BIN` is set, else Python)."""
+"""Run the `dossier` CLI as a subprocess (default `target/debug/dossier`, or `DOSSIER_BIN`)."""
 
 import json
 import os
 import subprocess
-import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+PACKAGE = "evocaslab-dossier"
+__version__: str = str(
+    cast(
+        "dict[str, object]",
+        tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"],
+    )["version"]
+)
+CHECKS: tuple[str, ...] = (
+    "front-door",
+    "links",
+    "dossier",
+    "reachable",
+    "decisions",
+    "stories",
+    "features",
+    "placeholders",
+    "quality",
+    "freshness",
+    "drift",
+    "contracts",
+    "boundaries",
+    "registry",
+    "claims",
+    "readme-current",
+    "agents",
+)
+PARTS: tuple[str, ...] = (
+    "dossier",
+    "purpose",
+    "reasoning",
+    "design",
+    "contract",
+    "trust",
+    "help",
+    "agents",
+)
+
+
+def parse_json(text: str) -> object:
+    """Parse JSON text into standard Python values."""
+    return cast("object", json.loads(text))
+
+
+def as_map(value: object) -> dict[object, object] | None:
+    """Return `value` as a dict when it is one."""
+    if isinstance(value, dict):
+        return cast("dict[object, object]", value)
+    return None
+
+
+def as_list(value: object) -> list[object] | None:
+    """Return `value` as a list when it is one."""
+    if isinstance(value, list):
+        return cast("list[object]", value)
+    return None
 
 
 @dataclass(frozen=True)
@@ -26,14 +81,14 @@ class CliResult:
 
 
 def dossier_argv() -> list[str]:
-    """Return the base argv for `dossier` (`DOSSIER_BIN` if set, else `python -m dossier`)."""
+    """Return the base argv for `dossier` (`DOSSIER_BIN` if set, else `target/debug/dossier`)."""
     binary = os.environ.get("DOSSIER_BIN", "").strip()
-    if binary:
-        path = Path(binary)
-        if not path.is_absolute() and ("/" in binary or "\\" in binary):
-            path = REPO_ROOT / path
-        return [str(path)]
-    return [sys.executable, "-m", "dossier"]
+    if not binary:
+        return [str(REPO_ROOT / "target" / "debug" / "dossier")]
+    path = Path(binary)
+    if not path.is_absolute() and ("/" in binary or "\\" in binary):
+        path = REPO_ROOT / path
+    return [str(path)]
 
 
 def run_cli(*args: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> CliResult:

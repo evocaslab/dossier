@@ -5,9 +5,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from cli_helper import run_cli
-from dossier.checks import CHECKS
-from dossier.model import as_list, as_map, parse_json
+from cli_helper import CHECKS, as_list, as_map, parse_json, run_cli
 
 INTERNAL = "schema: 1\nkind: library\nprofile: internal\nparts: {}\n"
 EXEMPT_AGENTS = "schema: 1\nkind: cli\nparts:\n  agents:\n    exempt: no agents work here\n"
