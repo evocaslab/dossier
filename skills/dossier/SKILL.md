@@ -3,7 +3,7 @@ name: dossier
 description: Check and fill a repo's dossier (README front door, WHY, decision records, architecture, user stories, changelog, security, contributing, agent files) with the deterministic `dossier` CLI. Use when a repo has dossier.yaml, when asked to check or add a repo's docs, or before making a repo public.
 license: MIT
 compatibility: dossier 0.1.0 or later
-allowed-tools: Bash(dossier check *) Bash(dossier agent-help) Bash(dossier --version)
+allowed-tools: Bash(dossier check *) Bash(dossier index *) Bash(dossier trace *) Bash(dossier agent-help) Bash(dossier --version)
 ---
 
 # dossier

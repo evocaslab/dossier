@@ -96,6 +96,8 @@ dossier readme [--root DIR] [--write]
 dossier quality [--root DIR] [--write]
 dossier quickstart [--root DIR]
 dossier registry [--root DIR] [--write] [--live]
+dossier index [--root DIR] [--json]
+dossier trace --items FILE [--root DIR] [--diff BASE..HEAD] [--json | --format check-result]
 dossier agent-help [--commands]
 dossier --version
 ```
