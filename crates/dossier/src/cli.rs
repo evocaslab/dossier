@@ -7,9 +7,9 @@ use std::process::ExitCode;
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 use needs_core::py;
 
-use crate::checks::{self, CHECKS};
+use crate::checks::{self, CHECKS, claims, quality, readme_current, registry};
 use crate::model::{CheckResult, Status, exit_code};
-use crate::{NAME, PACKAGE, VERSION, config, fix, pyfs, yv};
+use crate::{NAME, PACKAGE, VERSION, config, fix, pyfs, quickstart, scaffold, yv};
 
 const JSON_SCHEMA_VERSION: u32 = 1;
 const SKIP_REASON: &str = "not run (--skip)";
@@ -34,6 +34,79 @@ struct Cli {
 enum Command {
     /// Run the checks: a line each, a summary. Exit 0 ok, 1 a fail, 2 an unknown.
     Check(CheckArgs),
+    /// Write the template files of a part. Exit 0 all written, 1 a file existed (kept), 2 bad usage.
+    New(NewArgs),
+    /// Check (default) or rewrite the README masthead block. Exit 0 ok, 1 drift, 2 cannot tell.
+    Masthead(WriteArgs),
+    /// Check (default) or rewrite the generated README blocks. Exit 0 ok, 1 drift, 2 cannot tell.
+    Readme(WriteArgs),
+    /// Check (default) docs/quality.md or rewrite its index. Exit 0 ok, 1 a problem, 2 cannot tell.
+    Quality(WriteArgs),
+    /// Run the README blocks marked `<!-- dossier:run -->` (CI). Exit 0 ok, 1 failed, 2 cannot tell.
+    Quickstart(RootArgs),
+    /// Check (default) the READMEs package registries show. Exit 0 ok, 1 a problem, 2 cannot tell.
+    Registry(RegistryArgs),
+    /// Print a plain-text page for AI agents: commands, flags, exit codes, JSON shape.
+    #[command(name = "agent-help")]
+    AgentHelp(AgentHelpArgs),
+}
+
+#[derive(Debug, clap::Args)]
+struct NewArgs {
+    /// Part to write.
+    part: String,
+    /// Repo root.
+    #[arg(long, default_value = ".")]
+    root: PathBuf,
+    /// Slug of a new decision record (part reasoning).
+    #[arg(long, default_value = "first-decision")]
+    slug: String,
+    /// Overwrite files that exist.
+    #[arg(long)]
+    force: bool,
+    /// Print what would be written; write nothing.
+    #[arg(long = "dry-run")]
+    dry_run: bool,
+    /// Machine-readable output.
+    #[arg(long = "json")]
+    as_json: bool,
+}
+
+#[derive(Debug, clap::Args)]
+struct RootArgs {
+    /// Repo root.
+    #[arg(long, default_value = ".")]
+    root: PathBuf,
+}
+
+#[derive(Debug, clap::Args)]
+struct WriteArgs {
+    /// Repo root.
+    #[arg(long, default_value = ".")]
+    root: PathBuf,
+    /// Rewrite instead of checking.
+    #[arg(long)]
+    write: bool,
+}
+
+#[derive(Debug, clap::Args)]
+struct RegistryArgs {
+    /// Repo root.
+    #[arg(long, default_value = ".")]
+    root: PathBuf,
+    /// Write each README.registry.md instead of checking.
+    #[arg(long)]
+    write: bool,
+    /// Also ask this repo's URLs on GitHub (uses the network).
+    #[arg(long)]
+    live: bool,
+}
+
+#[derive(Debug, clap::Args)]
+struct AgentHelpArgs {
+    /// Only the usage lines, as a Markdown block.
+    #[arg(long)]
+    commands: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -79,6 +152,13 @@ pub fn run() -> ExitCode {
     } else {
         match cli.command {
             Some(Command::Check(args)) => check(&args),
+            Some(Command::New(args)) => new_cmd(&args),
+            Some(Command::Masthead(args)) => masthead_cmd(&args),
+            Some(Command::Readme(args)) => readme_cmd(&args),
+            Some(Command::Quality(args)) => quality_cmd(&args),
+            Some(Command::Quickstart(args)) => quickstart_cmd(&args),
+            Some(Command::Registry(args)) => registry_cmd(&args),
+            Some(Command::AgentHelp(args)) => agent_help_cmd(&args),
             None => Cli::command().print_help().map(|()| BAD_USAGE),
         }
     };
@@ -340,4 +420,316 @@ fn write_check_results(
         writeln!(out, "{}", record.json(None))?;
     }
     Ok(())
+}
+
+fn require_dir(root: &Path) -> io::Result<Option<PathBuf>> {
+    if !root.is_dir() {
+        writeln!(io::stderr(), "error: {} is not a directory", root.display())?;
+        return Ok(None);
+    }
+    Ok(Some(pyfs::resolve(root)))
+}
+
+fn new_cmd(args: &NewArgs) -> io::Result<u8> {
+    if let Some(reason) = scaffold::not_templated_reason(&args.part) {
+        writeln!(io::stderr(), "error: {}: {reason}", args.part)?;
+        return Ok(BAD_USAGE);
+    }
+    if !scaffold::PARTS.contains(&args.part.as_str()) {
+        writeln!(
+            io::stderr(),
+            "error: unknown part '{}'; choose from {}",
+            args.part,
+            scaffold::PARTS.join(", ")
+        )?;
+        return Ok(BAD_USAGE);
+    }
+    if !args.root.is_dir() {
+        writeln!(
+            io::stderr(),
+            "error: {} is not a directory",
+            args.root.display()
+        )?;
+        return Ok(BAD_USAGE);
+    }
+    let results =
+        match scaffold::write(&args.part, &args.root, &args.slug, args.force, args.dry_run) {
+            Ok(results) => results,
+            Err(err) => {
+                writeln!(io::stderr(), "error: {err}")?;
+                return Ok(1);
+            }
+        };
+    let code = u8::from(!results.iter().all(|r| r.written));
+    let done = if args.dry_run { "would write" } else { "wrote" };
+    if args.as_json {
+        let owned_files: Vec<[(&str, String); 2]> = results
+            .iter()
+            .map(|r| {
+                let action = if r.written { done } else { "kept" };
+                [("path", pyfs::show(&r.path)), ("action", action.to_owned())]
+            })
+            .collect();
+        let files: Vec<Vec<(&str, &str)>> = owned_files
+            .iter()
+            .map(|pair| {
+                vec![
+                    (pair[0].0, pair[0].1.as_str()),
+                    (pair[1].0, pair[1].1.as_str()),
+                ]
+            })
+            .collect();
+        writeln!(
+            io::stdout(),
+            "{{\n  \"schema_version\": {JSON_SCHEMA_VERSION},\n  \"tool\": \"{NAME}\",\n  \"version\": \"{VERSION}\",\n  \"part\": {},\n  \"dry_run\": {},\n  \"exit_code\": {code},\n  \"files\": {}\n}}",
+            py::json_string(&args.part),
+            args.dry_run,
+            json_objects(&files)
+        )?;
+    } else {
+        for r in &results {
+            let path = pyfs::show(&r.path);
+            if r.written {
+                writeln!(io::stdout(), "{done} {path}")?;
+            } else {
+                writeln!(io::stdout(), "exists {path} (kept; --force)")?;
+            }
+        }
+    }
+    Ok(code)
+}
+
+fn masthead_cmd(args: &WriteArgs) -> io::Result<u8> {
+    let Some(root) = require_dir(&args.root)? else {
+        return Ok(BAD_USAGE);
+    };
+    if args.write {
+        return match claims::masthead_write(&root) {
+            Ok(Ok(changed)) => {
+                writeln!(
+                    io::stdout(),
+                    "{}",
+                    if changed {
+                        "wrote README.md"
+                    } else {
+                        "unchanged README.md"
+                    }
+                )?;
+                Ok(0)
+            }
+            Ok(Err(msg)) => {
+                writeln!(io::stdout(), "unknown masthead: {msg}")?;
+                Ok(2)
+            }
+            Err(err) => {
+                writeln!(io::stdout(), "unknown masthead: {err}")?;
+                Ok(2)
+            }
+        };
+    }
+    let result = checks::run("masthead", Some(claims::masthead_check), &root);
+    writeln!(io::stdout(), "{}", result.line())?;
+    Ok(u8::try_from(exit_code(&[result])).unwrap_or(1))
+}
+
+fn readme_cmd(args: &WriteArgs) -> io::Result<u8> {
+    let Some(root) = require_dir(&args.root)? else {
+        return Ok(BAD_USAGE);
+    };
+    if args.write {
+        return match readme_current::write(&root) {
+            readme_current::WriteOutcome::Changed(changed) => {
+                writeln!(
+                    io::stdout(),
+                    "{}",
+                    if changed {
+                        "wrote README.md"
+                    } else {
+                        "unchanged README.md"
+                    }
+                )?;
+                Ok(0)
+            }
+            readme_current::WriteOutcome::CannotTell(msg) => {
+                writeln!(io::stdout(), "unknown readme-current: {msg}")?;
+                Ok(2)
+            }
+            readme_current::WriteOutcome::Fail(msg) => {
+                writeln!(io::stdout(), "fail readme-current: {msg}")?;
+                Ok(1)
+            }
+        };
+    }
+    let result = checks::run(
+        "readme-current",
+        Some(|r| Ok(readme_current::check(r))),
+        &root,
+    );
+    writeln!(io::stdout(), "{}", result.line())?;
+    Ok(u8::try_from(exit_code(&[result])).unwrap_or(1))
+}
+
+fn quality_cmd(args: &WriteArgs) -> io::Result<u8> {
+    let Some(root) = require_dir(&args.root)? else {
+        return Ok(BAD_USAGE);
+    };
+    if args.write {
+        return match quality::write(&root) {
+            Ok(changed) => {
+                writeln!(
+                    io::stdout(),
+                    "{}",
+                    if changed {
+                        format!("wrote {}", quality::PAGE)
+                    } else {
+                        format!("unchanged {}", quality::PAGE)
+                    }
+                )?;
+                Ok(0)
+            }
+            Err(msg) => {
+                writeln!(io::stdout(), "fail quality: {msg}")?;
+                Ok(1)
+            }
+        };
+    }
+    let result = checks::run("quality", Some(|r| Ok(quality::check(r))), &root);
+    writeln!(io::stdout(), "{}", result.line())?;
+    Ok(u8::try_from(exit_code(&[result])).unwrap_or(1))
+}
+
+fn registry_cmd(args: &RegistryArgs) -> io::Result<u8> {
+    let Some(root) = require_dir(&args.root)? else {
+        return Ok(BAD_USAGE);
+    };
+    if args.write {
+        let (changed, problems) = match registry::write(&root) {
+            Ok(pair) => pair,
+            Err(err) => (Vec::new(), vec![err.to_string()]),
+        };
+        for name in &changed {
+            writeln!(io::stdout(), "wrote {name}")?;
+        }
+        for problem in &problems {
+            writeln!(io::stdout(), "fail registry: {problem}")?;
+        }
+        if changed.is_empty() && problems.is_empty() {
+            writeln!(io::stdout(), "unchanged")?;
+        }
+        return Ok(u8::from(!problems.is_empty()));
+    }
+    let mut results = vec![checks::run("registry", Some(registry::check), &root)];
+    if args.live {
+        results.push(checks::run("registry", Some(registry::probe), &root));
+    }
+    for result in &results {
+        writeln!(io::stdout(), "{}", result.line())?;
+    }
+    Ok(u8::try_from(exit_code(&results)).unwrap_or(1))
+}
+
+fn quickstart_cmd(args: &RootArgs) -> io::Result<u8> {
+    let Some(root) = require_dir(&args.root)? else {
+        return Ok(BAD_USAGE);
+    };
+    let result = quickstart::run(&root);
+    writeln!(io::stdout(), "{}", result.line())?;
+    Ok(u8::try_from(exit_code(&[result])).unwrap_or(1))
+}
+
+const SCAFFOLD_PART_NAMES: &str =
+    "dossier, purpose, reasoning, design, contract, trust, help, agents";
+
+fn agent_help_page() -> String {
+    let checks: Vec<&str> = CHECKS.iter().map(|(name, _)| *name).collect();
+    let checks = checks.join(", ");
+    let schema = JSON_SCHEMA_VERSION;
+    let config_schema = config::SCHEMA;
+    format!(
+        "\
+{NAME} {VERSION}: check that a repo carries the documents that explain it. No LLM, no network.
+
+COMMANDS
+  dossier check [NAME] [--root DIR] [--skip CHECK]... [--fix | --diff] [--json | --format check-result]
+      Run all checks, or one: {checks}.
+      --fix writes the safe fixes of the checks that run, then checks; --diff prints them as a patch on stdout
+      and writes nothing (the report goes to stderr). Safe means only derived text changes: marked
+      `generated:` blocks (contracts), the masthead block behind `uses` badges (claims), the readme blocks
+      (readme-current), the index of docs/quality.md (quality) and README.registry.md (registry). Everything
+      else is only reported.
+      --skip leaves a check out (repeatable): it prints \"skip\" and does not change the exit code.
+      Default: \"<status> <check>: <message>\" per check, status ok | fail | unknown | n-a (nothing to
+      check: not a pass), then \"summary: N ok, N fail, N unknown, N n-a, N not run\".
+      --format check-result emits one check-result/1 JSON record per line with the same exit codes;
+      a skipped check is an \"info\" record, one with nothing to check is \"n-a\".
+  dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
+      Write the templates of a part: {SCAFFOLD_PART_NAMES}.
+      Keeps an existing file unless --force. --dry-run writes nothing. --slug names a decision record.
+  dossier masthead [--root DIR] [--write]
+      Check that the README block between the `dossier:masthead` markers matches the `masthead:` section
+      of dossier.yaml (exit 1 on drift); --write rewrites it. Fields: logo, logo_dark, logo_animated, alt,
+      height, tagline, repo, registry (pypi|crates|npm:<name>), badges (ci, version, license),
+      uses (static \"uses X\" badges, only for checkers the repo runs), links [{{text, url}}], needs.
+  dossier readme [--root DIR] [--write]
+      Check that the README blocks named in the `readme:` section of dossier.yaml match the repo (exit 1 on
+      drift); --write rewrites them. blocks: badges, install, commands, docs, features; repo, docs_url.
+      Each block sits between `<!-- dossier:readme-NAME:start -->` and `<!-- dossier:readme-NAME:end -->`.
+  dossier quality [--root DIR] [--write]
+      Check docs/quality.md (opt-in: the page, a dossier.yaml part listing it, or `Conformance:
+      quality-requirements` in AGENTS.md): one yaml block per `## QA-n`, resolving measures, checks and links,
+      a current index; --write rewrites the index. It cannot check whether a test means the requirement,
+      whether the number is right, or whether a gate actually ran.
+  dossier quickstart [--root DIR]
+      Run, line by line in the repo root, each fenced shell block that follows a `<!-- dossier:run -->`
+      line in README.md. Opt-in, for a CI job in a clean checkout, never a commit hook. Unmarked blocks are
+      never run; a marked block must be safe to run (no sudo, no secrets). The first failing line fails
+      the run (exit 1) and is printed; no marked block is exit 2.
+  dossier registry [--root DIR] [--write] [--live]
+      Check that no README a package registry shows (the `readme` of a publishable Cargo.toml or
+      pyproject.toml) has a relative link or image, and that each README.registry.md matches the README.md
+      beside it; --write generates the copies with URLs of the tag v<version>. --live also asks this repo's
+      own GitHub URLs (network; for a release or a scheduled run), exit 1 on a dead one.
+  dossier agent-help [--commands]
+      This page; --commands prints only the usage lines, as a Markdown block for a README.
+  dossier --version
+      Name, version, package and schema versions.
+
+EXIT CODES
+  check: 0 all ok or n-a; 1 a check failed; 2 a check could not tell (unknown is never a pass) or bad usage.
+  new:   0 all written; 1 a file existed and was kept; 2 bad usage (unknown part, identity).
+
+JSON (schema_version {schema})
+  check --json: {{\"schema_version\", \"tool\", \"version\", \"root\", \"exit_code\",
+                 \"results\": [{{\"check\", \"status\", \"message\"}}], \"skipped\": [{{\"check\", \"reason\"}}]}}
+  new --json:   {{\"schema_version\", \"tool\", \"version\", \"part\", \"dry_run\", \"exit_code\",
+                 \"files\": [{{\"path\", \"action\": \"wrote\" | \"would write\" | \"kept\"}}]}}
+
+INPUT
+  dossier.yaml (schema {config_schema}): schema, kind (cli | library | web | service),
+  parts (each: present: [paths] or exempt: reason),
+  optional generated: [{{path, block, cmd}}] (block is optional) and boundaries: {{cmd}}.
+  Commands are argv lists, run without a shell in the repo root, with a timeout;
+  a command that is not installed gives unknown.
+
+NOTES
+  Files are read as data. Checking a repo runs only the commands that repo declares.
+"
+    )
+}
+
+fn agent_help_cmd(args: &AgentHelpArgs) -> io::Result<u8> {
+    let page = agent_help_page();
+    if args.commands {
+        let mut lines = vec!["```text".to_owned()];
+        for line in page.lines() {
+            if line.starts_with("  dossier ") {
+                lines.push(line.trim().to_owned());
+            }
+        }
+        lines.push("```".to_owned());
+        writeln!(io::stdout(), "{}", lines.join("\n"))?;
+        return Ok(0);
+    }
+    write!(io::stdout(), "{page}")?;
+    Ok(0)
 }
