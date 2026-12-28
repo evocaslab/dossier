@@ -5,10 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_helper import check_one, run_cli
-from dossier import __version__, scaffold
-from dossier.checks import CHECKS
-from dossier.model import as_list, as_map, parse_json
+from cli_helper import CHECKS, PARTS, __version__, as_list, as_map, check_one, parse_json, run_cli
 from filled import fill_templates
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -166,7 +163,7 @@ def test_missing_tool_is_unknown(tmp_path: Path) -> None:
     assert check_one("contracts", tmp_path)[0] == "unknown"
 
 
-@pytest.mark.parametrize("part", sorted(scaffold.PARTS))
+@pytest.mark.parametrize("part", sorted(PARTS))
 def test_new_writes_then_keeps(part: str, tmp_path: Path) -> None:
     first = run_cli("new", part, "--root", str(tmp_path))
     assert first.exit_code == 0, first.output
@@ -204,13 +201,13 @@ def test_agent_help_lists_commands_exit_codes_and_json() -> None:
     assert result.exit_code == 0
     page = result.output
     assert len(page.splitlines()) < 150
-    for word in ("dossier check", "dossier new", "EXIT CODES", "schema_version", *CHECKS, *scaffold.PARTS):
+    for word in ("dossier check", "dossier new", "EXIT CODES", "schema_version", *CHECKS, *PARTS):
         assert word in page
 
 
 def test_standalone_script_pins_this_version() -> None:
     script = (Path(__file__).parents[1] / "standalone" / "dossier.py").read_text(encoding="utf-8")
-    assert f"evocaslab/dossier@v{__version__}" in script
+    assert f"evocaslab-dossier=={__version__}" in script
 
 
 @pytest.mark.parametrize("part", ["identity", "nope"])
@@ -227,7 +224,7 @@ def test_runs_in_a_bare_temp_repo(tmp_path: Path) -> None:
     _ = (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "demo"\nversion = "0.3.0"\n', encoding="utf-8"
     )
-    for part in scaffold.PARTS:
+    for part in PARTS:
         assert run_cli("new", part, cwd=tmp_path).exit_code == 0
     fill_templates(tmp_path)
     run = run_cli("check", "--json", cwd=tmp_path)

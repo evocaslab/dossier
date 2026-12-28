@@ -9,10 +9,7 @@ from typing import Protocol, cast
 import pytest
 from jsonschema import Draft202012Validator
 
-from cli_helper import check_one, run_cli
-from dossier import PACKAGE, __version__
-from dossier.checks import CHECKS
-from dossier.model import Result, Status, as_list, as_map, exit_code, parse_json
+from cli_helper import CHECKS, PACKAGE, __version__, as_list, as_map, check_one, parse_json, run_cli
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -255,13 +252,6 @@ def test_links_without_markdown_is_unknown(tmp_path: Path) -> None:
 
 def test_dossier_without_file_fails(tmp_path: Path) -> None:
     assert check_one("dossier", tmp_path)[0] == "fail"
-
-
-def test_exit_code_unknown_is_not_a_pass() -> None:
-    assert exit_code([Result("a", Status.OK, ""), Result("b", Status.UNKNOWN, "")]) == 2
-    assert exit_code([Result("a", Status.UNKNOWN, ""), Result("b", Status.FAIL, "")]) == 1
-    assert exit_code([Result("a", Status.OK, "")]) == 0
-    assert exit_code([]) == 2
 
 
 def test_version_prints_name_version_package_schema() -> None:

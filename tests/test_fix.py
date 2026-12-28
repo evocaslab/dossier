@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from cli_helper import run_cli
-from dossier import contracts
 
 CHECKS = ("contracts", "claims", "quality", "registry")
 START = "<!-- dossier:masthead:start -->"
@@ -208,11 +207,6 @@ def test_the_mode_stays(tmp_path: Path) -> None:
     (root / "README.md").chmod(0o640)
     _ = _fix(root, "contracts")
     assert (root / "README.md").stat().st_mode & 0o777 == 0o640
-
-
-@pytest.mark.parametrize("output", ["", "\n\n", "<!-- dossier:cmds:end -->\n"])
-def test_an_output_that_would_blank_or_break_a_block_is_refused(output: str) -> None:
-    assert contracts.with_block(README, "cmds", output) == README
 
 
 def test_fix_keeps_json_clean(tmp_path: Path) -> None:

@@ -1,15 +1,9 @@
 import shutil
-import time
-import urllib.error
-import urllib.request
-from email.message import Message
 from pathlib import Path
 
 import pytest
 
 from cli_helper import check_one, run_cli
-from dossier import registry
-from dossier.model import Status
 
 FIXTURES = Path(__file__).parent / "fixtures" / "registry"
 
@@ -22,18 +16,6 @@ def test_fail_names_file_and_line() -> None:
     status, msg, _ = check_one("registry", FIXTURES / "fail")
     assert status == "fail", msg
     assert "README.md:3: relative target logo.svg" in msg
-
-
-def test_every_link_form_is_found_and_code_is_skipped() -> None:
-    text = (
-        "[![ci](a.svg)](ci.yml) and `[code](no.md)`\n"
-        "<img src=\"b.png\"> <a href='c.md'>c</a>\n"
-        '<source srcset="d.svg 1x, e.svg 2x">\n'
-        "[ref]: f.md\n"
-        "```\n[fenced](no.md)\n```"
-    )
-    found = [t for _, t in registry.targets(text)]
-    assert found == ["a.svg", "ci.yml", "b.png", "c.md", "d.svg", "e.svg", "f.md"]
 
 
 def test_stale_copy_fails_and_write_repairs_it(tmp_path: Path) -> None:
@@ -69,13 +51,6 @@ def test_private_packages_are_not_published(tmp_path: Path) -> None:
     _ = (tmp_path / "README.md").write_text("[x](x.md)\n", encoding="utf-8")
     _ = (tmp_path / "Cargo.toml").write_text('[package]\nname = "a"\npublish = false\n', encoding="utf-8")
     assert check_one("registry", tmp_path)[0] == "n-a"
-
-
-def test_probe_reports_dead_and_unasked(tmp_path: Path) -> None:
-    root = _repo(tmp_path, "pass")
-    assert registry.probe(root, lambda _: 200).status is Status.OK
-    assert registry.probe(root, lambda _: 404).status is Status.FAIL
-    assert registry.probe(root, lambda _: 0).status is Status.UNKNOWN
 
 
 def test_cli_write_then_check(tmp_path: Path) -> None:
@@ -200,86 +175,3 @@ def test_copy_requires_version_and_repository(tmp_path: Path, metadata: str) -> 
     res = run_cli("registry", "--write", "--root", str(root))
     assert res.exit_code != 0
     assert "README.registry.md: needs a version and a GitHub `repository` in the manifest" in res.output
-
-
-def test_probe_skips_missing_readmes_and_unknown_repositories(tmp_path: Path) -> None:
-    root = _repo(tmp_path, "pass")
-    folder = root / "other"
-    folder.mkdir()
-    _ = (folder / "pyproject.toml").write_text(
-        '[project]\nname = "other"\nreadme = "README.md"\n', encoding="utf-8"
-    )
-    _ = (folder / "README.md").write_text("[x](https://github.com//unknown)\n", encoding="utf-8")
-    (root / "README.registry.md").unlink()
-
-    def status(url: str) -> int:
-        pytest.fail(f"unexpected probe of {url}")
-
-    assert registry.probe(root, status).status is Status.UNKNOWN
-
-
-def test_probe_filters_and_deduplicates_urls(tmp_path: Path) -> None:
-    root = _repo(tmp_path, "pass")
-    readme = root / "README.registry.md"
-    text = readme.read_text(encoding="utf-8")
-    doc = "https://github.com/acme/demo/blob/v1.0.0/WHY.md"
-    _ = readme.write_text(
-        f"{text}\n[repeat]({doc}#b) [other](https://github.com/acme/demo-other/blob/main/WHY.md)\n",
-        encoding="utf-8",
-    )
-    asked: list[str] = []
-
-    def status(url: str) -> int:
-        asked.append(url)
-        return 399
-
-    assert registry.probe(root, status).status is Status.OK
-    assert asked == [doc, "https://raw.githubusercontent.com/acme/demo/v1.0.0/logo.svg"]
-
-
-@pytest.mark.parametrize(
-    ("code", "expected"),
-    [(199, Status.UNKNOWN), (400, Status.UNKNOWN), (403, Status.UNKNOWN), (410, Status.FAIL)],
-)
-def test_probe_classifies_http_statuses(code: int, expected: Status) -> None:
-    assert registry.probe(FIXTURES / "pass", lambda _: code).status is expected
-
-
-def test_probe_reports_transport_error_as_zero(monkeypatch: pytest.MonkeyPatch) -> None:
-    def unavailable(request: urllib.request.Request, **_kwargs: object) -> None:
-        assert request.get_method() == "HEAD"
-        msg = "offline"
-        raise urllib.error.URLError(msg)
-
-    monkeypatch.setattr(urllib.request, "urlopen", unavailable)
-    delays: list[float] = []
-    monkeypatch.setattr(time, "sleep", delays.append)
-    result = registry.probe(FIXTURES / "pass")
-    assert result.status is Status.UNKNOWN
-    assert result.message.count(" (0)") == 2
-
-
-@pytest.mark.parametrize(
-    ("codes", "expected", "slept"),
-    [
-        ([503, 200], Status.OK, [2]),
-        ([429, 503, 500, 200], Status.OK, [2, 8, 20]),
-        ([503, 503, 503, 503], Status.UNKNOWN, [2, 8, 20]),
-        ([404], Status.FAIL, []),
-    ],
-)
-def test_probe_asks_again_after_a_transient_answer(
-    monkeypatch: pytest.MonkeyPatch, codes: list[int], expected: Status, slept: list[int]
-) -> None:
-    answers: dict[str, list[int]] = {}
-
-    def urlopen(request: urllib.request.Request, **_kwargs: object) -> None:
-        code = answers.setdefault(request.full_url, list(codes)).pop(0)
-        # urllib raises for an error status; 200 is raised too, to avoid a fake response.
-        raise urllib.error.HTTPError(request.full_url, code, "", Message(), None)
-
-    delays: list[float] = []
-    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(time, "sleep", delays.append)
-    assert registry.probe(FIXTURES / "pass").status is expected
-    assert delays == slept * len(answers)

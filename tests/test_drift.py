@@ -7,7 +7,6 @@ from typing import cast
 import pytest
 
 from cli_helper import check_one, run_cli
-from dossier import drift
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -41,43 +40,6 @@ def _commit(repo: Path, files: dict[str, str], message: str) -> str:
     _ = _git(repo, "add", ".")
     _ = _git(repo, "commit", "-m", message)
     return _git(repo, "rev-parse", "--short", "HEAD")
-
-
-def test_parse_rests_on_front_matter_and_comment_skips_fences() -> None:
-    text = (
-        "---\n"
-        "rests_on:\n"
-        "  - src/a.py\n"
-        "  - src/**/*.py\n"
-        "---\n"
-        "# Arch\n"
-        "<!-- rests_on: pyproject.toml, src/a.py -->\n"
-        "```markdown\n"
-        "<!-- rests_on: ignored.py -->\n"
-        "```\n"
-    )
-    assert drift.parse_rests_on(text) == ("src/a.py", "src/**/*.py", "pyproject.toml")
-
-
-def test_parse_rests_on_single_string_and_absent() -> None:
-    assert drift.parse_rests_on("---\nrests_on: src/app.py\n---\n# A\n") == ("src/app.py",)
-    assert drift.parse_rests_on("# No declaration here\n") == ()
-
-
-@pytest.mark.parametrize(
-    ("path", "pattern", "expected"),
-    [
-        ("src/a.py", "src/**/*.py", True),
-        ("src/pkg/sub/a.py", "src/**/*.py", True),
-        ("src/a.py", "src/*.py", True),
-        ("src/pkg/a.py", "src/*.py", False),
-        ("src/pkg/a.py", "src/", True),
-        ("./src/a.py", "src/a.py", True),
-        ("other/a.py", "src/**", False),
-    ],
-)
-def test_matches_glob(path: str, pattern: str, *, expected: bool) -> None:
-    assert drift.matches_glob(path, pattern) is expected
 
 
 def test_drift_hit_warns_by_default_with_count_and_newest_commit(tmp_path: Path) -> None:

@@ -4,8 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_helper import run_cli
-from dossier.checks import CHECKS
+from cli_helper import CHECKS, run_cli
 
 
 def test_a_file_that_is_not_utf8_is_unknown_and_named(tmp_path: Path) -> None:
