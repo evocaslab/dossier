@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use needs_core::py;
 use needs_core::yaml::{Mapping, Value};
 
-use crate::error::{Error, Result};
+use crate::error::{Failure, Result};
 
 /// `path.read_text(encoding="utf-8")`: strict UTF-8, universal newlines.
 ///
@@ -14,11 +14,11 @@ use crate::error::{Error, Result};
 ///
 /// The file cannot be read, or is not UTF-8 (a Python traceback there).
 pub fn read_text(path: &Path) -> Result<String> {
-    let bytes = fs::read(path).map_err(|source| Error::Io {
+    let bytes = fs::read(path).map_err(|source| Failure::Io {
         path: path.to_path_buf(),
         source,
     })?;
-    let text = String::from_utf8(bytes).map_err(|e| Error::Utf8 {
+    let text = String::from_utf8(bytes).map_err(|e| Failure::Utf8 {
         path: path.to_path_buf(),
         offset: e.utf8_error().valid_up_to(),
     })?;
@@ -31,7 +31,7 @@ pub fn read_text(path: &Path) -> Result<String> {
 ///
 /// The file cannot be read.
 pub fn read_lossy(path: &Path) -> Result<String> {
-    let bytes = fs::read(path).map_err(|source| Error::Io {
+    let bytes = fs::read(path).map_err(|source| Failure::Io {
         path: path.to_path_buf(),
         source,
     })?;
@@ -134,16 +134,15 @@ pub fn show(path: &Path) -> String {
 #[must_use]
 pub fn name(path: &Path) -> String {
     path.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_default(|n| n.to_string_lossy().into_owned())
 }
 
 /// The last component without its last suffix (`Path.stem`).
 #[must_use]
 pub fn stem(path: &Path) -> String {
     let file = name(path);
-    match file.rfind('.') {
-        Some(index) if index > 0 => file[..index].to_owned(),
+    match file.rsplit_once('.') {
+        Some((head, _)) if !head.is_empty() => head.to_owned(),
         _ => file,
     }
 }
@@ -152,8 +151,8 @@ pub fn stem(path: &Path) -> String {
 #[must_use]
 pub fn suffix(path: &Path) -> String {
     let file = name(path);
-    match file.rfind('.') {
-        Some(index) if index > 0 && index + 1 < file.len() => file[index..].to_owned(),
+    match file.rsplit_once('.') {
+        Some((head, tail)) if !head.is_empty() && !tail.is_empty() => format!(".{tail}"),
         _ => String::new(),
     }
 }

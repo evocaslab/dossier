@@ -502,7 +502,8 @@ pub fn load(root: &Path) -> Result<Dossier, ConfigError> {
     if !data.get("schema").is_some_and(Value::equals_one) {
         return bad(format!(
             "schema must be {SCHEMA}, got {}",
-            data.get("schema").map_or("None".to_owned(), Value::py_repr)
+            data.get("schema")
+                .map_or_else(|| "None".to_owned(), Value::py_repr)
         ));
     }
     let kind = match data.get("kind") {
@@ -511,7 +512,7 @@ pub fn load(root: &Path) -> Result<Dossier, ConfigError> {
             return bad(format!(
                 "kind must be one of {}, got {}",
                 KINDS.join(", "),
-                other.map_or("None".to_owned(), Value::py_repr)
+                other.map_or_else(|| "None".to_owned(), Value::py_repr)
             ));
         }
     };

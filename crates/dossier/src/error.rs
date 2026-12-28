@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 /// A failure that stops a command (a check never turns it into `fail` or `unknown`: Python crashed there too).
 #[derive(Debug, thiserror::Error)]
-pub enum Error {
+pub enum Failure {
     /// A file could not be read or written.
     #[error("{}: {source}", path.display())]
     Io {
@@ -27,9 +27,9 @@ pub enum Error {
 }
 
 /// The result of an operation that may stop the command.
-pub type Result<T, E = Error> = std::result::Result<T, E>;
+pub type Result<T, E = Failure> = std::result::Result<T, E>;
 
-impl Error {
+impl Failure {
     /// A crash with a message.
     #[must_use]
     pub fn crash(message: impl Into<String>) -> Self {

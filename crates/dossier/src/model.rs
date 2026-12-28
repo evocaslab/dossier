@@ -131,8 +131,8 @@ mod tests {
         let ok = CheckResult::ok("a", "");
         let unknown = CheckResult::unknown("b", "");
         let fail = CheckResult::fail("c", "");
-        assert_eq!(exit_code(&[ok.clone()]), 0);
-        assert_eq!(exit_code(&[ok.clone(), unknown.clone()]), 2);
+        assert_eq!(exit_code(std::slice::from_ref(&ok)), 0);
+        assert_eq!(exit_code(&[ok, unknown.clone()]), 2);
         assert_eq!(exit_code(&[unknown, fail]), 1);
         assert_eq!(exit_code(&[]), 2);
     }

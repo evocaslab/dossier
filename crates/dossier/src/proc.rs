@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use needs_core::py;
 
-use crate::error::{Error, Result};
+use crate::error::{Failure, Result};
 
 /// What a finished command printed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,7 +39,7 @@ pub fn which(name: &str) -> Option<PathBuf> {
 fn drain<R: Read + Send + 'static>(mut stream: R) -> thread::JoinHandle<String> {
     thread::spawn(move || {
         let mut bytes = Vec::new();
-        let _ = stream.read_to_end(&mut bytes);
+        drop(stream.read_to_end(&mut bytes));
         py::universal_newlines(&String::from_utf8_lossy(&bytes))
     })
 }
@@ -57,7 +57,7 @@ pub fn run(exe: &Path, args: &[String], cwd: &Path, timeout: Duration) -> Result
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| Error::crash(format!("cannot run {}: {e}", exe.display())))?;
+        .map_err(|e| Failure::crash(format!("cannot run {}: {e}", exe.display())))?;
     let out = child.stdout.take().map(drain);
     let err = child.stderr.take().map(drain);
     let started = Instant::now();
@@ -65,13 +65,13 @@ pub fn run(exe: &Path, args: &[String], cwd: &Path, timeout: Duration) -> Result
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
             Ok(None) if started.elapsed() >= timeout => {
-                let _ = child.kill();
-                let _ = child.wait();
+                drop(child.kill());
+                drop(child.wait());
                 break None;
             }
             Ok(None) => thread::sleep(Duration::from_millis(5)),
             Err(e) => {
-                return Err(Error::crash(format!(
+                return Err(Failure::crash(format!(
                     "cannot wait for {}: {e}",
                     exe.display()
                 )));

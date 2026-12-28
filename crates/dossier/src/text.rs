@@ -43,10 +43,10 @@ pub fn link_targets(line: &str) -> Vec<String> {
     found.extend(group(&HTML_ATTR, line));
     for srcset in group(&SRCSET, line) {
         for item in srcset.split(',') {
-            if !py::strip(item).is_empty() {
-                if let Some(first) = py::split_words(item).next() {
-                    found.push(first.to_owned());
-                }
+            if !py::strip(item).is_empty()
+                && let Some(first) = py::split_words(item).next()
+            {
+                found.push(first.to_owned());
             }
         }
     }
@@ -233,14 +233,14 @@ pub fn sections(text: &str, level: usize) -> Vec<(String, String)> {
             fenced = !fenced;
         }
         let found = if fenced { None } else { heading(line) };
-        if let Some((depth, title)) = found {
-            if depth <= level {
-                out.push((
-                    if depth == level { title } else { String::new() },
-                    Vec::new(),
-                ));
-                continue;
-            }
+        if let Some((depth, title)) = found
+            && depth <= level
+        {
+            out.push((
+                if depth == level { title } else { String::new() },
+                Vec::new(),
+            ));
+            continue;
         }
         if let Some(last) = out.last_mut() {
             last.1.push(line);

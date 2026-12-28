@@ -3,7 +3,6 @@
 use std::path::Path;
 
 use crate::config::{self, Dossier, INTERNAL_REQUIRED};
-use crate::error::Result;
 use crate::model::CheckResult;
 
 const NAME: &str = "dossier";
@@ -15,18 +14,19 @@ fn internal_problems(doc: &Dossier) -> Vec<String> {
         .filter(|name| doc.part(name).is_some_and(|p| !p.exempt.is_empty()))
         .map(|name| format!("part '{name}' cannot be exempt in the internal profile"))
         .collect();
-    if let Some(agents) = doc.part("agents") {
-        if !agents.present.is_empty() && !agents.present.iter().any(|p| p == "AGENTS.md") {
-            out.push("part 'agents' must list AGENTS.md in the internal profile".to_owned());
-        }
+    if let Some(agents) = doc.part("agents")
+        && !agents.present.is_empty()
+        && !agents.present.iter().any(|p| p == "AGENTS.md")
+    {
+        out.push("part 'agents' must list AGENTS.md in the internal profile".to_owned());
     }
     out
 }
 
-pub(super) fn check(root: &Path) -> Result<CheckResult> {
+pub(super) fn check(root: &Path) -> CheckResult {
     let doc = match config::load(root) {
         Ok(doc) => doc,
-        Err(error) => return Ok(CheckResult::fail(NAME, error.to_string())),
+        Err(error) => return CheckResult::fail(NAME, error.to_string()),
     };
     let mut problems: Vec<String> = doc
         .required()
@@ -46,7 +46,7 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
         );
     }
     if !problems.is_empty() {
-        return Ok(CheckResult::fail(NAME, problems.join("; ")));
+        return CheckResult::fail(NAME, problems.join("; "));
     }
     let exempt = doc.parts.iter().filter(|p| !p.exempt.is_empty()).count();
     let profile = if doc.internal() {
@@ -54,12 +54,12 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
     } else {
         ""
     };
-    Ok(CheckResult::ok(
+    CheckResult::ok(
         NAME,
         format!(
             "kind {}{profile}: {} part(s) present, {exempt} exempt",
             doc.kind,
             doc.parts.len() - exempt
         ),
-    ))
+    )
 }

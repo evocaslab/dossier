@@ -3,7 +3,6 @@
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
-use crate::error::Result;
 use crate::model::CheckResult;
 use crate::{config, pyfs, text};
 
@@ -66,13 +65,13 @@ fn is_reached(root: &Path, rel: &str, reached: &HashSet<PathBuf>) -> bool {
     reached.contains(&path) || (path.is_dir() && reached.iter().any(|r| r.starts_with(&path)))
 }
 
-pub(super) fn check(root: &Path) -> Result<CheckResult> {
+pub(super) fn check(root: &Path) -> CheckResult {
     if !root.join("README.md").is_file() {
-        return Ok(CheckResult::unknown(NAME, "no README.md to start from"));
+        return CheckResult::unknown(NAME, "no README.md to start from");
     }
     let doc = match config::load(root) {
         Ok(doc) => doc,
-        Err(error) => return Ok(CheckResult::unknown(NAME, error.to_string())),
+        Err(error) => return CheckResult::unknown(NAME, error.to_string()),
     };
     let reached = reached(root);
     let paths: BTreeSet<&String> = doc.parts.iter().flat_map(|p| &p.present).collect();
@@ -89,7 +88,7 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
         .copied()
         .filter(|p| !is_reached(root, p, &reached))
         .collect();
-    Ok(if !missing.is_empty() {
+    if !missing.is_empty() {
         CheckResult::fail(
             NAME,
             format!(
@@ -111,5 +110,5 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
                 checked.len()
             ),
         )
-    })
+    }
 }

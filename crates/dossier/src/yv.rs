@@ -2,7 +2,7 @@
 
 use needs_core::yaml::{Mapping, Value};
 
-use crate::error::{Error, Result};
+use crate::error::{Failure, Result};
 
 /// The key-value pairs of a mapping, in order.
 #[must_use]
@@ -45,8 +45,7 @@ pub fn py_str_or(value: Option<&Value>, default: &str) -> String {
 pub fn dicts(value: Option<&Value>) -> Vec<&Mapping> {
     value
         .and_then(Value::as_seq)
-        .map(|items| items.iter().filter_map(Value::as_map).collect())
-        .unwrap_or_default()
+        .map_or_default(|items| items.iter().filter_map(Value::as_map).collect())
 }
 
 /// What `for x in value` yields.
@@ -59,7 +58,7 @@ pub fn iterate(value: &Value) -> Result<Vec<Value>> {
         Value::Seq(items) => Ok(items.clone()),
         Value::Str(text) => Ok(text.chars().map(|c| Value::Str(c.to_string())).collect()),
         Value::Map(map) => Ok(map.keys().cloned().collect()),
-        other => Err(Error::crash(format!(
+        other => Err(Failure::crash(format!(
             "TypeError: {} is not iterable",
             other.py_repr()
         ))),

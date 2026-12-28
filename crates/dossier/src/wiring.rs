@@ -101,7 +101,7 @@ pub fn shlex_split(text: &str) -> Option<Vec<String>> {
     let chars: Vec<char> = text.chars().collect();
     let mut at = 0;
     let mut out = Vec::new();
-    while let Some(word) = read_token(&chars, &mut at)? {
+    while let Some(word) = read_token(&chars, &mut at).ok()? {
         out.push(word);
     }
     Some(out)
@@ -119,8 +119,11 @@ const fn is_shell_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\r' | '\n')
 }
 
-/// One token of the POSIX lexer: `Some(None)` at the end, `None` on an error.
-fn read_token(chars: &[char], at: &mut usize) -> Option<Option<String>> {
+/// A quote or an escape that the text never closes.
+struct Unterminated;
+
+/// One token of the POSIX lexer, `None` at the end of the text.
+fn read_token(chars: &[char], at: &mut usize) -> Result<Option<String>, Unterminated> {
     let mut state = State::Space;
     let mut token = String::new();
     let mut quoted = false;
@@ -132,7 +135,7 @@ fn read_token(chars: &[char], at: &mut usize) -> Option<Option<String>> {
         }
         match state {
             State::Space => match next {
-                None => return Some(None),
+                None => return Ok(None),
                 Some(c) if is_shell_space(c) => {
                     if !token.is_empty() || quoted {
                         break;
@@ -152,7 +155,7 @@ fn read_token(chars: &[char], at: &mut usize) -> Option<Option<String>> {
             State::Quote(q) => {
                 quoted = true;
                 match next {
-                    None => return None,
+                    None => return Err(Unterminated),
                     Some(c) if c == q => state = State::Word,
                     Some('\\') if q == '"' => {
                         escaped_from = Some(q);
@@ -162,11 +165,14 @@ fn read_token(chars: &[char], at: &mut usize) -> Option<Option<String>> {
                 }
             }
             State::Escape => {
-                let c = next?;
-                if let Some(q) = escaped_from {
-                    if c != q && c != '\\' {
-                        token.push('\\');
-                    }
+                let Some(c) = next else {
+                    return Err(Unterminated);
+                };
+                if let Some(q) = escaped_from
+                    && c != q
+                    && c != '\\'
+                {
+                    token.push('\\');
                 }
                 token.push(c);
                 state = escaped_from.map_or(State::Word, State::Quote);
@@ -196,9 +202,9 @@ fn read_token(chars: &[char], at: &mut usize) -> Option<Option<String>> {
         }
     }
     if token.is_empty() && !quoted {
-        Some(None)
+        Ok(None)
     } else {
-        Some(Some(token))
+        Ok(Some(token))
     }
 }
 
@@ -252,21 +258,20 @@ fn command(all: &[String]) -> Vec<String> {
     }
     let rest = &all[start..];
     let head: Vec<&str> = rest.iter().take(2).map(String::as_str).collect();
-    if head == ["cargo", "run"] {
-        if let Some(cut) = rest.iter().position(|w| w == "--") {
-            let package = (2..cut.saturating_sub(1))
-                .find(|&n| rest[n] == "-p" || rest[n] == "--package")
-                .map(|n| rest[n + 1].as_str())
-                .unwrap_or_default();
-            let mut out = vec![
-                package
-                    .strip_prefix(&format!("{OWNER}-"))
-                    .unwrap_or(package)
-                    .to_owned(),
-            ];
-            out.extend(rest[cut + 1..].iter().cloned());
-            return out;
-        }
+    if head == ["cargo", "run"]
+        && let Some(cut) = rest.iter().position(|w| w == "--")
+    {
+        let package = (2..cut.saturating_sub(1))
+            .find(|&n| rest[n] == "-p" || rest[n] == "--package")
+            .map_or_default(|n| rest[n + 1].as_str());
+        let mut out = vec![
+            package
+                .strip_prefix(&format!("{OWNER}-"))
+                .unwrap_or(package)
+                .to_owned(),
+        ];
+        out.extend(rest[cut + 1..].iter().cloned());
+        return out;
     }
     let mut j = if head == ["uv", "run"] || head == ["pipx", "run"] {
         2
@@ -363,7 +368,7 @@ fn recipes(root: &Path) -> Result<BTreeMap<String, Vec<String>>> {
                 if let Some(entry) = current.as_ref().and_then(|name| out.get_mut(name)) {
                     match entry.last_mut() {
                         Some(last) if last.ends_with('\\') => {
-                            let kept = last[..last.len() - 1].to_owned();
+                            let kept = last.strip_suffix('\\').unwrap_or_default().to_owned();
                             *last = format!("{kept} {}", py::strip(line));
                         }
                         _ => entry.push(py::strip(line).to_owned()),
@@ -509,11 +514,11 @@ fn truthy(value: Option<&Value>) -> bool {
 }
 
 /// The steps of the workflows that run on their own.
-fn steps(root: &Path) -> Result<Vec<Item>> {
+fn steps(root: &Path) -> Vec<Item> {
     let mut out = Vec::new();
     let folder = root.join(".github").join("workflows");
     if !folder.is_dir() {
-        return Ok(out);
+        return out;
     }
     let mut files = pyfs::glob_suffix(&folder, ".yml");
     files.extend(pyfs::glob_suffix(&folder, ".yaml"));
@@ -547,10 +552,10 @@ fn steps(root: &Path) -> Result<Vec<Item>> {
                 let updates = yv::map(step.get("with")).is_some_and(|options| {
                     yv::text(options.get("mode")) == Some("masthead-update")
                 });
-                if let Some(tool) = uses.strip_prefix(&format!("{OWNER}/")) {
-                    if !updates {
-                        out.push(Item::Tool(tool.to_owned()));
-                    }
+                if let Some(tool) = uses.strip_prefix(&format!("{OWNER}/"))
+                    && !updates
+                {
+                    out.push(Item::Tool(tool.to_owned()));
                 }
                 for line in lines(&yv::py_str_or(step.get("run"), "")) {
                     out.push(Item::Run(line));
@@ -558,7 +563,7 @@ fn steps(root: &Path) -> Result<Vec<Item>> {
             }
         }
     }
-    Ok(out)
+    out
 }
 
 /// The tools of [`TOOLS`] that a hook or a workflow of the repo really runs as a check.
@@ -569,7 +574,7 @@ fn steps(root: &Path) -> Result<Vec<Item>> {
 pub fn wired(root: &Path) -> Result<BTreeSet<String>> {
     let mut found = BTreeSet::new();
     let mut pending = hooks(root)?;
-    pending.extend(steps(root)?);
+    pending.extend(steps(root));
     let all = recipes(root)?;
     let mut seen = BTreeSet::new();
     while let Some(item) = pending.pop() {
@@ -584,10 +589,10 @@ pub fn wired(root: &Path) -> Result<BTreeSet<String>> {
             let head = cmd[0].rsplit('/').next().unwrap_or_default().to_owned();
             if head == "just" {
                 for name in &cmd[1..] {
-                    if let Some(body) = all.get(name) {
-                        if seen.insert(name.clone()) {
-                            pending.extend(body.iter().cloned().map(Item::Run));
-                        }
+                    if let Some(body) = all.get(name)
+                        && seen.insert(name.clone())
+                    {
+                        pending.extend(body.iter().cloned().map(Item::Run));
                     }
                 }
             } else if cmd.len() > 1
@@ -648,6 +653,6 @@ mod tests {
     fn swallowed_failures_do_not_count() {
         let found = commands("dossier check || true");
         assert_eq!(found, vec![vec!["true".to_owned()]]);
-        assert!(commands("-dossier check").is_empty());
+        assert_eq!(commands("-dossier check"), Vec::<Vec<String>>::new());
     }
 }

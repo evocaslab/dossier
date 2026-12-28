@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 use needs_core::py;
 
-use crate::checks::{self, CHECKS, Check};
+use crate::checks::{self, CHECKS};
 use crate::model::{CheckResult, Status, exit_code};
 use crate::{NAME, PACKAGE, VERSION, config, pyfs, yv};
 
@@ -60,7 +60,6 @@ struct CheckArgs {
 }
 
 /// Run the program.
-#[must_use]
 pub fn run() -> ExitCode {
     let cli = Cli::parse();
     let done = if cli.version {
@@ -113,13 +112,10 @@ fn check(args: &CheckArgs) -> io::Result<u8> {
     }
     let root = pyfs::resolve(&args.root);
     let skipped = |name: &str| args.skip.iter().any(|s| s == name);
-    let selected: Vec<(&str, Option<Check>)> = CHECKS
+    let results: Vec<CheckResult> = CHECKS
         .into_iter()
         .filter(|(name, _)| args.name.as_deref().is_none_or(|one| one == *name))
         .filter(|(name, _)| !skipped(name))
-        .collect();
-    let results: Vec<CheckResult> = selected
-        .into_iter()
         .map(|(name, check)| checks::run(name, check, &root))
         .collect();
     let code = u8::try_from(exit_code(&results)).unwrap_or(1);
