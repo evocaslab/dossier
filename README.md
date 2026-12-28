@@ -45,7 +45,7 @@ Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGEL
 <!-- dossier:readme-install:start -->
 
 ```bash
-uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.8.1"
+uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.8.2"
 ```
 
 <!-- dossier:readme-install:end -->
@@ -53,7 +53,7 @@ uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0
 ## Use
 
 ```bash
-uvx --from git+https://github.com/evocaslab/dossier@v0.8.1 dossier check   # from any repo
+uvx --from git+https://github.com/evocaslab/dossier@v0.8.2 dossier check   # from any repo
 uvx --from . dossier check            # in a clone: all checks, one line each: ok / fail / unknown
 uvx --from . dossier check links --json
 uvx --from . dossier check --format check-result
@@ -103,7 +103,7 @@ As a prek or pre-commit hook:
 
 ```yaml
 - repo: https://github.com/evocaslab/dossier
-  rev: v0.8.1
+  rev: v0.8.2
   hooks: [{id: dossier}]
 ```
 

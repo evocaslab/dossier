@@ -86,7 +86,7 @@ readme:
 
 | Block | Source |
 | --- | --- |
-| `badges` | `ci.yml` (else `check.yml`), the latest release, the license, `requires-python` or `rust-version`, `docs_url`, an OpenSSF Scorecard workflow |
+| `badges` | `ci.yml` (else `check.yml`), the latest tag (once `CHANGELOG.md` names a version), the license, `requires-python` or `rust-version`, `docs_url`, an OpenSSF Scorecard workflow |
 | `install` | the name in the root `pyproject.toml`, `Cargo.toml` or `package.json` (a Cargo workspace: the member named after the repo, else the only publishable one), `kind`, and the declared version as tag `vX.Y.Z` (`0.0.0...`: the latest release tag) |
 | `commands` | recipes with a doc comment, from `just --dump` (no recipe runs) |
 | `docs` | the pages that exist: architecture, user stories, decisions, changelog, contributing, security |

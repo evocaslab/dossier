@@ -115,6 +115,28 @@ def test_a_dual_license_badge_names_both(tmp_path: Path, expression: str, image:
     assert image in _written(tmp_path)
 
 
+@pytest.mark.parametrize(("heading", "shown"), [("## [1.2.3] - 2026-01-01", True), ("## Unreleased", False)])
+def test_the_release_badge_waits_for_a_version_in_the_changelog(
+    tmp_path: Path, heading: str, *, shown: bool
+) -> None:
+    _repo(tmp_path, "badges")
+    _put(tmp_path, "CHANGELOG.md", f"# C\n\n{heading}\n")
+    assert ("img.shields.io/github/v/tag/acme/tool" in _written(tmp_path)) is shown
+
+
+def test_the_license_badge_links_the_file_that_exists(tmp_path: Path) -> None:
+    _repo(tmp_path, "badges")
+    _put(tmp_path, "LICENSE.txt", "ISC\n")
+    assert "blob/HEAD/LICENSE.txt)" in _written(tmp_path)
+
+
+def test_cargo_install_is_locked_with_a_lock_file(tmp_path: Path) -> None:
+    _repo(tmp_path, "install")
+    _put(tmp_path, "Cargo.toml", '[package]\nname = "tool"\nversion = "1.2.3"\n')
+    _put(tmp_path, "Cargo.lock", "")
+    assert "cargo install --locked --git" in _written(tmp_path)
+
+
 def test_the_ci_badge_follows_check_yml_too(tmp_path: Path) -> None:
     _repo(tmp_path, "badges")
     _put(tmp_path, ".github/workflows/check.yml", "on: push\n")
