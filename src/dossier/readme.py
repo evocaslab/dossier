@@ -6,6 +6,7 @@ repo, versions come from the manifest or the release tag, and `commands` asks `j
 (`just --dump` runs no recipe).
 """
 
+import re
 import subprocess
 import tomllib
 from collections.abc import Callable
@@ -13,11 +14,12 @@ from pathlib import Path
 
 from dossier import config, contracts, features
 from dossier.model import Result, as_list, as_map, dig, parse_json
-from dossier.util import fail, not_applicable, ok, unknown, which
+from dossier.util import fail, license_file, not_applicable, ok, unknown, which
 
 NAME = "readme-current"
 README = "README.md"
 TIMEOUT_S = 60
+RELEASED = re.compile(r"(?m)^## \[?v?\d+\.\d+\.\d+")
 DOCS = (
     ("ARCHITECTURE.md", "Architecture"),
     ("docs/user-stories.md", "User stories"),
@@ -77,7 +79,11 @@ def _badges(root: Path, _doc: config.Dossier, cfg: config.Readme) -> str:
             out.append(f"[![CI]({ci}/badge.svg)]({ci})")
             break
     shields = "https://img.shields.io"
-    out.append(f"[![Release]({shields}/github/v/release/{cfg.repo})]({base}/releases/latest)")
+    # A tag badge: not every tagged repo has a GitHub release. None before the changelog names a version.
+    # From a tracked file, not `git tag`: a shallow CI clone has no tags and must render the same.
+    changelog = root / "CHANGELOG.md"
+    if changelog.is_file() and RELEASED.search(changelog.read_text(encoding="utf-8", errors="replace")):
+        out.append(f"[![Release]({shields}/github/v/tag/{cfg.repo}?sort=semver&label=release)]({base}/tags)")
     expression = _license_expression(root)
     if expression is None:
         image = f"{shields}/github/license/{cfg.repo}"
@@ -85,7 +91,7 @@ def _badges(root: Path, _doc: config.Dossier, cfg: config.Readme) -> str:
         # a static badge reads `-` and `_` as separators, so both are doubled
         label = expression.replace("-", "--").replace("_", "__").replace(" ", "%20")
         image = f"{shields}/badge/license-{label}-blue"
-    out.append(f"[![License]({image})]({base}/blob/HEAD/LICENSE)")
+    out.append(f"[![License]({image})]({base}/blob/HEAD/{license_file(root)})")
     python = dig(_manifest(root / "pyproject.toml"), "project", "requires-python")
     if isinstance(python, str):
         label = python.replace(">=", "").strip() + ("+" if python.startswith(">=") else "")
@@ -160,7 +166,8 @@ def _install(root: Path, doc: config.Dossier, cfg: config.Readme) -> str:
         return f'```bash\n{verb} "{python} @ git+{url}@{tag}"\n```'
     if isinstance(rust, str):
         if doc.kind == "cli":
-            return f"```bash\ncargo install --git {url} --tag {tag} {rust}\n```"
+            locked = " --locked" if (root / "Cargo.lock").is_file() else ""
+            return f"```bash\ncargo install{locked} --git {url} --tag {tag} {rust}\n```"
         # the dependency key stays the short name when the package carries the owner's prefix
         key = rust.removeprefix(f"{cfg.repo.split('/')[0]}-")
         rename = f'package = "{rust}", ' if key != rust else ""

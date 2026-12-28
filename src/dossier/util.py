@@ -31,6 +31,12 @@ def link_targets(line: str) -> list[str]:
     return found
 
 
+def license_file(root: Path) -> str:
+    """Name the license file a badge links to: the first that exists, else `LICENSE`."""
+    names = ("LICENSE", "LICENSE.md", "LICENSE.txt")
+    return next((name for name in names if (root / name).is_file()), "LICENSE")
+
+
 def which(root: Path, command: str) -> str | None:
     """`shutil.which` for a command run in `root`: one with a folder in it is looked up there."""
     return shutil.which(str(root.resolve() / command) if "/" in command else command)

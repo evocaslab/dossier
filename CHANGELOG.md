@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## 0.8.2 - 2026-12-28
+
+- The README `badges` block shows a release badge of the latest tag, not of the latest GitHub release, and only once
+  `CHANGELOG.md` names a version.
+- Fixed: the license badge links the license file that exists (`LICENSE.md` or `LICENSE.txt` too), in the README
+  blocks and the masthead.
+- The `install` block of a Cargo command-line tool says `--locked` when the repo has a `Cargo.lock`.
+
 ## 0.8.1 - 2026-12-28
 
 - Fixed: the README `badges` license badge of a dual-licensed package names the manifest's licenses; GitHub's badge
