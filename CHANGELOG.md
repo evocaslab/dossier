@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## 0.8.1 - 2026-12-28
+
+- Fixed: the README `badges` license badge of a dual-licensed package names the manifest's licenses; GitHub's badge
+  showed "not identifiable by github".
+
 ## 0.8.0 - 2026-12-28
 
 - The README `install` block works for a Cargo workspace (the member named after the repo, else the only publishable

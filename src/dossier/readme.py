@@ -46,6 +46,28 @@ def _manifest(path: Path) -> dict[str, object]:
         raise CannotTellError(msg) from exc
 
 
+def _license_expression(root: Path) -> str | None:
+    """Return the SPDX expression of the manifests when it joins licenses, which GitHub cannot name."""
+    package_json = root / "package.json"
+    node = None
+    if package_json.is_file():
+        try:
+            node = dig(parse_json(package_json.read_text(encoding="utf-8")), "license")
+        except (OSError, ValueError) as exc:
+            msg = f"cannot read package.json: {exc}"
+            raise CannotTellError(msg) from exc
+    cargo = _manifest(root / "Cargo.toml")
+    for found in (
+        dig(_manifest(root / "pyproject.toml"), "project", "license"),
+        dig(cargo, "package", "license"),
+        dig(cargo, "workspace", "package", "license"),
+        node,
+    ):
+        if isinstance(found, str):
+            return found if " OR " in found or " AND " in found else None
+    return None
+
+
 def _badges(root: Path, _doc: config.Dossier, cfg: config.Readme) -> str:
     base = f"https://github.com/{cfg.repo}"
     out: list[str] = []
@@ -56,7 +78,14 @@ def _badges(root: Path, _doc: config.Dossier, cfg: config.Readme) -> str:
             break
     shields = "https://img.shields.io"
     out.append(f"[![Release]({shields}/github/v/release/{cfg.repo})]({base}/releases/latest)")
-    out.append(f"[![License]({shields}/github/license/{cfg.repo})]({base}/blob/HEAD/LICENSE)")
+    expression = _license_expression(root)
+    if expression is None:
+        image = f"{shields}/github/license/{cfg.repo}"
+    else:
+        # a static badge reads `-` and `_` as separators, so both are doubled
+        label = expression.replace("-", "--").replace("_", "__").replace(" ", "%20")
+        image = f"{shields}/badge/license-{label}-blue"
+    out.append(f"[![License]({image})]({base}/blob/HEAD/LICENSE)")
     python = dig(_manifest(root / "pyproject.toml"), "project", "requires-python")
     if isinstance(python, str):
         label = python.replace(">=", "").strip() + ("+" if python.startswith(">=") else "")
