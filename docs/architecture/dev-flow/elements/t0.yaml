@@ -6,3 +6,4 @@ tech: "prek"
 sources:
   - {kind: file, ref: .pre-commit-config.yaml}
 # The `dev-flow` hook runs `tierline check` on the flow's wiring.
+# The Python hooks sync the dev group only, so a commit never builds the package.
