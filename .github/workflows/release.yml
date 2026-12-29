@@ -1,7 +1,8 @@
 # One tag vX.Y.Z publishes the package (PyPI wheels + sdist), the prek hook rev and the Action
 # together (HQ practice tool-pins-and-toolsets.md, rule 4). The PyPI job runs only when the repo variable
-# PUBLISH_PYPI is "true" (trusted publishing must be set up on PyPI first). Run by hand (workflow_dispatch) it
-# only builds every wheel and the sdist: nothing is published.
+# PUBLISH_PYPI is "true" (trusted publishing must be set up on PyPI first). The crates job publishes the crate
+# to crates.io by trusted publishing (environment crates-io) and skips a version already there. Run by hand
+# (workflow_dispatch) it only builds every wheel and the sdist: nothing is published.
 name: release
 on:
   push:
@@ -34,18 +35,25 @@ jobs:
             manylinux: "2_28"
             sdist: false
             test: false
+          # The macOS wheels are cross-built on Linux with Zig: hosted macOS runners are often late or never assigned.
+          # No linked crate needs the Apple SDK (only libSystem and libiconv, which Zig ships); one that does would
+          # fail at the link step. `min` is rustc's own default for the target, which fixes the wheel's platform tag.
           - name: macos-x86_64
-            os: macos-latest
+            os: ubuntu-latest
             target: x86_64-apple-darwin
             manylinux: ""
             sdist: false
             test: false
+            zig: true
+            min: "10.12"
           - name: macos-arm64
-            os: macos-latest
+            os: ubuntu-latest
             target: aarch64-apple-darwin
             manylinux: ""
             sdist: false
             test: false
+            zig: true
+            min: "11.0"
           - name: windows-x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
@@ -79,7 +87,24 @@ jobs:
           ./target/debug/dossier check
           # the links name the release tag, so they answer only once it is pushed
           if [ "$GITHUB_REF_TYPE" = tag ]; then ./target/debug/dossier registry --live; fi
+      - name: Cross-build the macOS wheel with Zig
+        if: matrix.zig
+        env:
+          TARGET: ${{ matrix.target }}
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.min }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install --require-hashes --only-binary=:all: -r .github/zigbuild/requirements.txt
+          export PATH="$RUNNER_TEMP/zigbuild/bin:$PATH"
+          rustup target add "$TARGET"
+          maturin build --release --locked --zig --target "$TARGET" --out dist
+          # An arm64 Mac kills a binary with no code signature, and nothing here can run it: require the load command.
+          if [[ "$TARGET" == aarch64-* ]]; then
+            objdump=$(compgen -c llvm-objdump | sort -V | tail -n 1)
+            "$objdump" --macho --private-headers "target/$TARGET/release/dossier" | grep LC_CODE_SIGNATURE
+          fi
       - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        if: ${{ !matrix.zig }}
         with:
           command: build
           args: --release --out dist --locked --target ${{ matrix.target }} ${{ matrix.sdist && '--sdist' || '' }}
@@ -134,3 +159,37 @@ jobs:
           merge-multiple: true
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+  crates:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write # OIDC token for crates.io trusted publishing; no stored token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is this version already on crates.io
+        id: crate
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if curl -fsS -o /dev/null -A "${GITHUB_REPOSITORY} release workflow" \
+            "https://crates.io/api/v1/crates/evocaslab-dossier/${TAG#v}"; then
+            echo "evocaslab-dossier ${TAG#v} is already on crates.io: skipped"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: rustup toolchain install
+        if: steps.crate.outputs.publish == 'true'
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        if: steps.crate.outputs.publish == 'true'
+        id: auth
+      - name: Publish the crate
+        if: steps.crate.outputs.publish == 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked --no-verify -p evocaslab-dossier
