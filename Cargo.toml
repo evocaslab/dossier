@@ -24,7 +24,7 @@ clap = { version = "4.6.7", features = ["derive"] }
 # Windows paths without the `\\?\` prefix when the root is canonicalized (Python's Path.resolve prints none).
 dunce = "1.0.5"
 # Look-behind and back-references of the Python patterns (`LINK`, the registry target pattern).
-fancy-regex = "0.21.0"
+fancy-regex = "0.22.0"
 regex = "1.13.1"
 # JUnit XML reports (`dossier check stories --results`).
 roxmltree = "0.21.3"
