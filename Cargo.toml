@@ -18,7 +18,7 @@ categories = ["command-line-utilities", "development-tools"]
 
 [workspace.dependencies]
 # PyYAML-compatible loading (`yaml`) and Python's text rules (`py`), shared with `needs`: the output must be byte-equal.
-needs_core = { package = "evocaslab-needs-core", version = "0.1.2" }
+needs_core = { package = "evocaslab-needs-core", version = "0.2.0" }
 # The command line (derive API), the same version HQ pins.
 clap = { version = "4.6.7", features = ["derive"] }
 # Windows paths without the `\\?\` prefix when the root is canonicalized (Python's Path.resolve prints none).

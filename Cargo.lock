@@ -300,9 +300,9 @@ dependencies = [
 
 [[package]]
 name = "evocaslab-needs-core"
-version = "0.1.2"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2eb25879611212a3c8b48d7ff2771ad4da690dfb2870debc4d4025c251cbc29"
+checksum = "a64709b670d9489a2c4fb3a295d362a16d346201771343268ad2fb4df5df0baa"
 dependencies = [
  "regex",
  "saphyr-parser",
