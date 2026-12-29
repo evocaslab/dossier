@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
-## Unreleased
+## 0.10.0 - 2026-12-29
 
 - **Release:** the macOS wheels are cross-built on Linux with Zig; the release needs no macOS runner.
 - **Release:** a version tag now publishes the crate `evocaslab-dossier` to crates.io from `release.yml` (trusted

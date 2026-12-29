@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["evocaslab-dossier==0.9.0"]
+# dependencies = ["evocaslab-dossier==0.10.0"]
 # ///
 """The dossier CLI as one self-contained file: copy it anywhere, run `uv run --script dossier.py check`.
 

@@ -45,7 +45,7 @@ Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGEL
 <!-- dossier:readme-install:start -->
 
 ```bash
-uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.9.0"
+uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.10.0"
 ```
 
 <!-- dossier:readme-install:end -->
@@ -64,7 +64,7 @@ uv tool install evocaslab-dossier
 ## Use
 
 ```bash
-uvx --from git+https://github.com/evocaslab/dossier@v0.9.0 dossier check   # from any repo
+uvx --from git+https://github.com/evocaslab/dossier@v0.10.0 dossier check   # from any repo
 uvx --from . dossier check            # in a clone: all checks, one line each: ok / fail / unknown
 uvx --from . dossier check links --json
 uvx --from . dossier check --format check-result
@@ -116,7 +116,7 @@ As a prek or pre-commit hook:
 
 ```yaml
 - repo: https://github.com/evocaslab/dossier
-  rev: v0.9.0
+  rev: v0.10.0
   hooks: [{id: dossier}]
 ```
 
@@ -127,7 +127,7 @@ shows in every output format. If your `generated:` commands need the project too
 As a GitHub Action (pin the tag's commit SHA; the comment names the tag; an unreleased ref on `main` runs the last released version):
 
 ```yaml
-- uses: evocaslab/dossier@<40-char sha> # v0.9.0
+- uses: evocaslab/dossier@<40-char sha> # v0.10.0
   with:
     mode: check # check | masthead-check | masthead-update
     check: "" # one check, or empty for all (mode check)
