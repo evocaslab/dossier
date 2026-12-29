@@ -4,6 +4,7 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **Release:** the macOS wheels are cross-built on Linux with Zig; the release needs no macOS runner.
 - **Release:** a version tag now publishes the crate `evocaslab-dossier` to crates.io from `release.yml` (trusted
   publishing, no stored token); a version already there is skipped.
 - **`dossier check stories --results FILE`:** reads one or more JUnit XML reports (pytest, `cargo nextest`, vitest) and
