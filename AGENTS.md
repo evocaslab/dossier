@@ -26,7 +26,7 @@ Ruff selects `ALL`; fix findings instead of adding ignores. The repo checks itse
 - Every release: bump `version` in `pyproject.toml` and `Cargo.toml` (then `cargo update --workspace`), add the `## X.Y.Z - date` heading in `CHANGELOG.md`, move the pin
   in `standalone/dossier.py` and the two hand-written `vX.Y.Z` lines of `README.md`, run `uv lock`,
   `dossier readme --write` and `dossier registry --write`, land, then `just release X.Y.Z` on `main`.
-- Work in a worktree under `.worktrees/`; the backlog for this repo lives in the maintainer's HQ repo.
+- Work in a worktree under `.claude/worktrees/`; the backlog for this repo lives in the maintainer's HQ repo.
 
 ## Dev flow
 
