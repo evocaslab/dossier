@@ -171,7 +171,7 @@ see [TRADEMARKS.md](https://github.com/evocaslab/dossier/blob/v0.9.0/TRADEMARKS.
 ## Needs
 
 What this repo needs, by context, is declared in [needs.yaml](https://github.com/evocaslab/dossier/blob/v0.9.0/needs.yaml).
-`uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
+`uvx --from evocaslab-needs==0.2.0 needs check --context develop` checks a machine; the table below is generated.
 
 <!-- needs:begin -->
 | Need | Contexts | Level | Why |

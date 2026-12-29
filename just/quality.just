@@ -29,11 +29,11 @@ q-dossier:
     cargo build --locked --quiet
     ./target/debug/dossier check
 
-# needs.yaml is valid and the README needs table is current (evocaslab-needs==0.1.2).
+# needs.yaml is valid and the README needs table is current (evocaslab-needs==0.2.0).
 [group('quality')]
 q-needs:
-    uvx --from evocaslab-needs==0.1.2 needs lint
-    uvx --from evocaslab-needs==0.1.2 needs render --check
+    uvx --from evocaslab-needs==0.2.0 needs lint
+    uvx --from evocaslab-needs==0.2.0 needs render --check
 
 # Ommascan public-preset scan; needs `ommascan` on PATH and OMMASCAN_RULES (fix findings or record them)
 [group('quality')]
