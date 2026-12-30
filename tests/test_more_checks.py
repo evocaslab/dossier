@@ -101,6 +101,11 @@ def test_stories_plain_fn_in_src_is_not_a_test(tmp_path: Path) -> None:
     assert "test helper not found" in msg
 
 
+def test_stories_test_in_tests_rs_counts(tmp_path: Path) -> None:
+    root = _stories_repo(tmp_path, "from_tests_rs", {"src/tests.rs": "#[test]\nfn from_tests_rs() {}\n"})
+    assert check_one("stories", root)[0] == "ok"
+
+
 @pytest.mark.parametrize(
     "head", ["test_01_installs() {", "function test_01_installs {", "function test_01_installs() {"]
 )
