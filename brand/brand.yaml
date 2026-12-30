@@ -3,6 +3,7 @@
 # Masters hold light colours only; `brandforge build` writes the dark, mono, favicon and PNG files into generated/.
 # The name lives in brand.config.json; texts below repeat it only where a sentence needs it.
 schema: 1
+profile: cli
 
 languages:
   - {code: uk, label: Укр, name: Українська}

@@ -1,7 +1,8 @@
 id: t2
 kind: container
-name: "T2 landing: PR check, required check gate (just q-check)"
+name: "T2 landing: PR check, required check gate (just q-check); job action runs the action from this checkout; job quickstart runs the README quick start"
 parent: dossier
 tech: "GitHub Actions"
 sources:
   - {kind: file, ref: .github/workflows/ci.yml}
+description: "On a pull request autofix.yml commits what the fixer hooks, lint fixes and regeneration change, runs the gate on that commit and reports it as the required check. autofix.yml never commits a change under .github/, whatever the file name."

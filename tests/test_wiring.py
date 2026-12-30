@@ -2,8 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from dossier import masthead, wiring
-from dossier.model import Status
+from cli_helper import check_one, run_cli
+
+START = "<!-- dossier:masthead:start -->"
+END = "<!-- dossier:masthead:end -->"
 
 HOOK = """repos:
 - repo: https://github.com/evocaslab/dossier
@@ -21,7 +23,7 @@ def _files(root: Path, files: dict[str, str]) -> Path:
     for name, text in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        _ = path.write_text(text, encoding="utf-8")
     return root
 
 
@@ -29,9 +31,24 @@ def _workflow(run: str, on: str = "[push]", extra: str = "") -> str:
     return f"on: {on}\njobs:\n  a:\n    steps:\n    - run: {run}\n{extra}"
 
 
+def _is_wired(root: Path, tool: str) -> bool:
+    _ = _files(
+        root,
+        {
+            "dossier.yaml": (
+                f"schema: 1\nkind: cli\nparts: {{}}\nmasthead:\n  logo: x.svg\n  uses: [{tool}]\n"
+            ),
+            "README.md": f"# x\n\n{START}\n{END}\n",
+        },
+    )
+    return run_cli("masthead", "--write", "--root", str(root)).exit_code == 0
+
+
 def test_published_and_local_hooks_are_wiring(tmp_path: Path) -> None:
     root = _files(tmp_path, {".pre-commit-config.yaml": HOOK})
-    assert wiring.wired(root) == {"dossier", "tierline"}
+    assert _is_wired(root, "dossier")
+    assert _is_wired(root, "tierline")
+    assert not _is_wired(root, "ommascore")
 
 
 @pytest.mark.parametrize(
@@ -45,7 +62,8 @@ def test_published_and_local_hooks_are_wiring(tmp_path: Path) -> None:
 )
 def test_workflow_commands_are_wiring(tmp_path: Path, run: str) -> None:
     root = _files(tmp_path, {".github/workflows/ci.yml": _workflow(run)})
-    assert wiring.wired(root)
+    tool = "dossier" if "dossier" in run else "tierline"
+    assert _is_wired(root, tool)
 
 
 def test_recipes_called_by_a_workflow_are_followed(tmp_path: Path) -> None:
@@ -56,7 +74,10 @@ def test_recipes_called_by_a_workflow_are_followed(tmp_path: Path) -> None:
             "q-check: q-a\n    just q-b\n\nq-a:\n    uv run dossier check\n\nq-b:\n    svgward check x.svg\n"
         ),
     }
-    assert wiring.wired(_files(tmp_path, files)) == {"dossier", "svgward"}
+    root = _files(tmp_path, files)
+    assert _is_wired(root, "dossier")
+    assert _is_wired(root, "svgward")
+    assert not _is_wired(root, "tierline")
 
 
 def _local_hook(fields: str) -> str:
@@ -78,7 +99,8 @@ def _local_hook(fields: str) -> str:
     ],
 )
 def test_what_does_not_run_a_check_is_no_wiring(tmp_path: Path, files: dict[str, str]) -> None:
-    assert wiring.wired(_files(tmp_path, files)) == frozenset()
+    tool = "ommascore" if "ommascore" in str(files) else "tierline"
+    assert not _is_wired(_files(tmp_path, files), tool)
 
 
 @pytest.mark.parametrize(
@@ -108,7 +130,8 @@ def test_what_does_not_run_a_check_is_no_wiring(tmp_path: Path, files: dict[str,
     ],
 )
 def test_swallowed_disabled_or_unrun_checkers_are_no_wiring(tmp_path: Path, files: dict[str, str]) -> None:
-    assert wiring.wired(_files(tmp_path, files)) == frozenset()
+    tool = "dossier" if "dossier" in str(files) else "tierline"
+    assert not _is_wired(_files(tmp_path, files), tool)
 
 
 def test_a_justfile_that_is_never_imported_is_not_followed(tmp_path: Path) -> None:
@@ -117,7 +140,9 @@ def test_a_justfile_that_is_never_imported_is_not_followed(tmp_path: Path) -> No
         ".github/workflows/ci.yml": _workflow("just q-check"),
         "just/other.just": "q-check:\n    ommascore verdict\n",
     }
-    assert wiring.wired(_files(tmp_path, files)) == {"tierline"}
+    root = _files(tmp_path, files)
+    assert _is_wired(root, "tierline")
+    assert not _is_wired(root, "ommascore")
 
 
 def test_a_comment_after_a_real_check_does_not_disqualify_it(tmp_path: Path) -> None:
@@ -125,7 +150,7 @@ def test_a_comment_after_a_real_check_does_not_disqualify_it(tmp_path: Path) -> 
         "justfile": "q-check:\n    tierline check # --warn is off\n",
         ".github/workflows/ci.yml": _workflow("just q-check"),
     }
-    assert wiring.wired(_files(tmp_path, files)) == {"tierline"}
+    assert _is_wired(_files(tmp_path, files), "tierline")
 
 
 @pytest.mark.parametrize(
@@ -147,13 +172,14 @@ def test_a_comment_after_a_real_check_does_not_disqualify_it(tmp_path: Path) -> 
     ],
 )
 def test_forms_the_parser_missed_are_wiring(tmp_path: Path, files: dict[str, str]) -> None:
-    assert wiring.wired(_files(tmp_path, files))
+    tool = "dossier" if "dossier" in str(files) else "tierline"
+    assert _is_wired(_files(tmp_path, files), tool)
 
 
 def _repo(root: Path, uses: str, extra: dict[str, str] | None = None) -> Path:
     files = {
         "dossier.yaml": f"schema: 1\nkind: cli\nparts: {{}}\nmasthead:\n  logo: x.svg\n  uses: {uses}\n",
-        "README.md": f"# x\n\n{masthead.START}\n{masthead.END}\n",
+        "README.md": f"# x\n\n{START}\n{END}\n",
         ".pre-commit-config.yaml": HOOK,
     }
     return _files(root, files | (extra or {}))
@@ -161,28 +187,27 @@ def _repo(root: Path, uses: str, extra: dict[str, str] | None = None) -> Path:
 
 def test_a_wired_uses_badge_is_written_and_passes(tmp_path: Path) -> None:
     root = _repo(tmp_path, "[dossier, tierline]")
-    assert masthead.claims(root).status is Status.FAIL
-    assert masthead.write(root) is True
+    assert check_one("claims", root)[0] == "fail"
+    assert run_cli("masthead", "--write", "--root", str(root)).exit_code == 0
     text = (root / "README.md").read_text(encoding="utf-8")
     assert "![uses tierline](https://img.shields.io/badge/uses-tierline-2b5b84)" in text
-    assert masthead.claims(root).status is Status.OK
+    assert check_one("claims", root)[0] == "ok"
 
 
 def test_an_unwired_uses_badge_is_refused(tmp_path: Path) -> None:
     root = _repo(tmp_path, "[ommascore]")
-    result = masthead.claims(root)
-    assert result.status is Status.FAIL
-    assert "ommascore" in result.message
-    with pytest.raises(masthead.UnearnedError):
-        masthead.write(root)
+    status, msg, _ = check_one("claims", root)
+    assert status == "fail", msg
+    assert "ommascore" in msg
+    assert run_cli("masthead", "--write", "--root", str(root)).exit_code != 0
 
 
 def test_the_ommascore_badge_is_its_own_image(tmp_path: Path) -> None:
     ci = {".github/workflows/ci.yml": _workflow("dossier check | ommascore verdict")}
     root = _repo(tmp_path, "[ommascore]", ci)
-    masthead.write(root)
+    assert run_cli("masthead", "--write", "--root", str(root)).exit_code == 0
     assert "brand/badges/uses-ommascore.svg" in (root / "README.md").read_text(encoding="utf-8")
 
 
 def test_a_repo_without_uses_claims_nothing(tmp_path: Path) -> None:
-    assert masthead.claims(tmp_path).status is Status.OK
+    assert check_one("claims", tmp_path)[0] == "n-a"
