@@ -46,6 +46,27 @@ From [PyPI](https://pypi.org/project/evocaslab-dossier/), with [uv](https://docs
 
 ```bash
 uv tool install evocaslab-dossier
+```
+
+From [crates.io](https://crates.io/crates/evocaslab-dossier/):
+
+```bash
+cargo install evocaslab-dossier --locked
+```
+
+From the release tag with uv:
+
+<!-- dossier:readme-install:start -->
+
+```bash
+uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.10.0"
+```
+
+<!-- dossier:readme-install:end -->
+
+Verify the installation:
+
+```bash
 dossier --version                     # name, version, package and schemas
 ```
 
@@ -60,7 +81,21 @@ dossier check                         # all checks, one line each: ok / fail / u
 dossier check links                   # one check
 dossier check links --json
 dossier check --format check-result
-uvx --from evocaslab-dossier==0.6.0 dossier check   # without installing
+```
+
+Without installing, use PyPI or the release tag from any repo:
+
+```bash
+uvx --from evocaslab-dossier==0.10.0 dossier check
+uvx --from git+https://github.com/evocaslab/dossier@v0.10.0 dossier check
+```
+
+In a clone of dossier itself:
+
+```bash
+uvx --from . dossier check
+uvx --from . dossier check links --json
+uvx --from . dossier check --format check-result
 ```
 
 In a clone of dossier itself, this block is run by the `quickstart` job in CI (`dossier quickstart`):
@@ -80,12 +115,15 @@ The commands (this block is printed by the CLI and checked by [`generated:`](doc
 <!-- dossier:commands:start -->
 
 ```text
-dossier check [NAME] [--root DIR] [--skip CHECK]... [--fix | --diff] [--json | --format check-result]
+dossier check [NAME] [--root DIR] [--skip CHECK]... [--results FILE]... [--fix | --diff] [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
+dossier readme [--root DIR] [--write]
 dossier quality [--root DIR] [--write]
 dossier quickstart [--root DIR]
 dossier registry [--root DIR] [--write] [--live]
+dossier index [--root DIR] [--json]
+dossier trace --items FILE [--root DIR] [--diff BASE..HEAD] [--json | --format check-result]
 dossier agent-help [--commands]
 dossier --version
 ```
@@ -105,18 +143,18 @@ As a prek or pre-commit hook:
 
 ```yaml
 - repo: https://github.com/evocaslab/dossier
-  rev: v0.6.0
+  rev: v0.10.0
   hooks: [{id: dossier}]
 ```
 
-The hook runs in its own virtualenv, without your project's tools, so it passes `--skip boundaries`; run that check
+The hook builds from source with Cargo and passes `--skip boundaries`; run that check
 where the project environment exists (`dossier check boundaries`). `--skip <check>` is repeatable; the skipped check
 shows in every output format. If your `generated:` commands need the project too, set `args: [--skip, boundaries, --skip, contracts]`.
 
-As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
+As a GitHub Action (pin the tag's commit SHA; the comment names the tag; an unreleased ref on `main` runs the last released version):
 
 ```yaml
-- uses: evocaslab/dossier@<40-char sha> # v0.6.0
+- uses: evocaslab/dossier@<40-char sha> # v0.10.0
   with:
     mode: check # check | masthead-check | masthead-update
     check: "" # one check, or empty for all (mode check)
@@ -159,13 +197,14 @@ see [TRADEMARKS.md](TRADEMARKS.md). Contributions: [CONTRIBUTING.md](CONTRIBUTIN
 ## Needs
 
 What this repo needs, by context, is declared in [needs.yaml](needs.yaml).
-`uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
+`uvx --from evocaslab-needs==0.2.0 needs check --context develop` checks a machine; the table below is generated.
 
 <!-- needs:begin -->
 | Need | Contexts | Level | Why |
 | --- | --- | --- | --- |
 | `git` (tool) | develop, ci, release | required | version control and worktrees |
-| `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dependencies, runs the gate and needs |
+| `cargo` (tool) | develop, test, ci, release | required | builds the Rust binary, runs unit tests and clippy |
+| `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dev tools, runs the gate and needs |
 | `just` (tool) | develop, ci, release | required | the gate is `just q-check` (CI runs it too); `just release` tags a version |
 | `prek` (tool) | develop, ci | required | runs the commit hooks; the nightly runs them and the history secret scan |
 | `gh` (tool) | develop | optional | issues and pull requests |

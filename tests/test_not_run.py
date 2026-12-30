@@ -4,13 +4,8 @@ from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
-from typer.testing import CliRunner
 
-from dossier.checks import CHECKS
-from dossier.cli import app
-from dossier.model import as_list, as_map, parse_json
-
-runner = CliRunner()
+from cli_helper import CHECKS, as_list, as_map, parse_json, run_cli
 
 INTERNAL = "schema: 1\nkind: library\nprofile: internal\nparts: {}\n"
 EXEMPT_AGENTS = "schema: 1\nkind: cli\nparts:\n  agents:\n    exempt: no agents work here\n"
@@ -33,7 +28,7 @@ def _records(output: str) -> list[dict[str, object]]:
 
 def test_skipped_check_has_an_info_record_with_the_reason(tmp_path: Path) -> None:
     args = ["check", "--root", str(tmp_path), "--skip", "boundaries", "--skip", "links"]
-    records = _records(runner.invoke(app, [*args, "--format", "check-result"]).stdout)
+    records = _records(run_cli(*args, "--format", "check-result").stdout)
 
     assert sorted(str(r["check"]) for r in records) == sorted(CHECKS)
     by_check = {str(r["check"]): r for r in records}
@@ -44,14 +39,14 @@ def test_skipped_check_has_an_info_record_with_the_reason(tmp_path: Path) -> Non
 
 def test_skipped_check_is_listed_in_json(tmp_path: Path) -> None:
     args = ["check", "--root", str(tmp_path), "--skip", "boundaries", "--json"]
-    data = _obj(parse_json(runner.invoke(app, args).stdout))
+    data = _obj(parse_json(run_cli(*args).stdout))
 
     assert data["skipped"] == [{"check": "boundaries", "reason": "not run (--skip)"}]
 
 
 def test_summary_line_counts_what_did_not_run(tmp_path: Path) -> None:
     args = ["check", "--root", str(tmp_path), "--skip", "boundaries", "--skip", "links"]
-    lines = runner.invoke(app, args).output.strip().splitlines()
+    lines = run_cli(*args).output.strip().splitlines()
 
     assert "skip    boundaries: not run (--skip)" in lines
     assert "skip    links: not run (--skip)" in lines
@@ -81,18 +76,18 @@ def test_check_with_nothing_to_apply_to_is_not_a_pass(
         _ = (tmp_path / "dossier.yaml").write_text(config, encoding="utf-8")
     args = ["check", name, "--root", str(tmp_path)]
 
-    text = runner.invoke(app, args)
+    text = run_cli(*args)
     assert text.exit_code == 0, text.output
     assert text.output.startswith(f"n-a     {name}: ")
     assert reason in text.output
     assert "0 ok, 0 fail, 0 unknown, 1 n-a, 0 not run" in text.output
 
-    result = runner.invoke(app, [*args, "--format", "check-result"])
+    result = run_cli(*args, "--format", "check-result")
     [record] = _records(result.stdout)
     assert record["outcome"] == "n-a"
     assert reason in str(record["evidence"])
 
-    data = _obj(parse_json(runner.invoke(app, [*args, "--json"]).stdout))
+    data = _obj(parse_json(run_cli(*args, "--json").stdout))
     rows = as_list(data["results"])
     assert rows is not None
     assert _obj(rows[0])["status"] == "n-a"

@@ -10,8 +10,15 @@
   counts when the folder or one of its files is linked. `AGENTS.md` and `LICENSE*` are exempt (meant for agents and
   hosting, not readers).
 - `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
-- `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
-  for `built` entries, an exact Index and no reused retired id.
+- `stories`: `docs/user-stories.md` has one keyed yaml block per entry (allowed keys: `schema` integer `1`, `id`, `actor`,
+  `goal`, `why`, `status`, `accept` list of `{gwt, test}`, `proof` `{cmd, screen}`, with unknown keys or wrong types
+  naming `docs/user-stories.md:LINE:COL`), Given/when/then lines, tests that exist for `built` entries, an exact Index
+  and no reused retired id. With `--results FILE` (repeatable, JUnit XML), also checks that every `built` accept line's
+  test ran and passed, reporting `N of M lines passed` per story and naming uncounted lines (`failed`, `skipped`,
+  `absent`); fails when the story is in `usecases` of a `public: true` feature in `docs/features.yaml`, warns
+  otherwise, and returns `unknown` on an unreadable or non-XML file.
+- `features`: `docs/features.yaml` (schema 1) has well-formed, unique `f.` ids, texts and statuses; a story id in
+  `usecases` exists, and a `built` feature names only `built` stories. It cannot check that the feature works.
 - `placeholders`: no page `dossier new` writes (WHY, architecture, decisions, user stories, security, contributing,
   agents) still holds a `<...>` of its template, outside code, HTML comments and `\<` escapes (`<file>` in a
   story's `cmd:` is the command's argument), and no decision page holds a `...` cell; each one left is named with
@@ -27,6 +34,7 @@
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 - `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
 - `claims`: every `uses` badge of the masthead names a checker the repo really runs, and the README block is current.
+- `readme-current`: the README blocks named under `readme:` in `dossier.yaml` equal what `dossier readme` writes.
 - `agents`: what `AGENTS.md`, `CLAUDE.md` and nested agent files name exists: links and backticked paths, `just`
   recipes, `scripts/` files (executable when run directly). Each finding has file and line. A nested file with another
   gate command or `Test layers:` value is a warning. Names the text attributes to another repo or to `~/`, and paths
@@ -41,6 +49,7 @@ nothing (the report goes to stderr). A fix is safe when it only rewrites text de
 | --- | --- |
 | `contracts` | a marked `generated:` block gets the declared command's output |
 | `claims` | the README masthead block behind `uses` badges is rendered from `dossier.yaml` |
+| `readme-current` | the `readme:` blocks of the README are rendered from the repo's facts |
 | `quality` | the index of `docs/quality.md` is rendered from its entries |
 | `registry` | `README.registry.md` is generated from `README.md` |
 
