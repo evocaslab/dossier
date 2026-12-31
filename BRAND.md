@@ -26,8 +26,9 @@ brandforge book .             # brand/generated/brand-book.html
 | `brand/images/{hero,banner}-{light,dark}.svg` | Project page hero and README banner |
 | `brand/generated/tokens.css`, `tokens.json` | Colour tokens (CSS, W3C DTCG) |
 
-**Licence.** The code is MIT; the name and the artwork are all rights reserved by EvoCASLab
-([brand/legal/all-rights-reserved.txt](brand/legal/all-rights-reserved.txt)). A fork uses another name and mark.
+**Licence.** The code is MIT or Apache-2.0 ([LICENSE](LICENSE)); the name and the artwork are all rights reserved by
+EvoCASLab ([brand/legal/all-rights-reserved.txt](brand/legal/all-rights-reserved.txt)). A fork uses another name and
+mark.
 
 - [English](#english)
 - [Українською](#українською)
