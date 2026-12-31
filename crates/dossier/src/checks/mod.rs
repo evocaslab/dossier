@@ -86,6 +86,8 @@ fn failure_to_unknown(name: &str, root: &Path, error: Failure) -> CheckResult {
             )
         }
         Failure::Crash(message) => format!("could not read: {message}"),
+        // only a command that writes raises it, no check does
+        Failure::UnsafeTarget(message) => message,
     };
     CheckResult::unknown(name, message)
 }
