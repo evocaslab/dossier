@@ -61,7 +61,7 @@ parts:
 | `reasoning`, stories, changelog | checked only when present |
 | `identity`, `trust`, `help`, `contract` | not asked |
 | README | title, sentence, maturity line, one run section (`## Quick start`, `## Run` or `## Usage`) with a code block |
-| README links | each listed `reasoning` and `design` page, and one `recovery` page |
+| README links | any one listed `reasoning` page (or `WHY.md`), any one listed `design` page (or `ARCHITECTURE.md`), and any one listed `recovery` page (for each listed, non-exempt part) |
 
 `recovery` (where it runs, runbook, backup) is a part name only in a file that has a `profile` key. In the internal
 profile `stories`, `decisions` and `contracts` pass when their file is absent; `freshness` and `boundaries` behave as
