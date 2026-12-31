@@ -19,7 +19,7 @@ dossier checks that a repo carries the documents that explain it: the README fro
 
 [Changelog](https://github.com/evocaslab/dossier/blob/v0.10.0/CHANGELOG.md) · [Why](https://github.com/evocaslab/dossier/blob/v0.10.0/WHY.md)
 
-Needs: `git`, `uv`, `just`
+Needs: `git`, `cargo`, `uv`, `just`, `prek`
 
 <!-- dossier:masthead:end -->
 
