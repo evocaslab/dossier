@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the package, the hook rev and the Action.
 
+## Unreleased
+
+- Fixed: the commands that write check where the target file is before they write it.
+
 ## 0.10.0 - 2026-12-29
 
 - **Release:** the macOS wheels are cross-built on Linux with Zig; the release needs no macOS runner.

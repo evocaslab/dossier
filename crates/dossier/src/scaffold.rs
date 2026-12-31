@@ -143,14 +143,26 @@ pub fn write(
         ("id", id.as_str()),
         ("version", version.as_str()),
     ];
+    let targets: Vec<_> = templates_for(part)
+        .iter()
+        .map(|(template, dest_pattern)| {
+            let dest = if part == "reasoning" {
+                format!("docs/decisions/{id}.md")
+            } else {
+                (*dest_pattern).to_owned()
+            };
+            (*template, join_like_python(root, &dest))
+        })
+        .collect();
+    // every target first, so that a refused one leaves nothing half written
+    if let Some(reason) = targets
+        .iter()
+        .find_map(|(_, target)| pyfs::unsafe_target(root, target))
+    {
+        return Err(Failure::UnsafeTarget(reason));
+    }
     let mut out = Vec::new();
-    for (template, dest_pattern) in templates_for(part) {
-        let dest = if part == "reasoning" {
-            format!("docs/decisions/{id}.md")
-        } else {
-            (*dest_pattern).to_owned()
-        };
-        let target = join_like_python(root, &dest);
+    for (template, target) in targets {
         if target.exists() && !force {
             out.push(Written {
                 path: target,

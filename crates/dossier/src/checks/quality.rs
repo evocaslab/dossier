@@ -717,6 +717,9 @@ pub(crate) fn write(root: &Path) -> std::result::Result<bool, String> {
     if updated == text {
         return Ok(false);
     }
+    if let Some(reason) = pyfs::unsafe_target(root, &page) {
+        return Err(reason);
+    }
     std::fs::write(&page, &updated).map_err(|e| e.to_string())?;
     Ok(true)
 }

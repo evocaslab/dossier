@@ -646,8 +646,8 @@ pub(crate) fn write(root: &Path) -> WriteOutcome {
     if non_blank_lines(&current) == non_blank_lines(&fresh) {
         return WriteOutcome::Changed(false);
     }
-    if !pyfs::resolve(&path).starts_with(pyfs::resolve(root)) {
-        return WriteOutcome::Fail(format!("{README} points outside the repo; not written"));
+    if let Some(reason) = pyfs::unsafe_target(root, &path) {
+        return WriteOutcome::Fail(reason);
     }
     match std::fs::write(&path, &fresh) {
         Ok(()) => WriteOutcome::Changed(true),

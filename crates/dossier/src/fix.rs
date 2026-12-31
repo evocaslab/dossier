@@ -57,7 +57,7 @@ impl Plan {
         let current = self.read(&real);
         if current.as_deref() == Some(new)
             || (current.is_none() && real.exists())
-            || !real.starts_with(&self.root)
+            || pyfs::unsafe_target(&self.root, &real).is_some()
         {
             return;
         }

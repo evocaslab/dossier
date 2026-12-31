@@ -8,6 +8,7 @@ use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 use needs_core::py;
 
 use crate::checks::{self, CHECKS, claims, quality, readme_current, registry, trace};
+use crate::error::Failure;
 use crate::model::{CheckResult, Status, exit_code};
 use crate::{NAME, PACKAGE, VERSION, config, fix, pyfs, quickstart, scaffold, yv};
 
@@ -534,7 +535,11 @@ fn new_cmd(args: &NewArgs) -> io::Result<u8> {
             Ok(results) => results,
             Err(err) => {
                 writeln!(io::stderr(), "error: {err}")?;
-                return Ok(1);
+                return Ok(if matches!(err, Failure::UnsafeTarget(_)) {
+                    BAD_USAGE
+                } else {
+                    1
+                });
             }
         };
     let code = u8::from(!results.iter().all(|r| r.written));

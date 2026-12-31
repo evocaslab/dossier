@@ -21,6 +21,9 @@ pub enum Failure {
         /// The first byte that is not UTF-8.
         offset: usize,
     },
+    /// A file to write is not a file of the repo.
+    #[error("{0}")]
+    UnsafeTarget(String),
     /// Input that Python's standard library rejects with an exception nobody catches.
     #[error("{0}")]
     Crash(String),

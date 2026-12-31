@@ -419,7 +419,9 @@ pub(crate) fn copies_with_texts(
         let Some(built_from) = wanted.get(&copy) else {
             continue;
         };
-        if !source.is_file() {
+        if let Some(reason) = pyfs::unsafe_target(root, &copy) {
+            problems.push(reason);
+        } else if !source.is_file() {
             problems.push(format!("{name}: no {SOURCE} beside it"));
         } else if built_from.len() > 1 {
             problems.push(format!(

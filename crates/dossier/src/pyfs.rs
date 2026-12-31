@@ -154,6 +154,62 @@ pub fn resolve(path: &Path) -> PathBuf {
     dunce::canonicalize(&out).unwrap_or(out)
 }
 
+/// Why `path` must not be written: its links lead out of `root` or into `.git`. A link inside the repo is fine.
+#[must_use]
+pub fn unsafe_target(root: &Path, path: &Path) -> Option<String> {
+    let inside = real_path(root)
+        .zip(real_path(path))
+        .and_then(|(base, real)| {
+            let below = real.strip_prefix(base).ok()?;
+            Some(
+                below
+                    .components()
+                    .all(|part| !part.as_os_str().eq_ignore_ascii_case(".git")),
+            )
+        });
+    (inside != Some(true)).then(|| {
+        format!(
+            "{} leads out of the repo or into .git; not written",
+            crate::text::rel(root, path)
+        )
+    })
+}
+
+/// `os.path.realpath`: links are followed also when their target is missing; `None` for a loop of links.
+fn real_path(path: &Path) -> Option<PathBuf> {
+    let parts = |path: &Path| -> Vec<PathBuf> {
+        path.components()
+            .rev()
+            .map(|part| PathBuf::from(part.as_os_str()))
+            .collect()
+    };
+    let mut rest = parts(&std::path::absolute(path).ok()?);
+    let mut out = PathBuf::new();
+    let mut links = 0;
+    while let Some(part) = rest.pop() {
+        match part.components().next() {
+            Some(Component::CurDir) | None => {}
+            Some(Component::ParentDir) => {
+                out.pop();
+            }
+            Some(Component::Normal(_)) => {
+                let next = out.join(&part);
+                if let Ok(target) = fs::read_link(&next) {
+                    links += 1;
+                    if links > 40 {
+                        return None;
+                    }
+                    rest.extend(parts(&target));
+                } else {
+                    out = next;
+                }
+            }
+            Some(Component::RootDir | Component::Prefix(_)) => out.push(&part),
+        }
+    }
+    Some(out)
+}
+
 /// `str(path)` for a message.
 #[must_use]
 pub fn show(path: &Path) -> String {

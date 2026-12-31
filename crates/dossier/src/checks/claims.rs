@@ -342,6 +342,9 @@ pub(crate) fn masthead_write(root: &Path) -> Result<std::result::Result<bool, St
                 return Ok(Ok(false));
             }
             let path = root.join(README);
+            if let Some(reason) = pyfs::unsafe_target(root, &path) {
+                return Ok(Err(reason));
+            }
             fs::write(&path, wanted).map_err(|source| Failure::Io { path, source })?;
             Ok(Ok(true))
         }
