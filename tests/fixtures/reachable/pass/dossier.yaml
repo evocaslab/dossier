@@ -1,0 +1,19 @@
+schema: 1
+kind: cli
+parts:
+  identity:
+    exempt: no brand yet
+  purpose:
+    present: [README.md, docs/why.md]
+  reasoning:
+    present: [docs/decisions/]
+  design:
+    present: [docs/design.md]
+  contract:
+    present: [README.md]
+  trust:
+    present: [LICENSE]
+  help:
+    exempt: private repo
+  agents:
+    present: [AGENTS.md]

@@ -32,18 +32,27 @@ repos:
         always_run: true
 
   # Ruff from uv.lock, the same version and settings as `just q-lint`.
+  # `--only-group dev` leaves the project out of the sync: installing it runs a cold cargo build in a new worktree,
+  # which does not fit the commit's time limit, and no hook here needs the binary.
   - repo: local
     hooks:
       - id: ruff-format
         name: ruff format --check
-        entry: uv run --frozen ruff format --check --force-exclude
+        entry: uv run --frozen --only-group dev ruff format --check --force-exclude
         language: system
         types_or: [python, pyi]
       - id: ruff-check
         name: ruff check
-        entry: uv run --frozen ruff check --force-exclude
+        entry: uv run --frozen --only-group dev ruff check --force-exclude
         language: system
         types_or: [python, pyi]
+      # The type check of `just q-types`: a warning fails CI, so it fails the commit too.
+      - id: basedpyright
+        name: basedpyright
+        entry: uv run --frozen --only-group dev basedpyright
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
 
   - repo: local
     hooks:
@@ -52,6 +61,15 @@ repos:
       name: dev-flow
       entry: tierline check
       language: python
-      additional_dependencies: ["evocaslab-tierline==0.5.0"]
+      additional_dependencies: ["evocaslab-tierline==0.6.0"]
       pass_filenames: false
       always_run: true
+  - repo: local
+    hooks:
+      - id: no-backlog-files
+        # Items live in the backlog hub: no docs/backlog item file in a commit.
+        name: no backlog item files
+        entry: tierline backlog-files
+        language: python
+        additional_dependencies: ["evocaslab-tierline==0.6.0"]
+        files: ^docs/backlog/B-[^/]*\.md$

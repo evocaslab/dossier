@@ -1,8 +1,10 @@
 id: t0
 kind: container
-name: "T0 commit: prek hooks (file checks, gitleaks, ruff)"
+name: "T0 commit: prek hooks (file checks, gitleaks, ruff, basedpyright)"
 parent: dossier
 tech: "prek"
 sources:
   - {kind: file, ref: .pre-commit-config.yaml}
 # The `dev-flow` hook runs `tierline check` on the flow's wiring.
+# The Python hooks sync the dev group only, so a commit never builds the package.
+description: "The no-backlog-files hook refuses a new task file in this repo, as tasks live in the HQ backlog."

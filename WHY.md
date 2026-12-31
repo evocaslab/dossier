@@ -21,10 +21,10 @@ each missing or stale part in one line. Unlike a general repo linter, it knows t
 
 | Alternative | Best at | Pick it instead when | Checked on |
 | --- | --- | --- | --- |
-| OpenSSF Scorecard | security practices of a repo (branch protection, pinned deps, a security policy, a license), scored 0-10 per check | you need a supply-chain score, not doc content | 2026-11-26: "OpenSSF Scorecard checks list" |
-| repolinter (TODO Group) | rule sets for files that must exist, with fixes | you want one existence rule set for many repos; its upkeep is unclear (forks call it archived, a 2025 push is listed) | 2026-11-26: "todogroup repolinter archived" |
-| lychee | fast link checks, external URLs included | broken external links are the problem | 2026-11-26: "lychee link checker markdown CI github action" |
-| doing it by hand | no new tool | one small repo, reviewed often | 2026-11-26 |
+| [OpenSSF Scorecard](https://github.com/ossf/scorecard) | security practices of a repo (branch protection, pinned deps, a security policy, a license), scored 0-10 per check | you need a supply-chain score, not doc content | 2026-12-31 |
+| [repolinter](https://github.com/todogroup/repolinter) (TODO Group) | rule sets for files that must exist, with fixes | you already run it; the project is archived | 2026-12-31 |
+| [lychee](https://github.com/lycheeverse/lychee) | fast link checks, external URLs included | broken external links are the problem | 2026-12-31 |
+| [doing it by hand](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/about-community-profiles-for-public-repositories), with GitHub's community profile checklist | no new tool | one small repo, reviewed often | 2026-12-31 |
 
 ## Decisions
 
@@ -32,7 +32,10 @@ See [docs/decisions/](docs/decisions/).
 
 ## Sources
 
-- <https://github.com/ossf/scorecard>, read 2026-11-26
-- <https://github.com/todogroup/repolinter>, <https://codeberg.org/damian-buho/repolinter>, read 2026-11-26
-- <https://github.com/lycheeverse/lychee>, read 2026-11-26
+- <https://github.com/ossf/scorecard> and its
+  [checks list](https://github.com/ossf/scorecard/blob/main/docs/checks.md), read 2026-12-31
+- <https://github.com/todogroup/repolinter> (archived), read 2026-12-31; <https://codeberg.org/damian-buho/repolinter>,
+  read 2026-11-26
+- <https://github.com/lycheeverse/lychee>, read 2026-12-31
+- GitHub's page on community profiles, linked above, read 2026-12-31
 - HQ practices `repo-dossier.md`, `docs-checks-in-ci.md`, `tool-pins-and-toolsets.md` (the org's internal practice pages)

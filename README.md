@@ -18,7 +18,7 @@ dossier checks that a repo carries the documents that explain it: the README fro
 
 [Changelog](CHANGELOG.md) · [Why](WHY.md)
 
-Needs: `git`, `uv`, `just`
+Needs: `git`, `cargo`, `uv`, `just`, `prek`
 
 <!-- dossier:masthead:end -->
 
@@ -42,38 +42,71 @@ Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGEL
 
 ## Install
 
+<!-- dossier:readme-install:start -->
+
 ```bash
-uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.4.0"
+uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0.10.0"
+```
+
+<!-- dossier:readme-install:end -->
+
+The same binary is on [crates.io](https://crates.io/crates/evocaslab-dossier) and
+[PyPI](https://pypi.org/project/evocaslab-dossier/):
+
+```bash
+cargo install evocaslab-dossier --locked
+```
+
+```bash
+uv tool install evocaslab-dossier
 ```
 
 ## Use
 
 ```bash
-uvx --from git+https://github.com/evocaslab/dossier@v0.4.0 dossier check   # from any repo
+uvx --from git+https://github.com/evocaslab/dossier@v0.10.0 dossier check   # from any repo
 uvx --from . dossier check            # in a clone: all checks, one line each: ok / fail / unknown
 uvx --from . dossier check links --json
 uvx --from . dossier check --format check-result
 dossier --version                     # name, version, package and schemas
 ```
 
+In a clone, this block is run by the `quickstart` job in CI (`dossier quickstart`):
+
+<!-- dossier:run -->
+```bash
+uv run dossier --version
+uv run dossier check links
+```
+
 Exit 0 all ok, 1 a check failed, 2 a check could not tell (`unknown` is never a pass) or bad usage.
 
-The commands (this block is printed by the CLI and checked by `generated:` below):
+`dossier check --diff` shows the [safe fixes](docs/checks.md#safe-fixes) as a patch; `--fix` writes them.
+
+The commands (this block is printed by the CLI and checked by [`generated:`](docs/configuration.md#dossieryaml)):
 
 <!-- dossier:commands:start -->
 
 ```text
-dossier check [NAME] [--root DIR] [--json | --format check-result]
+dossier check [NAME] [--root DIR] [--skip CHECK]... [--results FILE]... [--fix | --diff] [--json | --format check-result]
 dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
 dossier masthead [--root DIR] [--write]
+dossier readme [--root DIR] [--write]
+dossier quality [--root DIR] [--write]
+dossier quickstart [--root DIR]
 dossier registry [--root DIR] [--write] [--live]
+dossier index [--root DIR] [--json]
+dossier trace --items FILE [--root DIR] [--diff BASE..HEAD] [--json | --format check-result]
 dossier agent-help [--commands]
 dossier --version
 ```
 
 <!-- dossier:commands:end -->
 
-`--format check-result` writes one check-result/1 JSON record per line with the same exit codes.
+Each check is `ok`, `fail`, `unknown` or `n-a` (nothing to check, not a pass), and the text output ends with a
+`summary:` line that also counts the checks not run.
+`--format check-result` writes one check-result/1 JSON record per line with the same exit codes; a skipped check is an
+`info` record with the reason, so the set never hides it.
 Combining `--format` with `--json` is a usage error.
 
 As one self-contained file: copy [standalone/dossier.py](standalone/dossier.py) (pinned to this release's tag) into
@@ -83,14 +116,18 @@ As a prek or pre-commit hook:
 
 ```yaml
 - repo: https://github.com/evocaslab/dossier
-  rev: v0.4.0
+  rev: v0.10.0
   hooks: [{id: dossier}]
 ```
 
-As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
+The hook builds from source with Cargo and passes `--skip boundaries`; run that check
+where the project environment exists (`dossier check boundaries`). `--skip <check>` is repeatable; the skipped check
+shows in every output format. If your `generated:` commands need the project too, set `args: [--skip, boundaries, --skip, contracts]`.
+
+As a GitHub Action (pin the tag's commit SHA; the comment names the tag; an unreleased ref on `main` runs the last released version):
 
 ```yaml
-- uses: evocaslab/dossier@<40-char sha> # v0.3.0
+- uses: evocaslab/dossier@<40-char sha> # v0.10.0
   with:
     mode: check # check | masthead-check | masthead-update
     check: "" # one check, or empty for all (mode check)
@@ -99,111 +136,11 @@ As a GitHub Action (pin the tag's commit SHA; the comment names the tag):
 `masthead-check` fails the job when the README masthead drifts from `dossier.yaml`; `masthead-update` rewrites it in
 the workspace, and a later step (for example a pull-request action) commits it.
 
-## `dossier.yaml`
+## Reference
 
-```yaml
-schema: 1
-kind: cli            # cli | library | web | service
-parts:               # identity purpose reasoning design contract trust help agents
-  purpose:
-    present: [README.md, WHY.md]
-  identity:
-    exempt: no brand yet
-```
-
-Optional keys: `generated: [{path, cmd}]` (a file that must equal the command's output) and `boundaries: {cmd}`
-(an import-rule tool). Commands are lists of words, run without a shell; a missing tool is `unknown`.
-
-With `block: NAME` a `generated` entry compares only the lines between two marker lines of a page, for example a
-command list in a README. Each marker is on its own line, once; a missing marker fails.
-
-```yaml
-generated:
-  - path: README.md
-    block: commands # <!-- dossier:commands:start --> ... :end -->
-    cmd: [uv, run, --frozen, dossier, agent-help, --commands]
-```
-
-Checks:
-
-- `front-door`: README title and opening sentence. In a repo with `dossier.yaml`, also: an install and a usage section
-  with a code block (`## Quick start` answers both), a maturity line (`Status: stable`, `beta`, `experimental`, `in use`,
-  `archived`, ...; or a repostatus.org badge), and a link to WHY.md, ARCHITECTURE.md, SECURITY.md and CONTRIBUTING.md
-  (none for an exempt part; SECURITY and CONTRIBUTING may link the owner's `.github` repository).
-- `links`: relative links and anchors in README, ARCHITECTURE and `docs/`.
-- `dossier`: every part the kind requires is listed with existing paths, or exempt with a reason.
-- `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
-- `stories`: `docs/user-stories.md` has one keyed yaml block per entry, Given/when/then lines, tests that exist
-  for `built` entries, an exact Index and no reused retired id.
-- `freshness`: "Reviewed against the code on DATE" at most 90 days old; WHY.md `Checked on` dates at most 180.
-- `contracts`: CHANGELOG.md names the declared version; `generated:` files (or marked blocks) equal a fresh render.
-- `boundaries`: the declared boundary tool (or import-linter) passes.
-- `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
-- `claims`: every `uses` badge of the masthead names a checker the repo really runs, and the README block is current.
-- `agents`: what `AGENTS.md`, `CLAUDE.md` and nested agent files name exists: links and backticked paths, `just`
-  recipes, `scripts/` files (executable when run directly). Each finding has file and line. A nested file with another
-  gate command or `Test layers:` value is a warning. Names the text attributes to another repo or to `~/`, and paths
-  `.gitignore` covers are not checked.
-
-## The registry README
-
-Package registries resolve relative links against the wrong folder, or not at all. Name `README.registry.md` as the
-`readme` in `Cargo.toml` or `pyproject.toml` and run `dossier registry --write`: it copies the `README.md` beside it with
-every relative target made a URL of the release tag `v<version>` (images from the raw host). The repository comes from
-`masthead.repo` or the manifest's `repository`. `dossier check` fails when the copy is out of date, so a version bump
-rewrites it. `dossier registry --live` also asks those URLs (network) and fails on a dead one; run it after the tag.
-
-## The masthead
-
-`dossier masthead` keeps the top block of the README in step with a `masthead:` section of `dossier.yaml`. Put two
-markers in the README (`<!-- dossier:masthead:start -->` and `<!-- dossier:masthead:end -->`); `dossier masthead
---write` fills between them, plain `dossier masthead` exits 1 on drift (2 when markers or section are missing).
-
-```yaml
-masthead:
-  logo: brand/logo.svg            # required
-  logo_dark: brand/logo-dark.svg  # optional: a prefers-color-scheme: dark source
-  logo_animated: brand/logo.webp  # optional <source>, shown unless the reader prefers reduced motion (see below)
-  logo_animated_dark: brand/logo-dark.webp  # optional: the animation for dark themes
-  alt: "my logo"
-  height: 64
-  tagline: One sentence.
-  repo: owner/name                # for the ci and license badges
-  registry: pypi:name             # pypi | crates | npm, for the version badge
-  badges: [ci, version, license]
-  uses: [tierline, dossier]       # static "uses X" badges, only for checkers the repo runs (see below)
-  links: [{text: Changelog, url: CHANGELOG.md}]
-  needs: true                     # a "Needs:" line of the required run/develop tools in needs.yaml
-```
-
-Badge URLs are built from `repo` and `registry`, never fetched. Per-platform variants (PyPI, crates.io, npm) and SVG
-conversion are not built yet.
-
-**Animation and dark themes.** `logo_animated` comes before `logo_dark`, so it is what a dark-theme reader sees
-too: use a file that follows `prefers-color-scheme` itself, or name a dark one in `logo_animated_dark` (a WebP or GIF
-cannot adapt).
-
-**An animated logo on package pages.** PyPI drops `<source>` elements, so `logo_animated` and `logo_dark` show only
-where `<picture>` works. To animate everywhere, make `logo` an SVG that animates with CSS inside
-`@media (prefers-reduced-motion: no-preference)` and whose unanimated state is the full logo
-([brandforge](https://github.com/evocaslab/brandforge) writes such files), and leave `logo_animated` unset.
-
-**`uses` badges** name a checker, not a result: the badge says `uses tierline`, never "passing". Names:
-`brandforge`, `dossier`, `needs`, `ommascore`, `public-ready`, `svgward`, `tierline`. Each needs evidence in the repo,
-or `dossier masthead` and the `claims` check fail: a pre-commit hook (not a manual one), a step of a workflow that a
-push, pull request or schedule starts, or a just recipe one of these calls, running the tool's check (`tierline check`,
-`ommascore verdict`, ...). A line that swallows the failure (`|| true`, `--warn`, `continue-on-error`) does not count,
-and a script file that a recipe calls is not read.
-
-## Start the files
-
-```bash
-dossier new purpose          # WHY.md; also: dossier reasoning design contract trust help agents
-dossier new reasoning --slug pick-a-db
-```
-
-Writes templates that pass their own checks; keeps an existing file unless `--force` (exit 1 when one was kept).
-`identity` has no template: the brand kit comes from brandforge. `--dry-run` prints what it would write.
+- [The checks](docs/checks.md): what each check of `dossier check` asks for.
+- [Configuration](docs/configuration.md): `dossier.yaml`, the `internal` profile for private repos and the generated top block.
+- [The other commands](docs/commands.md): the registry README, the quick start run and `dossier new`.
 
 ## Use with AI agents
 
@@ -224,17 +161,6 @@ commands, flags, exit codes and the machine-readable formats on one plain-text p
 | Help | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Agents | [AGENTS.md](AGENTS.md), [skills/dossier/SKILL.md](skills/dossier/SKILL.md) |
 
-## Develop
-
-```bash
-prek install          # once per clone: the commit hooks (file checks, secret scan, ruff)
-just q-check          # uv sync, ruff, needs.yaml, zizmor, basedpyright, pytest, dossier check
-just release 1.2.3    # maintainer, on main: the gate, then tag v1.2.3 and push it
-```
-
-CI runs the same recipe on every pull request:
-[![ci](https://github.com/evocaslab/dossier/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/evocaslab/dossier/actions/workflows/ci.yml).
-
 ## License
 
 Code and examples: licensed under either of the Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT
@@ -244,13 +170,14 @@ see [TRADEMARKS.md](TRADEMARKS.md). Contributions: [CONTRIBUTING.md](CONTRIBUTIN
 ## Needs
 
 What this repo needs, by context, is declared in [needs.yaml](needs.yaml).
-`uvx --from evocaslab-needs==0.1.2 needs check --context develop` checks a machine; the table below is generated.
+`uvx --from evocaslab-needs==0.2.0 needs check --context develop` checks a machine; the table below is generated.
 
 <!-- needs:begin -->
 | Need | Contexts | Level | Why |
 | --- | --- | --- | --- |
 | `git` (tool) | develop, ci, release | required | version control and worktrees |
-| `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dependencies, runs the gate and needs |
+| `cargo` (tool) | develop, test, ci, release | required | builds the Rust binary, runs unit tests and clippy |
+| `uv` (tool) | run, develop, test, ci, release | required | installs Python and the dev tools, runs the gate and needs |
 | `just` (tool) | develop, ci, release | required | the gate is `just q-check` (CI runs it too); `just release` tags a version |
 | `prek` (tool) | develop, ci | required | runs the commit hooks; the nightly runs them and the history secret scan |
 | `gh` (tool) | develop | optional | issues and pull requests |
