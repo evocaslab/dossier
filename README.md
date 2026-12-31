@@ -18,7 +18,7 @@ dossier checks that a repo carries the documents that explain it: the README fro
 
 [Changelog](CHANGELOG.md) · [Why](WHY.md)
 
-Needs: `git`, `uv`, `just`
+Needs: `git`, `cargo`, `uv`, `just`, `prek`
 
 <!-- dossier:masthead:end -->
 
