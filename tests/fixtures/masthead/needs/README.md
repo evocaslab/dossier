@@ -13,7 +13,7 @@
 
 [![CI](https://github.com/example/needs/actions/workflows/ci.yml/badge.svg)](https://github.com/example/needs/actions/workflows/ci.yml) [![pypi](https://img.shields.io/pypi/v/example-needs)](https://pypi.org/project/example-needs/)
 
-Needs: `git`, `uv`
+Needs: `git`, `uv` · [all needs](docs/needs.md)
 
 <!-- dossier:masthead:end -->
 

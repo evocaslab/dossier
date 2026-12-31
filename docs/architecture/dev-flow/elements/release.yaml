@@ -1,6 +1,6 @@
 id: release
 kind: container
-name: "Release: tag vX.Y.Z; uncached build, GitHub release with changelog notes, PyPI when enabled"
+name: "Release: tag vX.Y.Z; uncached multi-platform wheel and sdist build (macOS wheels cross-built on Linux with Zig),GitHub release with changelog notes, the crate to crates.io (trusted publishing), PyPI when enabled; a manual run only builds, publishing nothing"
 parent: dossier
 tech: "GitHub Actions"
 description: "Each job has a time limit and only the token permissions it needs; a started release run always finishes."

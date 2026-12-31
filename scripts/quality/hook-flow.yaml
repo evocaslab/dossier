@@ -8,6 +8,7 @@
 #           publishes      changes something outside the machine
 #   fixer   true: a fix that the gate's fix step applies; its effect is `changes files`.
 hooks:
+  no-backlog-files: {tier: T0, effect: check}
   check-merge-conflict: {tier: T0, effect: check}
   trailing-whitespace: {tier: T0, effect: changes files, fixer: true}
   end-of-file-fixer: {tier: T0, effect: changes files, fixer: true}

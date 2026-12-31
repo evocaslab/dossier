@@ -3,11 +3,8 @@
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
-from dossier.cli import app
-
-runner = CliRunner()
+from cli_helper import run_cli
 
 DOSSIER = """\
 schema: 1
@@ -60,7 +57,7 @@ def outside(tmp_path: Path) -> Path:
 def test_new_refuses_a_link_to_a_missing_file_outside(root: Path, outside: Path, force: list[str]) -> None:
     (root / "dossier.yaml").symlink_to(outside / "planted")
 
-    result = runner.invoke(app, ["new", "dossier", "--root", str(root), *force])
+    result = run_cli("new", "dossier", "--root", str(root), *force)
 
     assert result.exit_code == 2, result.output
     assert not (outside / "planted").exists()
@@ -69,7 +66,7 @@ def test_new_refuses_a_link_to_a_missing_file_outside(root: Path, outside: Path,
 def test_new_refuses_a_folder_that_leads_outside(root: Path, outside: Path) -> None:
     (root / "docs").symlink_to(outside)
 
-    result = runner.invoke(app, ["new", "reasoning", "--root", str(root)])
+    result = run_cli("new", "reasoning", "--root", str(root))
 
     assert result.exit_code == 2, result.output
     assert list(outside.iterdir()) == []
@@ -79,7 +76,7 @@ def test_new_refuses_to_write_into_the_git_folder(root: Path) -> None:
     (root / ".git").mkdir()
     (root / "dossier.yaml").symlink_to(root / ".git" / "config")
 
-    result = runner.invoke(app, ["new", "dossier", "--root", str(root), "--force"])
+    result = run_cli("new", "dossier", "--root", str(root), "--force")
 
     assert result.exit_code == 2, result.output
     assert not (root / ".git" / "config").exists()
@@ -88,7 +85,7 @@ def test_new_refuses_to_write_into_the_git_folder(root: Path) -> None:
 def test_new_still_writes_through_a_link_inside_the_repo(root: Path) -> None:
     (root / "dossier.yaml").symlink_to("real.yaml")
 
-    result = runner.invoke(app, ["new", "dossier", "--root", str(root)])
+    result = run_cli("new", "dossier", "--root", str(root))
 
     assert result.exit_code == 0, result.output
     assert (root / "real.yaml").is_file()
@@ -99,7 +96,7 @@ def test_masthead_write_leaves_a_readme_outside_alone(root: Path, outside: Path)
     _ = (outside / "page.md").write_text(MASTHEAD, encoding="utf-8")
     (root / "README.md").symlink_to(outside / "page.md")
 
-    result = runner.invoke(app, ["masthead", "--root", str(root), "--write"])
+    result = run_cli("masthead", "--root", str(root), "--write")
 
     assert result.exit_code == 2, result.output
     assert (outside / "page.md").read_text(encoding="utf-8") == MASTHEAD
@@ -110,7 +107,7 @@ def test_quality_write_leaves_a_page_outside_alone(root: Path, outside: Path) ->
     (root / "docs").mkdir()
     (root / "docs" / "quality.md").symlink_to(outside / "page.md")
 
-    result = runner.invoke(app, ["quality", "--root", str(root), "--write"])
+    result = run_cli("quality", "--root", str(root), "--write")
 
     assert result.exit_code == 1, result.output
     assert (outside / "page.md").read_text(encoding="utf-8") == QUALITY
@@ -122,7 +119,7 @@ def test_registry_write_leaves_a_copy_outside_alone(root: Path, outside: Path) -
     _ = (outside / "page.md").write_text("mine\n", encoding="utf-8")
     (root / "README.registry.md").symlink_to(outside / "page.md")
 
-    result = runner.invoke(app, ["registry", "--root", str(root), "--write"])
+    result = run_cli("registry", "--root", str(root), "--write")
 
     assert result.exit_code != 0, result.output
     assert (outside / "page.md").read_text(encoding="utf-8") == "mine\n"
