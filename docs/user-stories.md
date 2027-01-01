@@ -70,6 +70,8 @@ accept:
     test: test_reachable_agents_and_license_are_exempt
   - gwt: Given a docs/quality.md whose requirement breaks a rule, when dossier check quality runs, then it fails and names the requirement and the rule.
     test: test_quality_each_rule_fails
+  - gwt: Given a manual check dated in the future, when quality runs, then it reports manual-age.
+    test: test_quality_manual_check_age
   - gwt: Given a repo without docs/quality.md that did not opt in, when dossier check quality runs, then it says n-a, not a pass.
     test: test_quality_opt_in
   - gwt: Given a check with nothing to apply to, when dossier check runs in any format, then it says n-a with the reason and the exit code is 0.
@@ -200,6 +202,8 @@ accept:
     test: test_fail_names_file_and_line
   - gwt: Given a generated copy that differs from its source, when the check runs, then it fails and `--write` fixes it.
     test: test_stale_copy_fails_and_write_repairs_it
+  - gwt: Given both `--write` and `--live`, when registry runs, then it rejects the flags before writing.
+    test: test_registry_rejects_write_with_live
   - gwt: Given a dead URL of the repository, when `--live` asks it, then the line fails; an unanswered one is unknown.
     test: probe_reports_dead_and_unasked
 proof:

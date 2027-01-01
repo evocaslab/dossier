@@ -18,6 +18,17 @@ def test_fail_names_file_and_line() -> None:
     assert "README.md:3: relative target logo.svg" in msg
 
 
+def test_registry_rejects_write_with_live(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "pass")
+    copy = root / "README.registry.md"
+    copy.unlink()
+    result = run_cli("registry", "--write", "--live", "--root", str(root))
+    assert result.exit_code == 2
+    assert "--write" in result.stderr
+    assert "--live" in result.stderr
+    assert not copy.exists()
+
+
 def test_stale_copy_fails_and_write_repairs_it(tmp_path: Path) -> None:
     root = _repo(tmp_path, "pass")
     _ = (root / "README.md").write_text("# demo\n\n[new](docs/new.md)\n", encoding="utf-8")
