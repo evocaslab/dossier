@@ -1,0 +1,7 @@
+All rights reserved.
+
+Copyright (c) 2026 EvoCASLab.
+
+The masthead logo, mark and favicon files (docs/design/masthead-logo/*.svg) are owned by EvoCASLab and are not licensed
+under the code or documentation licences of this repository. No licence to copy, modify or redistribute them is granted
+unless the owner says so in writing. You may show the unmodified logo to refer to the masthead project.

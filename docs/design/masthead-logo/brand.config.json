@@ -1,0 +1,22 @@
+{
+  "$comment": "The one place for the tool's name and brand strings. To rename: change `product` here, then the <text> in logo-full*.svg and the name lines in brand.yaml.",
+  "product": {
+    "id": "masthead",
+    "name": {
+      "uk": "masthead",
+      "en": "masthead"
+    },
+    "wordmark": {
+      "uk": "masthead",
+      "en": "masthead"
+    },
+    "descriptor": {
+      "uk": "перевірка й побудова README",
+      "en": "README checker and renderer"
+    },
+    "tagline": {
+      "uk": "Перша сторінка репозиторію без розбіжностей.",
+      "en": "A front page that stays true to the repo."
+    }
+  }
+}

@@ -299,6 +299,7 @@ proof:
 id: US-12
 actor: maintainer
 goal: keep README blocks in step with the repo
+why: so that the front page stays true to the repo
 status: built
 accept:
   - gwt: Given a README with the install markers, when `dossier readme --write` runs, then the block names the package and version
