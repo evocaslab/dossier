@@ -657,6 +657,21 @@ mod tests {
     }
 
     #[test]
+    fn a_fence_line_inside_a_longer_or_other_fence_does_not_end_the_block() {
+        for (open, inner) in [("````", "```"), ("```", "~~~")] {
+            let text = format!("{open}\n{inner}\n[fenced](no.md)\n{open}\n[after](yes.md)\n");
+            let found: Vec<String> = targets(&text).into_iter().map(|(_, t)| t).collect();
+            assert_eq!(found, vec!["yes.md"], "{open} holding {inner}");
+            let rewritten = walk_targets(&text, &mut |target| format!("x/{target}"));
+            assert_eq!(
+                rewritten,
+                text.replace("yes.md", "x/yes.md"),
+                "{open} holding {inner}"
+            );
+        }
+    }
+
+    #[test]
     fn probe_reports_dead_and_unasked() {
         let pass = fixture_pass();
         let mut no_sleep = |_| {};
