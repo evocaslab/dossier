@@ -43,6 +43,13 @@ def test_missing_readme_is_unknown(tmp_path: Path) -> None:
     assert run_cli("quickstart", "--root", str(tmp_path)).exit_code == 2
 
 
+def test_non_utf8_readme_is_unknown(tmp_path: Path) -> None:
+    _ = (tmp_path / "README.md").write_bytes(b"\xff")
+    res = run_cli("quickstart", "--root", str(tmp_path))
+    assert res.exit_code == 2, res.output
+    assert "cannot read README.md" in res.output
+
+
 def test_cli_exit_codes(tmp_path: Path) -> None:
     root = _readme(tmp_path, f"{MARK}\n```bash\nexit 1\n```\n")
     out = run_cli("quickstart", "--root", str(root))
