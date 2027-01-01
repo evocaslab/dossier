@@ -175,3 +175,14 @@ def test_copy_requires_version_and_repository(tmp_path: Path, metadata: str) -> 
     res = run_cli("registry", "--write", "--root", str(root))
     assert res.exit_code != 0
     assert "README.registry.md: needs a version and a GitHub `repository` in the manifest" in res.output
+
+
+def test_write_fails_when_copy_is_unwritable(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "pass")
+    copy = root / "README.registry.md"
+    copy.unlink()
+    copy.mkdir()
+    res = run_cli("registry", "--write", "--root", str(root))
+    assert res.exit_code == 1
+    assert "fail registry:" in res.stdout
+    assert "README.registry.md" in res.stdout

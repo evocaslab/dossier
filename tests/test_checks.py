@@ -347,6 +347,9 @@ def test_cli_json() -> None:
     data = _obj(result.output)
     assert data["schema_version"] == 1
     first = _rows(data["results"])[0]
+    message = first["message"]
+    assert isinstance(message, str)
+    assert message
     assert first == {"check": "front-door", "status": "ok", "message": first["message"]}
     assert data["exit_code"] == 0
 

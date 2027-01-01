@@ -209,6 +209,19 @@ def test_the_mode_stays(tmp_path: Path) -> None:
     assert (root / "README.md").stat().st_mode & 0o777 == 0o640
 
 
+def test_fix_leaves_readonly_file_untouched(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    readme = root / "README.md"
+    before = readme.read_bytes()
+    readme.chmod(0o444)
+    try:
+        errors = _fix(root, "contracts")
+        assert readme.read_bytes() == before
+        assert "not fixed README.md" in errors
+    finally:
+        readme.chmod(0o644)
+
+
 def test_fix_keeps_json_clean(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _, out, _ = _run(root, "claims", "--fix", "--json")
