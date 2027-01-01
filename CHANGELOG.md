@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- Fixed: quality index markers, agent commands and rules, and YAML blocks respect the opening fence's
+  character and length. `quality` rejects future dates for manual checks.
+- `registry` rejects combining `--write` and `--live` so a requested live check cannot be silently skipped.
+
 - Fixed: `registry` takes the version and repository of a maturin package from its Cargo.toml also when that crate has
   `publish = false` or no readme.
 - Fixed: `contracts` wants a changelog heading for exactly the declared version, outside code blocks: `1.0.0-rc.1` no
