@@ -47,7 +47,9 @@ def test_workspace_crates_and_maturin_share_one_copy(tmp_path: Path) -> None:
     assert "raw.githubusercontent.com/acme/demo/v2.0.0/logo.svg" in copy
 
 
-@pytest.mark.parametrize("unpublished", ['publish = false\nreadme = "README.registry.md"\n', ""])
+@pytest.mark.parametrize(
+    "unpublished", ['publish = false\nreadme = "README.registry.md"\n', "readme = false\n"]
+)
 def test_maturin_inherits_from_a_cargo_package_that_crates_io_never_shows(
     tmp_path: Path, unpublished: str
 ) -> None:

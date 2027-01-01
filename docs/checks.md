@@ -50,7 +50,7 @@
 - `drift`: pages carrying `rests_on:` globs (YAML front matter or `<!-- rests_on: ... -->`) whose globs saw git
   commits after the page's last commit, reporting the count and newest commit; warns by default, fails above
   `drift.max_commits` in `dossier.yaml`.
-- `contracts`: CHANGELOG.md names the declared version; `generated:` files (or marked blocks) equal a fresh render.
+- `contracts`: a `## ` heading of CHANGELOG.md, outside code blocks, names exactly the declared version; `generated:` files (or marked blocks) equal a fresh render.
 - `boundaries`: the declared boundary tool (or import-linter) passes.
 - `registry`: a README that crates.io or PyPI shows has no relative link or image, and each generated copy is current.
 - `claims`: every `uses` badge of the masthead names a checker the repo really runs, and the README block is current.

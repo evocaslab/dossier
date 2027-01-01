@@ -56,7 +56,7 @@ dossier new purpose          # WHY.md; also: dossier reasoning design contract t
 dossier new reasoning --slug pick-a-db
 ```
 
-Writes templates that pass their own checks; keeps an existing file unless `--force` (exit 1 when one was kept).
+Writes templates that pass their own checks once filled in (`placeholders` fails until then); keeps an existing file unless `--force` (exit 1 when one was kept).
 `identity` has no template: the brand kit comes from brandforge. `--dry-run` prints what it would write.
 
 ## Index and trace

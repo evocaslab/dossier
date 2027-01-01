@@ -180,6 +180,25 @@ fn version_or_reason(root: &Path) -> std::result::Result<(String, String), Strin
     ))
 }
 
+/// Whether `line` holds `version` as a whole: `1.0.0` is neither `11.0.0` nor `1.0.0-rc.1`.
+fn names_version(line: &str, version: &str) -> bool {
+    line.match_indices(version).any(|(at, _)| {
+        let mut before = line.get(..at).unwrap_or_default().chars().rev();
+        let starts = match before.next() {
+            Some('v') => !before.next().is_some_and(char::is_alphanumeric),
+            Some(c) => !(c.is_alphanumeric() || c == '.'),
+            None => true,
+        };
+        let mut after = line.get(at + version.len()..).unwrap_or_default().chars();
+        let ends = match after.next() {
+            Some('.') => !after.next().is_some_and(char::is_alphanumeric),
+            Some(c) => !(c.is_alphanumeric() || c == '-' || c == '+'),
+            None => true,
+        };
+        starts && ends
+    })
+}
+
 fn changelog(root: &Path) -> Result<(Vec<String>, Vec<String>)> {
     let log = root.join("CHANGELOG.md");
     if !log.is_file() && config::is_internal(root) {
@@ -198,9 +217,9 @@ fn changelog(root: &Path) -> Result<(Vec<String>, Vec<String>)> {
         ));
     }
     let text = pyfs::read_text(&log)?;
-    let has_heading = py::splitlines(&text)
-        .into_iter()
-        .any(|ln| ln.starts_with("## ") && ln.contains(&version));
+    let has_heading = text::strip_fences(&text)
+        .iter()
+        .any(|ln| ln.starts_with("## ") && names_version(ln, &version));
     if !has_heading {
         return Ok((
             vec![format!(

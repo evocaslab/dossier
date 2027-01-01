@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- Fixed: `registry` takes the version and repository of a maturin package from its Cargo.toml also when that crate has
+  `publish = false` or no readme.
+- Fixed: `contracts` wants a changelog heading for exactly the declared version, outside code blocks: `1.0.0-rc.1` no
+  longer stands for `1.0.0`.
 - `quality` recognizes Just recipes with default arguments. `registry` resolves inherited Cargo README paths
   from the workspace root.
 - Markdown checks respect fence lengths and markers, ignore example review dates and resolve encoded heading
