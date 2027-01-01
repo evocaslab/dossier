@@ -328,6 +328,37 @@ def test_trace_invalid_items_json_exits_2(tmp_path: Path) -> None:
     assert "unknown trace: invalid items JSON" in res.stdout
 
 
+def test_trace_broken_features_file_exits_2(tmp_path: Path) -> None:
+    _seed_repo(tmp_path)
+    _ = (tmp_path / "docs" / "features.yaml").write_text("schema: 2\nfeatures: []\n", encoding="utf-8")
+    items_file = tmp_path / "items.json"
+    _ = items_file.write_text("[]", encoding="utf-8")
+    res = run_cli("trace", "--items", str(items_file), "--root", str(tmp_path))
+    assert res.exit_code == 2, res.output
+    assert "unknown trace:" in res.stdout
+    assert "features" in res.stdout
+
+
+def test_trace_diff_that_git_cannot_read_exits_2(tmp_path: Path) -> None:
+    _seed_repo(tmp_path)
+    items_file = tmp_path / "items.json"
+    _ = items_file.write_text("[]", encoding="utf-8")
+    args = ("trace", "--items", str(items_file), "--root", str(tmp_path), "--diff", "missing..HEAD")
+
+    no_repository = run_cli(*args)
+    assert no_repository.exit_code == 2, no_repository.output
+    assert "unknown trace:" in no_repository.stdout
+
+    _git(tmp_path, "init")
+    _git(tmp_path, "config", "user.email", "test@example.com")
+    _git(tmp_path, "config", "user.name", "Test User")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-m", "init stories")
+    unknown_revision = run_cli(*args)
+    assert unknown_revision.exit_code == 2, unknown_revision.output
+    assert "unknown trace:" in unknown_revision.stdout
+
+
 def test_trace_diff_rejects_option_in_right_endpoint(tmp_path: Path) -> None:
     _seed_repo(tmp_path)
     items_file = tmp_path / "items.json"
