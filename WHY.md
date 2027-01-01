@@ -4,6 +4,17 @@ For maintainers who want a repo's explaining documents to stay present and curre
 each missing or stale part in one line. Unlike a general repo linter, it knows the parts a repo of each kind needs
 (purpose, reasoning, design, contract, trust, help, agents) and checks their content form, not only that a file exists.
 
+## In plain words
+
+Imagine handing someone the keys to a house without a welcome note, a map of
+the fuse box, or a list of recent repairs. `dossier` is an automated checklist
+that makes sure every software project ships with its essential paperwork in
+place before anyone gets lost. On every change, it checks that the front-door
+README, the notes explaining past decisions, the user stories, the change log,
+and every link between them are all present, current, and working. When a page
+is missing, broken, or past its review date, it points out the exact gap right
+away instead of letting the project's instructions quietly go stale.
+
 ## Why use it
 
 - One command covers the README front door, links and anchors, decision records, user stories tied to real test
