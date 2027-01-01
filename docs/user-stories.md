@@ -46,8 +46,12 @@ accept:
     test: test_links_in_code_are_not_checked
   - gwt: Given a link to a file outside the repo, when dossier check links runs, then it fails even if the file exists.
     test: test_links_refuse_a_file_outside_the_repo
-  - gwt: Given a README over 150 lines, when dossier check links runs, then it passes with a size warning.
-    test: test_links_long_readme_warns_but_passes
+  - gwt: Given a README that is long, slow to its first command, repeats itself and leaves a docs page unlinked, when dossier check readme-shape runs, then it passes with a warning for each.
+    test: test_readme_shape_warns_by_default
+  - gwt: Given readme_shape with strict, when the README has such a warning, then dossier check readme-shape fails and names it.
+    test: test_readme_shape_strict_fails_with_each_rule
+  - gwt: Given a max_lines that an earlier commit had lower, when dossier check readme-shape runs, then it fails.
+    test: test_readme_shape_limit_may_only_go_down
   - gwt: Given a built story naming a Rust test inline in src/ or a skipped or ignored test, when dossier check stories runs, then the inline one passes and the skipped one fails with its name.
     test: test_stories_skipped_or_ignored_test_fails_with_name
   - gwt: Given a story yaml block with an unknown key or a wrong type, when dossier check stories runs, then it fails and names docs/user-stories.md:LINE:COL.

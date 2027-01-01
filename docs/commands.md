@@ -1,4 +1,25 @@
-# The other commands
+# The commands
+
+This list is printed by the CLI and checked by [`generated:`](configuration.md#dossieryaml). How to run `dossier check`
+as a hook, an Action or in a script: [usage.md](usage.md).
+
+<!-- dossier:commands:start -->
+
+```text
+dossier check [NAME] [--root DIR] [--skip CHECK]... [--results FILE]... [--fix | --diff] [--json | --format check-result]
+dossier new PART [--root DIR] [--slug SLUG] [--force] [--dry-run] [--json]
+dossier masthead [--root DIR] [--write]
+dossier readme [--root DIR] [--write]
+dossier quality [--root DIR] [--write]
+dossier quickstart [--root DIR]
+dossier registry [--root DIR] [--write] [--live]
+dossier index [--root DIR] [--json]
+dossier trace --items FILE [--root DIR] [--diff BASE..HEAD] [--json | --format check-result]
+dossier agent-help [--commands]
+dossier --version
+```
+
+<!-- dossier:commands:end -->
 
 ## The registry README
 

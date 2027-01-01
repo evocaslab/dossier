@@ -137,6 +137,15 @@ pub struct Drift {
     pub max_commits: Option<i128>,
 }
 
+/// The optional `readme_shape:` section.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReadmeShape {
+    /// The line limit of README.md; it may only go down.
+    pub max_lines: Option<i128>,
+    /// Whether a warning of `readme-shape` is a failure.
+    pub strict: bool,
+}
+
 /// The parsed file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dossier {
@@ -154,6 +163,8 @@ pub struct Dossier {
     pub drift: Option<Drift>,
     /// The readme section.
     pub readme: Option<Readme>,
+    /// The readme-shape section.
+    pub readme_shape: ReadmeShape,
     /// `public` or `internal`.
     pub profile: String,
     /// `tag` or empty.
@@ -474,6 +485,34 @@ fn parse_drift(raw: Option<&Value>) -> Result<Option<Drift>, ConfigError> {
     Ok(Some(Drift { max_commits }))
 }
 
+fn parse_readme_shape(raw: Option<&Value>) -> Result<ReadmeShape, ConfigError> {
+    let map = match raw {
+        None | Some(Value::Null) => return Ok(ReadmeShape::default()),
+        Some(Value::Map(map)) => map,
+        Some(_) => return bad("`readme_shape` must be a mapping with `max_lines` or `strict`"),
+    };
+    let max_lines = match map.get("max_lines") {
+        None | Some(Value::Null) => None,
+        Some(Value::Int(n)) if *n > 0 => Some(*n),
+        Some(_) => return bad("readme_shape `max_lines` must be a positive integer"),
+    };
+    let strict = match map.get("strict") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(flag)) => *flag,
+        Some(_) => return bad("readme_shape `strict` must be true or false"),
+    };
+    Ok(ReadmeShape { max_lines, strict })
+}
+
+/// `readme_shape.max_lines` of a `dossier.yaml` text, for example an older version of the file.
+#[must_use]
+pub fn max_lines_in(text: &str) -> Option<i128> {
+    let data = yaml::load(text).ok()?;
+    parse_readme_shape(data.as_map()?.get("readme_shape"))
+        .ok()?
+        .max_lines
+}
+
 /// Whether `<root>/dossier.yaml` selects the internal profile; false when missing or broken.
 #[must_use]
 pub fn is_internal(root: &Path) -> bool {
@@ -569,6 +608,7 @@ pub fn load(root: &Path) -> Result<Dossier, ConfigError> {
         boundaries: parse_boundaries(data.get("boundaries"))?,
         readme: parse_readme(data.get("readme"), masthead.as_ref())?,
         drift: parse_drift(data.get("drift"))?,
+        readme_shape: parse_readme_shape(data.get("readme_shape"))?,
         masthead,
         profile,
         version,

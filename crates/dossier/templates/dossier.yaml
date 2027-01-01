@@ -28,3 +28,6 @@ parts:
 #   cmd: [lint-imports]
 # drift:                # fail `dossier check drift` above N commits; omit to warn only
 #   max_commits: 5
+# readme_shape:         # fail on a long or repeating README; omit to warn only. max_lines may only go down
+#   max_lines: 100
+#   strict: true

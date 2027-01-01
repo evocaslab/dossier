@@ -7,7 +7,7 @@ use crate::model::CheckResult;
 use crate::{config, pyfs, text};
 
 const NAME: &str = "reachable";
-const MAX_HOPS: usize = 2;
+pub(super) const MAX_HOPS: usize = 2;
 const PAGE_SUFFIXES: [&str; 3] = [".md", ".html", ".htm"];
 const EXEMPT_PREFIXES: [&str; 2] = ["AGENTS.md", "LICENSE"];
 
@@ -41,7 +41,7 @@ fn targets(root: &Path, page: &Path) -> HashSet<PathBuf> {
 }
 
 /// The resolved paths README.md reaches in at most [`MAX_HOPS`] links (README itself included).
-fn reached(root: &Path) -> HashSet<PathBuf> {
+pub(super) fn reached(root: &Path) -> HashSet<PathBuf> {
     let start = pyfs::resolve(&root.join("README.md"));
     let mut seen = HashSet::from([start.clone()]);
     let mut frontier = vec![start];

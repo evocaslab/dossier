@@ -18,9 +18,9 @@ parts:
     present: [CONTRIBUTING.md]
   agents:
     present: [AGENTS.md, skills/dossier/SKILL.md]
-# The README command list is what the CLI prints.
+# The command list of docs/commands.md is what the CLI prints.
 generated:
-  - path: README.md
+  - path: docs/commands.md
     block: commands
     cmd: [uv, run, --frozen, dossier, agent-help, --commands]
 # The crate's layers (ARCHITECTURE.md); through uv so a global `dossier` finds the project's pytest.
@@ -40,4 +40,7 @@ masthead:
   links:
     - {text: Changelog, url: CHANGELOG.md}
     - {text: Why, url: WHY.md}
-  needs: true
+# The README stays a front page: a warning of `readme-shape` fails here, and the limit may only go down.
+readme_shape:
+  max_lines: 100
+  strict: true

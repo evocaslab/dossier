@@ -4,6 +4,10 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **New check `readme-shape`:** warns when README.md is no longer a front page: over 100 lines, one section longer than
+  the rest, over 150 words before the first code block, a sentence said twice, or a page under `docs/` that the README
+  does not reach. `readme_shape: {max_lines: N, strict: true}` in `dossier.yaml` makes it fail; `max_lines` may only go
+  down. The size warning of `links` (150 lines) moved here.
 - Fixed: the commands that write check where the target file is before they write it.
 
 ## 0.10.0 - 2026-12-29
