@@ -357,6 +357,8 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
 mod tests {
     use super::*;
 
+    const NONE: [(usize, usize); 0] = [];
+
     fn found(content: &str) -> Vec<(usize, usize)> {
         repeats(&prose(content))
     }
@@ -370,28 +372,28 @@ mod tests {
     #[test]
     fn code_comments_tables_and_short_lines_do_not_repeat() {
         let line = "Check that a repo carries the documents that explain it.";
-        assert!(
+        assert_eq!(
             found(&format!(
                 "{line}\n\n\n```\n{line}\n```\n\n<!-- {line} -->\n"
-            ))
-            .is_empty()
+            )),
+            NONE
         );
-        assert!(found(&format!("{line}\n\n\n\n| {line} |\n| --- |\n")).is_empty());
-        assert!(found("See the docs.\n\n\n\nSee the docs.\n").is_empty());
+        assert_eq!(found(&format!("{line}\n\n\n\n| {line} |\n| --- |\n")), NONE);
+        assert_eq!(found("See the docs.\n\n\n\nSee the docs.\n"), NONE);
     }
 
     #[test]
     fn neighbours_and_commands_in_code_do_not_repeat() {
         let list = "- On Debian the tool comes from the official packages.\n- On Fedora the tool comes from the official packages.\n";
-        assert!(found(list).is_empty());
+        assert_eq!(found(list), NONE);
         let command = "Run `tool copy --from a --to b --kind photo`.";
-        assert!(found(&format!("{command}\n\n\n\nThen {command}\n")).is_empty());
+        assert_eq!(found(&format!("{command}\n\n\n\nThen {command}\n")), NONE);
     }
 
     #[test]
     fn different_sentences_about_one_subject_pass() {
         let page = "Install the tool with cargo from crates.io today.\n\n\n\nRun the tool in the root of your repo to see each check.\n";
-        assert!(found(page).is_empty());
+        assert_eq!(found(page), NONE);
     }
 
     #[test]
