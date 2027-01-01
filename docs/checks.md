@@ -2,7 +2,7 @@
 
 - `front-door`: README title and opening sentence. In a repo with `dossier.yaml`, also: an install and a usage section
   with a code block (`## Quick start` answers both), a maturity line (`Status: stable`, `beta`, `experimental`, `in use`,
-  `archived`, ...; or a repostatus.org badge), and a link to WHY.md, ARCHITECTURE.md, SECURITY.md and CONTRIBUTING.md
+  `archived`, ...; or a repostatus.org badge), and a link to the `reasoning` page (WHY.md or a path in `reasoning.present`), the `design` page (ARCHITECTURE.md or `design.present`), SECURITY.md and CONTRIBUTING.md
   (none for an exempt part; SECURITY and CONTRIBUTING may link the owner's `.github` repository).
 - `links`: relative links and anchors in README, ARCHITECTURE and `docs/`.
 - `dossier`: every part the kind requires is listed with existing paths, or exempt with a reason.
