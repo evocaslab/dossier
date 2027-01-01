@@ -306,12 +306,11 @@ fn rewrite_outside_code(chunk: &str, change: &mut dyn FnMut(&str) -> String) -> 
 
 fn walk_targets(content: &str, change: &mut dyn FnMut(&str) -> String) -> String {
     let mut out = String::with_capacity(content.len());
-    let mut fenced = false;
+    let mut fence = text::Fence::default();
     for line in content.split_inclusive('\n') {
-        if text::is_fence(line) {
-            fenced = !fenced;
+        if fence.contains(line) {
             out.push_str(line);
-        } else if !fenced {
+        } else {
             let mut last = 0;
             for span in CODE_SPAN.find_iter(line) {
                 let outside = line.get(last..span.start()).unwrap_or_default();
@@ -321,8 +320,6 @@ fn walk_targets(content: &str, change: &mut dyn FnMut(&str) -> String) -> String
             }
             let tail = line.get(last..).unwrap_or_default();
             out.push_str(&rewrite_outside_code(tail, change));
-        } else {
-            out.push_str(line);
         }
     }
     out
@@ -332,12 +329,10 @@ fn walk_targets(content: &str, change: &mut dyn FnMut(&str) -> String) -> String
 #[must_use]
 pub fn targets(content: &str) -> Vec<(usize, String)> {
     let mut out = Vec::new();
-    let mut fenced = false;
+    let mut fence = text::Fence::default();
     for (idx, line) in py::splitlines(content).into_iter().enumerate() {
         let number = idx + 1;
-        if text::is_fence(line) {
-            fenced = !fenced;
-        } else if !fenced {
+        if !fence.contains(line) {
             let mut found = Vec::new();
             let _ = walk_targets(line, &mut |target| {
                 found.push(target.to_owned());
@@ -654,6 +649,21 @@ mod tests {
             found,
             vec!["a.svg", "ci.yml", "b.png", "c.md", "d.svg", "e.svg", "f.md"]
         );
+    }
+
+    #[test]
+    fn a_fence_line_inside_a_longer_or_other_fence_does_not_end_the_block() {
+        for (open, inner) in [("````", "```"), ("```", "~~~")] {
+            let text = format!("{open}\n{inner}\n[fenced](no.md)\n{open}\n[after](yes.md)\n");
+            let found: Vec<String> = targets(&text).into_iter().map(|(_, t)| t).collect();
+            assert_eq!(found, vec!["yes.md"], "{open} holding {inner}");
+            let rewritten = walk_targets(&text, &mut |target| format!("x/{target}"));
+            assert_eq!(
+                rewritten,
+                text.replace("yes.md", "x/yes.md"),
+                "{open} holding {inner}"
+            );
+        }
     }
 
     #[test]

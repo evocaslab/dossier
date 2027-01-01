@@ -8,6 +8,8 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
   from the workspace root.
 - Markdown checks respect fence lengths and markers, ignore example review dates and resolve encoded heading
   and recovery links. Inline backticks no longer hide marked quickstart blocks.
+- Fixed: `registry` no longer rewrites or reports links inside a code block that holds another fence line.
+- The trademark notice names both code licences (MIT or Apache-2.0).
 - `front-door` no longer counts “User guide” as a run section. Masthead badges reject missing package names
   and malformed repository names.
 - **New check `readme-shape`:** warns when README.md is no longer a front page: over 100 lines, one section longer than
