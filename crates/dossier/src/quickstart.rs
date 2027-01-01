@@ -1,14 +1,12 @@
 //! `dossier quickstart`: run the README blocks marked `<!-- dossier:run -->` (CI).
 
 use std::path::Path;
-use std::sync::LazyLock;
 use std::time::Duration;
 
 use needs_core::py;
-use regex::Regex;
 
 use crate::model::CheckResult;
-use crate::pat::re;
+use crate::text::{Fence, closes_fence, fence_marker};
 use crate::{proc, pyfs};
 
 const NAME: &str = "quickstart";
@@ -17,8 +15,6 @@ const README: &str = "README.md";
 const TIMEOUT_SECS: u64 = 300;
 const SHELLS: [&str; 6] = ["", "bash", "sh", "shell", "console", "zsh"];
 const TAIL_LINES: usize = 40;
-
-static FENCE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(`{3,}|~{3,})"));
 
 struct Block {
     line: usize,
@@ -53,44 +49,32 @@ fn collect_commands(body: &[&str]) -> Vec<String> {
     out
 }
 
-fn fence_after(lines: &[&str], start: usize) -> Result<usize, String> {
+fn fence_after<'a>(lines: &[&'a str], start: usize) -> Result<(usize, &'a str), String> {
     let mut idx = start + 1;
     while idx < lines.len() && py::strip(lines[idx]).is_empty() {
         idx += 1;
     }
-    if idx >= lines.len() || !FENCE.is_match(lines[idx]) {
+    let Some(mark) = lines.get(idx).copied().and_then(fence_marker) else {
         return Err(format!(
             "line {}: {MARKER} is not followed by a fenced code block",
             start + 1
         ));
-    }
-    Ok(idx)
+    };
+    Ok((idx, mark))
 }
 
 fn parse(text: &str) -> Result<Vec<Block>, String> {
     let lines = py::splitlines(text);
     let mut blocks = Vec::new();
-    let mut fence = String::new();
+    let mut fence = Fence::default();
     let mut idx = 0;
     while idx < lines.len() {
         let stripped = py::strip(lines[idx]);
-        let matched = FENCE
-            .captures(lines[idx])
-            .and_then(|c| c.get(1))
-            .map(|m| m.as_str().to_owned());
-        if !fence.is_empty() {
-            if matched.as_deref() == Some(fence.as_str()) && stripped == fence {
-                fence.clear();
-            }
-        } else if stripped == MARKER {
+        if !fence.contains(lines[idx]) && stripped == MARKER {
             let marker = idx;
-            let open_at = fence_after(&lines, marker)?;
+            let (open_at, mark) = fence_after(&lines, marker)?;
             let opener = py::strip(lines[open_at]);
-            let mark = FENCE
-                .captures(lines[open_at])
-                .and_then(|c| c.get(1))
-                .map_or_default(|m| m.as_str().to_owned());
-            let after = py::strip(opener.strip_prefix(&mark).unwrap_or(opener));
+            let after = py::strip(opener.strip_prefix(mark).unwrap_or(opener));
             let lang = after.split_whitespace().next().unwrap_or("");
             if !SHELLS.contains(&lang) {
                 return Err(format!(
@@ -98,7 +82,7 @@ fn parse(text: &str) -> Result<Vec<Block>, String> {
                     marker + 1
                 ));
             }
-            let close = (open_at + 1..lines.len()).find(|&j| py::strip(lines[j]) == mark);
+            let close = (open_at + 1..lines.len()).find(|&j| closes_fence(lines[j], mark));
             let Some(close) = close else {
                 return Err(format!(
                     "line {}: the marked block is never closed",
@@ -110,8 +94,6 @@ fn parse(text: &str) -> Result<Vec<Block>, String> {
                 commands: collect_commands(&lines[open_at + 1..close]),
             });
             idx = close;
-        } else if let Some(mark) = matched {
-            fence = mark;
         }
         idx += 1;
     }
@@ -203,6 +185,12 @@ mod tests {
 
     use super::*;
     use crate::model::Status;
+
+    #[test]
+    fn inline_backticks_do_not_hide_a_marked_block() {
+        let md = "```inline```\n<!-- dossier:run -->\n```sh\necho hi\n```";
+        assert_eq!(parse(md).unwrap()[0].commands, ["echo hi"]);
+    }
 
     #[test]
     fn skips_marker_inside_fence() {

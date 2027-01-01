@@ -404,3 +404,16 @@ def test_agent_help_commands_is_a_block_of_usage_lines() -> None:
     assert lines[-1] == "```"
     assert all(ln.startswith("dossier ") for ln in lines[1:-1])
     assert "dossier --version" in lines
+
+
+def test_encoded_heading_fragment(tmp_path: Path) -> None:
+    page = "## Café\n\n[Café](#Caf%C3%A9)\n"
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    status, msg, _ = check_one("links", tmp_path)
+    assert status == "ok", msg
+
+
+def test_fenced_review_date_is_ignored(tmp_path: Path) -> None:
+    page = "```markdown\nReviewed against the code on 2000-01-01\n```\n"
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    assert check_one("freshness", tmp_path)[0] == "unknown"

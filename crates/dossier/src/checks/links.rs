@@ -191,7 +191,7 @@ fn check_target(
         }
         if known
             .get(&resolved)
-            .is_some_and(|set| !set.contains(&fragment.to_lowercase()))
+            .is_some_and(|set| !set.contains(&text::unquote(fragment).to_lowercase()))
         {
             return Ok("heading not found".to_owned());
         }
