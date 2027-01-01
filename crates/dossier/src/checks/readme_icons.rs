@@ -8,9 +8,10 @@ use crate::pat::re;
 use crate::text;
 
 /// What a heading is about, and its sign. Each sign is one code point: a variation selector would stay in the anchor.
-static SIGNS: LazyLock<[(Regex, &str); 10]> = LazyLock::new(|| {
+static SIGNS: LazyLock<[(Regex, &str); 11]> = LazyLock::new(|| {
     [
         (r"install(?:ation|ing)?", "📦"),
+        (r"use with ai agents", "🤖"),
         (
             r"use|using|usage|quick ?start|getting started|how to use",
             "🚀",
@@ -77,6 +78,7 @@ mod tests {
             "Install 📦",
             "Quick start 🚀",
             "License 📄",
+            "Use with AI agents 🤖",
             "How it works",
             "Limits 🚧",
         ] {

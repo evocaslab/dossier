@@ -78,15 +78,21 @@ uv run dossier check links
 | see what each check asks for | [docs/checks.md](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/checks.md) |
 | set up `dossier.yaml` and the README blocks | [docs/configuration.md](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/configuration.md) |
 | look up a command | [docs/commands.md](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/commands.md) |
-| let an AI agent run it | [skills/dossier/SKILL.md](https://github.com/evocaslab/dossier/blob/v0.10.0/skills/dossier/SKILL.md), or `npx skills add evocaslab/dossier` |
 | change dossier | [CONTRIBUTING.md](https://github.com/evocaslab/dossier/blob/v0.10.0/CONTRIBUTING.md), [ARCHITECTURE.md](https://github.com/evocaslab/dossier/blob/v0.10.0/ARCHITECTURE.md), [user stories](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/user-stories.md), [decisions](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/decisions) |
+| install what it needs to develop | [docs/needs.md](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/needs.md) |
 | report a vulnerability | [SECURITY.md](https://github.com/evocaslab/dossier/blob/v0.10.0/SECURITY.md) |
+
+## Use with AI agents 🤖
+
+`npx skills add evocaslab/dossier` installs [the skill](https://github.com/evocaslab/dossier/blob/v0.10.0/skills/dossier/SKILL.md): how to run the checks and fill the
+parts. `dossier agent-help` prints all commands, flags and exit codes on one page.
+
+## How this is built
+
+Most of this code and documentation is written by AI coding agents under the maintainer's direction. Every change passes
+the repository's automated checks before it lands; not every line is reviewed by a person.
 
 ## License 📄
 
 Code under [Apache-2.0](https://github.com/evocaslab/dossier/blob/v0.10.0/LICENSE-APACHE) or [MIT](https://github.com/evocaslab/dossier/blob/v0.10.0/LICENSE-MIT), your choice; documentation under CC BY 4.0. The name and
 the logo are reserved ([TRADEMARKS.md](https://github.com/evocaslab/dossier/blob/v0.10.0/TRADEMARKS.md), [BRAND.md](https://github.com/evocaslab/dossier/blob/v0.10.0/BRAND.md), [brand/brand.yaml](https://github.com/evocaslab/dossier/blob/v0.10.0/brand/brand.yaml)).
-
-## Needs 🧰
-
-What it takes to run and work on this repo: [docs/needs.md](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/needs.md), generated from `needs.yaml`.

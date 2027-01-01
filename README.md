@@ -77,15 +77,21 @@ uv run dossier check links
 | see what each check asks for | [docs/checks.md](docs/checks.md) |
 | set up `dossier.yaml` and the README blocks | [docs/configuration.md](docs/configuration.md) |
 | look up a command | [docs/commands.md](docs/commands.md) |
-| let an AI agent run it | [skills/dossier/SKILL.md](skills/dossier/SKILL.md), or `npx skills add evocaslab/dossier` |
 | change dossier | [CONTRIBUTING.md](CONTRIBUTING.md), [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md), [decisions](docs/decisions/) |
+| install what it needs to develop | [docs/needs.md](docs/needs.md) |
 | report a vulnerability | [SECURITY.md](SECURITY.md) |
+
+## Use with AI agents 🤖
+
+`npx skills add evocaslab/dossier` installs [the skill](skills/dossier/SKILL.md): how to run the checks and fill the
+parts. `dossier agent-help` prints all commands, flags and exit codes on one page.
+
+## How this is built
+
+Most of this code and documentation is written by AI coding agents under the maintainer's direction. Every change passes
+the repository's automated checks before it lands; not every line is reviewed by a person.
 
 ## License 📄
 
 Code under [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), your choice; documentation under CC BY 4.0. The name and
 the logo are reserved ([TRADEMARKS.md](TRADEMARKS.md), [BRAND.md](BRAND.md), [brand/brand.yaml](brand/brand.yaml)).
-
-## Needs 🧰
-
-What it takes to run and work on this repo: [docs/needs.md](docs/needs.md), generated from `needs.yaml`.
