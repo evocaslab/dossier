@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn captures_output_and_code() {
-        let Some(sh) = which("sh") else { return };
+        let sh = which("sh").expect("sh must be on PATH");
         let args = ["-c".to_owned(), "echo out; echo err >&2; exit 3".to_owned()];
         let done = run(&sh, &args, Path::new("."), Duration::from_secs(10));
         assert_eq!(
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn a_slow_command_times_out() {
-        let Some(sh) = which("sh") else { return };
+        let sh = which("sh").expect("sh must be on PATH");
         let args = ["-c".to_owned(), "sleep 5".to_owned()];
         let done = run(&sh, &args, Path::new("."), Duration::from_millis(100));
         assert!(matches!(done, Ok(None)));

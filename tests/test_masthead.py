@@ -35,6 +35,7 @@ def test_write_reproduces_the_golden(case: str, tmp_path: Path) -> None:
 
 
 def test_dark_logo_is_a_picture_with_a_dark_source() -> None:
+    assert run_cli("masthead", "--root", str(FIXTURES / "ui")).exit_code == 0
     text = (FIXTURES / "ui" / "README.md").read_text(encoding="utf-8")
     assert 'media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg"' in text
     assert '<img src="brand/logo.svg"' in text
