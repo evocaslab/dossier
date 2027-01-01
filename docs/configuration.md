@@ -38,6 +38,21 @@ manifest is not read. No such tag is `unknown`, so a CI checkout must fetch the 
 version: tag
 ```
 
+### `readme_shape`: a short README
+
+`dossier check readme-shape` only warns until you ask for more:
+
+```yaml
+readme_shape:
+  max_lines: 140   # fail above this; replaces the aim of 100 lines
+  strict: true     # every other warning of the check fails too
+```
+
+Start with today's length of a long README and lower `max_lines` each time you move a part out. The number may only go
+down: the check compares it with every earlier version of `dossier.yaml` in git and fails when it was lower before. A
+shallow clone hides the earlier versions, so a CI job that should catch this needs `fetch-depth: 0`. An older dossier
+ignores the key.
+
 ### `profile`: a smaller set for private repos
 
 `profile: internal` asks for what the maintainer and an agent need. Without the key (or with `profile: public`) the

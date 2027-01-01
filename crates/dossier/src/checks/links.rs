@@ -15,9 +15,6 @@ use crate::pat::{fancy, re};
 use crate::{proc, pyfs, text};
 
 const NAME: &str = "links";
-const README_MAX_LINES: usize = 150;
-const MIN_SECTIONS: usize = 3;
-const LONG_SECTION_LINES: usize = 40;
 const MAX_TAG: usize = 10_000;
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -42,7 +39,8 @@ static TAG_END: LazyLock<Regex> = LazyLock::new(|| re(r"\A\s*/?>"));
 
 /// GitHub-style anchor for a heading.
 fn slug(heading: &str) -> String {
-    let lower = heading.to_lowercase();
+    // GitHub trims the heading, not the slug: `Install 📦` becomes `install-`.
+    let lower = py::strip(heading).to_lowercase();
     let stripped = EMPHASIS.replace_all(&lower, |caps: &fancy_regex::Captures<'_, str>| {
         caps.get(1)
             .or_else(|| caps.get(3))
@@ -50,7 +48,7 @@ fn slug(heading: &str) -> String {
             .to_owned()
     });
     let cleaned = NON_WORD.replace_all(&stripped, "");
-    py::strip(&cleaned).replace(' ', "-")
+    cleaned.replace(' ', "-")
 }
 
 /// Anchors written as HTML: any opening tag's `id`, and the older `<a name="x">`.
@@ -110,35 +108,7 @@ fn anchors(path: &Path) -> Result<HashSet<String>> {
     Ok(found)
 }
 
-fn size_warning(readme: &Path) -> Result<String> {
-    let content = pyfs::read_text(readme)?;
-    let lines = py::splitlines(&content);
-    if lines.len() > README_MAX_LINES {
-        return Ok(format!(
-            "README.md has {} lines (over {README_MAX_LINES}): move detail to docs/ pages",
-            lines.len()
-        ));
-    }
-    let mut sizes: Vec<usize> = Vec::new();
-    for line in text::strip_fences(&lines.join("\n")) {
-        if line.starts_with("## ") {
-            sizes.push(0);
-        } else if let Some(last) = sizes.last_mut() {
-            *last += 1;
-        }
-    }
-    let max_size = sizes.iter().copied().max().unwrap_or(0);
-    let total: usize = sizes.iter().sum();
-    if sizes.len() >= MIN_SECTIONS && max_size >= LONG_SECTION_LINES && max_size > total - max_size
-    {
-        return Ok(format!(
-            "one README.md section has {max_size} lines, more than all the others together: split it"
-        ));
-    }
-    Ok(String::new())
-}
-
-fn not_ignored(root: &Path, paths: Vec<PathBuf>) -> Vec<PathBuf> {
+pub(super) fn not_ignored(root: &Path, paths: Vec<PathBuf>) -> Vec<PathBuf> {
     if paths.is_empty() {
         return paths;
     }
@@ -267,22 +237,11 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
             format!("{} broken: {}", broken.len(), broken.join("; ")),
         ));
     }
-    let message = format!(
-        "{count} relative link(s) in {} file(s) resolve",
-        files.len()
-    );
-    let readme = root.join("README.md");
-    let warning = if readme.is_file() {
-        size_warning(&readme)?
-    } else {
-        String::new()
-    };
     Ok(CheckResult::ok(
         NAME,
-        if warning.is_empty() {
-            message
-        } else {
-            format!("{message}; warning: {warning}")
-        },
+        format!(
+            "{count} relative link(s) in {} file(s) resolve",
+            files.len()
+        ),
     ))
 }

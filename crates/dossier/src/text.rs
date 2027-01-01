@@ -25,7 +25,8 @@ static HTML_ATTR: LazyLock<Regex> =
 static SRCSET: LazyLock<Regex> = LazyLock::new(|| re(r#"\bsrcset\s*=\s*["']([^"']+)["']"#));
 static FENCE_INFO: LazyLock<Regex> =
     LazyLock::new(|| re(r"^(?P<quote>(?:\s*>)*)\s*(?P<fence>`{3,}|~{3,})(?P<info>[^`]*)$"));
-static LIST_ITEM: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(?:[-*+]|\d{1,9}[.)])\s"));
+/// A line that starts a list item.
+pub static LIST_ITEM: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(?:[-*+]|\d{1,9}[.)])\s"));
 static QUOTED: LazyLock<Fancy> = LazyLock::new(|| {
     fancy(
         r"(?s)\\[\\<`]|<!--.*?-->|(?<!`)(`+)(?!`)(?:[^\n]|\n(?![ \t]*(?:\n|[-*+] |\d{1,9}[.)] |#|\|)))+?(?<!`)\1(?!`)",

@@ -21,6 +21,7 @@ CHECKS: tuple[str, ...] = (
     "links",
     "dossier",
     "reachable",
+    "readme-shape",
     "decisions",
     "stories",
     "features",

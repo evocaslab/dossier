@@ -17,6 +17,8 @@ mod placeholders;
 pub(crate) mod quality;
 mod reachable;
 pub(crate) mod readme_current;
+mod readme_icons;
+mod readme_shape;
 pub(crate) mod registry;
 mod stories;
 mod testindex;
@@ -32,11 +34,12 @@ use crate::text;
 pub type Check = fn(&Path) -> Result<CheckResult>;
 
 /// Every check of the tool, in the order it runs, with its function when it is ported.
-pub const CHECKS: [(&str, Option<Check>); 17] = [
+pub const CHECKS: [(&str, Option<Check>); 18] = [
     ("front-door", Some(front_door::check)),
     ("links", Some(links::check)),
     ("dossier", Some(|root| Ok(dossier::check(root)))),
     ("reachable", Some(|root| Ok(reachable::check(root)))),
+    ("readme-shape", Some(readme_shape::check)),
     ("decisions", Some(decisions::check)),
     ("stories", Some(stories::check)),
     ("features", Some(|root| Ok(features::check(root)))),

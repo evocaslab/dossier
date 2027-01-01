@@ -226,19 +226,78 @@ def test_links_skips_gitignored_folders(tmp_path: Path) -> None:
     assert check_one("links", tmp_path)[0] == "ok"
 
 
-def test_links_long_readme_warns_but_passes(tmp_path: Path) -> None:
-    _ = (tmp_path / "README.md").write_text("# T\n" + "line\n" * 160, encoding="utf-8")
-    status, msg, _ = check_one("links", tmp_path)
+@pytest.mark.parametrize(("anchor", "status"), [("install-", "ok"), ("install", "fail")])
+def test_links_heading_with_an_icon_has_githubs_anchor(tmp_path: Path, anchor: str, status: str) -> None:
+    page = f"# T\n\n[install](#{anchor})\n\n## Install 📦\n"
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    assert check_one("links", tmp_path)[0] == status
+
+
+def _shape_repo(root: Path, readme: str, config: str = "") -> Path:
+    _ = (root / "dossier.yaml").write_text(f"schema: 1\nkind: cli\nparts: {{}}\n{config}", encoding="utf-8")
+    _ = (root / "README.md").write_text(readme, encoding="utf-8")
+    return root
+
+
+_SHAPE_RULES = (
+    "lines",
+    "words before the first code block",
+    "line 7 repeats line 3",
+    "docs/lost.md",
+    "`Use`: end it with 🚀",
+)
+
+
+def test_readme_shape_strict_fails_with_each_rule() -> None:
+    status, msg, _ = check_one("readme-shape", FIXTURES / "readme-shape" / "fail")
+    assert status == "fail", msg
+    assert all(rule in msg for rule in _SHAPE_RULES), msg
+    assert "docs/linked.md" not in msg
+
+
+def test_readme_shape_warns_by_default(tmp_path: Path) -> None:
+    root = shutil.copytree(FIXTURES / "readme-shape" / "fail", tmp_path / "repo")
+    page = (root / "README.md").read_text(encoding="utf-8") + "\n" * 100
+    status, msg, _ = check_one("readme-shape", _shape_repo(root, page))
     assert status == "ok", msg
-    assert "warning: README.md has" in msg
+    assert "warning:" in msg
+    assert all(rule in msg for rule in _SHAPE_RULES), msg
 
 
-def test_links_one_dominant_section_warns_but_passes(tmp_path: Path) -> None:
+def test_readme_shape_one_dominant_section_warns(tmp_path: Path) -> None:
     body = "# T\n\n## A\n\nshort\n\n## B\n\nshort\n\n## C\n\n" + "long\n" * 50
-    _ = (tmp_path / "README.md").write_text(body, encoding="utf-8")
-    status, msg, _ = check_one("links", tmp_path)
+    status, msg, _ = check_one("readme-shape", _shape_repo(tmp_path, body))
     assert status == "ok", msg
-    assert "warning: one README.md section" in msg
+    assert "warning: one section has" in msg
+
+
+def test_readme_shape_limit_replaces_the_aim(tmp_path: Path) -> None:
+    config = "readme_shape: {max_lines: 120}\n"
+    status, msg, _ = check_one("readme-shape", _shape_repo(tmp_path, "# T\n" * 120, config))
+    assert (status, msg) == ("ok", "README.md has 120 lines (limit 120)")
+    status, msg, _ = check_one("readme-shape", _shape_repo(tmp_path, "# T\n" * 121, config))
+    assert status == "fail", msg
+
+
+@pytest.mark.parametrize(("limit", "status"), [(90, "ok"), (100, "ok"), (110, "fail")])
+def test_readme_shape_limit_may_only_go_down(tmp_path: Path, limit: int, status: str) -> None:
+    git = shutil.which("git")
+    assert git is not None
+    root = _shape_repo(tmp_path, "# T\n", "readme_shape: {max_lines: 100}\n")
+    identity = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
+    for args in (("init", "-q"), ("add", "."), (*identity, "commit", "-q", "-m", "one")):
+        _ = subprocess.run([git, *args], cwd=root, check=True)  # noqa: S603 - fixed git argv in test temp repo
+    got, msg, _ = check_one(
+        "readme-shape", _shape_repo(root, "# T\n", f"readme_shape: {{max_lines: {limit}}}\n")
+    )
+    assert got == status, msg
+
+
+@pytest.mark.parametrize("body", ["[1]", "{max_lines: 0}", "{max_lines: many}", "{strict: 1}"])
+def test_readme_shape_bad_settings_fail_the_dossier_check(tmp_path: Path, body: str) -> None:
+    status, msg, _ = check_one("dossier", _shape_repo(tmp_path, "# T\n", f"readme_shape: {body}\n"))
+    assert status == "fail", msg
+    assert "readme_shape" in msg
 
 
 def test_dossier_fail_names_missing_part_path_and_reason() -> None:

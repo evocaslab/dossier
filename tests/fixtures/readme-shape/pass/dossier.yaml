@@ -1,0 +1,6 @@
+schema: 1
+kind: cli
+parts: {}
+readme_shape:
+  max_lines: 20
+  strict: true

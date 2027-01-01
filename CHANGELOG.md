@@ -4,6 +4,11 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- **New check `readme-shape`:** warns when README.md is no longer a front page: over 100 lines, one section longer than
+  the rest, over 150 words before the first code block, a sentence said twice, a page under `docs/` that the README
+  does not reach, or a heading without its icon (`## Install 📦`; the table is in docs/checks.md). `readme_shape: {max_lines: N, strict: true}` in `dossier.yaml` makes it fail; `max_lines` may only go
+  down. The size warning of `links` (150 lines) moved here.
+- `links` computes the anchor of a heading that ends with an emoji as GitHub does: `## Install 📦` is `#install-`.
 - Fixed: the commands that write check where the target file is before they write it.
 
 ## 0.10.0 - 2026-12-29
