@@ -9,6 +9,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 - Markdown checks respect fence lengths and markers, ignore example review dates and resolve encoded heading
   and recovery links. Inline backticks no longer hide marked quickstart blocks.
 - Fixed: `registry` no longer rewrites or reports links inside a code block that holds another fence line.
+- Fixed: `registry` reads a code span closed by an equal backtick run, and no longer takes text after a code span
+  for a reference definition. `stories` keeps a block open over a shorter or different fence line, and a
+  multi-line skip or test attribute stays with its test.
 - The trademark notice names both code licences (MIT or Apache-2.0).
 - `front-door` no longer counts “User guide” as a run section. Masthead badges reject missing package names
   and malformed repository names.

@@ -39,7 +39,7 @@ const PRIVATE_CLASSIFIER: &str = "Private :: Do Not Upload";
 static GITHUB: LazyLock<Regex> =
     LazyLock::new(|| re(r"github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?(?:#.*)?$"));
 static SCHEME: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//|#)"));
-static CODE_SPAN: LazyLock<Regex> = LazyLock::new(|| re(r"(`+[^`]*`+)"));
+static CODE_SPAN: LazyLock<Fancy> = LazyLock::new(|| fancy(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)"));
 static TARGET: LazyLock<Fancy> = LazyLock::new(|| {
     fancy(
         r#"(?P<md>\]\(\s*<?)(?P<md_url>[^)\s>]+)|(?P<ref>^ {0,3}\[[^\]^]+\]:\s*<?)(?P<ref_url>[^\s>]+)|(?P<attr>\b(?:src|href|srcset)\s*=\s*(?P<q>["']))(?P<value>.*?)(?P=q)"#,
@@ -279,13 +279,19 @@ fn rewrite_srcset(value: &str, change: &mut dyn FnMut(&str) -> String) -> String
     out.join(", ")
 }
 
-fn rewrite_outside_code(chunk: &str, change: &mut dyn FnMut(&str) -> String) -> String {
+fn rewrite_outside_code(
+    chunk: &str,
+    starts_line: bool,
+    change: &mut dyn FnMut(&str) -> String,
+) -> String {
     TARGET
         .replace_all(chunk, |caps: &fancy_regex::Captures<'_, str>| {
             if let (Some(md), Some(md_url)) = (caps.name("md"), caps.name("md_url")) {
                 return format!("{}{}", md.as_str(), change(md_url.as_str()));
             }
-            if let (Some(rf), Some(ref_url)) = (caps.name("ref"), caps.name("ref_url")) {
+            if starts_line
+                && let (Some(rf), Some(ref_url)) = (caps.name("ref"), caps.name("ref_url"))
+            {
                 return format!("{}{}", rf.as_str(), change(ref_url.as_str()));
             }
             if let (Some(attr), Some(q), Some(val)) =
@@ -312,14 +318,14 @@ fn walk_targets(content: &str, change: &mut dyn FnMut(&str) -> String) -> String
             out.push_str(line);
         } else {
             let mut last = 0;
-            for span in CODE_SPAN.find_iter(line) {
+            for span in CODE_SPAN.find_iter(line).flatten() {
                 let outside = line.get(last..span.start()).unwrap_or_default();
-                out.push_str(&rewrite_outside_code(outside, change));
+                out.push_str(&rewrite_outside_code(outside, last == 0, change));
                 out.push_str(span.as_str());
                 last = span.end();
             }
             let tail = line.get(last..).unwrap_or_default();
-            out.push_str(&rewrite_outside_code(tail, change));
+            out.push_str(&rewrite_outside_code(tail, last == 0, change));
         }
     }
     out
@@ -526,7 +532,7 @@ pub(crate) fn write(root: &Path) -> Result<(Vec<String>, Vec<String>)> {
 fn ask_status(agent: &ureq::Agent, url: &str) -> u16 {
     match agent.head(url).header("User-Agent", "dossier").call() {
         Ok(response) => response.status().as_u16(),
-        Err(_) => 404,
+        Err(_) => 0,
     }
 }
 

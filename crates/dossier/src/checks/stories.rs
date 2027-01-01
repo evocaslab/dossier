@@ -50,14 +50,15 @@ fn split(content: &str) -> Split<'_> {
     let mut bad = Vec::new();
     let mut dupes = Vec::new();
     let mut target: Option<Target> = None;
-    let mut fenced = false;
+    let mut fence = text::Fence::default();
 
     for (idx, line) in py::splitlines(content).into_iter().enumerate() {
         let line_no = idx + 1;
-        if text::is_fence(line) {
-            fenced = !fenced;
-        }
-        let heading = if fenced { None } else { text::heading(line) };
+        let heading = if fence.contains(line) {
+            None
+        } else {
+            text::heading(line)
+        };
         if let Some((depth, title)) = heading {
             if depth == 2 {
                 if title == "Index" {
@@ -109,25 +110,23 @@ fn split(content: &str) -> Split<'_> {
 
 fn yaml_blocks_with_lines(lines: &[(usize, &str)]) -> Vec<(usize, String)> {
     let mut out = Vec::new();
-    let mut inside = false;
+    let mut fence = text::Fence::default();
     let mut is_yaml = false;
     let mut start_line = 1;
     let mut current: Vec<&str> = Vec::new();
     for &(line_no, line) in lines {
-        if text::is_fence(line) {
-            if !inside {
+        let was_open = fence.is_open();
+        if fence.contains(line) {
+            if !was_open {
                 let lang = py::strip(py::strip(line).trim_start_matches(['`', '~']));
                 is_yaml = matches!(lang, "yaml" | "yml");
                 start_line = line_no + 1;
                 current.clear();
+            } else if fence.is_open() {
+                current.push(line);
             } else if is_yaml {
                 out.push((start_line, current.join("\n")));
             }
-            inside = !inside;
-            continue;
-        }
-        if inside {
-            current.push(line);
         }
     }
     out

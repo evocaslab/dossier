@@ -35,17 +35,51 @@ static JS_CASE: LazyLock<Fancy> =
 static SHELL_DEF: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?m)^[ \t]*(?:function[ \t]+([\w-]+)|([\w-]+)[ \t]*\(\))"));
 
+/// Opened minus closed brackets on a line, outside strings and trailing comments.
+fn bracket_balance(line: &str) -> i32 {
+    let mut balance = 0;
+    let mut quote = None;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (quote, c) {
+            (Some(_), '\\') => {
+                chars.next();
+            }
+            (Some(q), _) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '#') if chars.peek() != Some(&'[') => break,
+            (None, '/') if chars.peek() == Some(&'/') => break,
+            (None, '(' | '[' | '{') => balance += 1,
+            (None, ')' | ']' | '}') => balance -= 1,
+            (None, _) => {}
+        }
+    }
+    balance
+}
+
 pub(super) fn scan_defs(text: &str, tests_only: bool) -> (HashSet<String>, HashSet<String>) {
     let mut live = HashSet::new();
     let mut skipped = HashSet::new();
     let mut attrs: Vec<&str> = Vec::new();
+    // Brackets still open in the last attribute: its continuation lines belong to it.
+    let mut depth = 0;
     for line in py::splitlines(text) {
         let stripped = py::strip(line);
-        if stripped.starts_with("#[") || stripped.starts_with('@') {
+        let def = DEF.captures(line);
+        // A definition ends an attribute whose brackets were miscounted.
+        if def.is_some() {
+            depth = 0;
+        }
+        let opens = depth == 0 && (stripped.starts_with("#[") || stripped.starts_with('@'));
+        if opens {
             attrs.push(stripped);
+        }
+        if opens || depth > 0 {
+            depth = (depth + bracket_balance(stripped)).max(0);
             continue;
         }
-        if let Some(caps) = DEF.captures(line)
+        if let Some(caps) = def
             && let Some(name) = caps.get(1).map(|m| m.as_str().to_owned())
         {
             let marked = attrs.iter().any(|a| RUST_TEST_ATTR.is_match(a));
