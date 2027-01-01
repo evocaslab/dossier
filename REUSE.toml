@@ -23,3 +23,16 @@ path = ["brand/favicon.svg", "brand/generated/**", "brand/logo-full-en.svg", "br
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 EvoCASLab"
 SPDX-License-Identifier = "LicenseRef-All-Rights-Reserved"
+
+# The unused masthead logo, kept as sources: its own notice.
+[[annotations]]
+path = "docs/design/masthead-logo/*.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 EvoCASLab"
+SPDX-License-Identifier = "LicenseRef-Brand"
+
+[[annotations]]
+path = ["docs/design/masthead-logo/brand.yaml", "docs/design/masthead-logo/brand.config.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 EvoCASLab"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
