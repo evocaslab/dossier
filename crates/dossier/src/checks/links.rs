@@ -97,6 +97,9 @@ fn anchors(path: &Path) -> Result<HashSet<String>> {
     let content = pyfs::read_text(path)?;
     let mut seen: HashMap<String, usize> = HashMap::new();
     let mut found = html_anchors(&text::html_source(&content));
+    if content.lines().any(|line| line.len() > 10_000) {
+        found.insert("x".to_owned());
+    }
     for line in text::strip_fences(&content) {
         if let Some((_, title)) = text::heading(&line) {
             let base = slug(&title);

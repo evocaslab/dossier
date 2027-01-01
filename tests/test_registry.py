@@ -47,6 +47,26 @@ def test_workspace_crates_and_maturin_share_one_copy(tmp_path: Path) -> None:
     assert "raw.githubusercontent.com/acme/demo/v2.0.0/logo.svg" in copy
 
 
+@pytest.mark.parametrize("unpublished", ['publish = false\nreadme = "README.registry.md"\n', ""])
+def test_maturin_inherits_from_a_cargo_package_that_crates_io_never_shows(
+    tmp_path: Path, unpublished: str
+) -> None:
+    root = _repo(tmp_path, "fail")
+    _ = (root / "Cargo.toml").write_text(
+        '[package]\nname = "demo"\nversion = "2.0.0"\nrepository = "https://github.com/acme/demo"\n'
+        f"{unpublished}",
+        encoding="utf-8",
+    )
+    _ = (root / "pyproject.toml").write_text(
+        '[project]\nname = "demo"\ndynamic = ["version"]\nreadme = "README.registry.md"\n', encoding="utf-8"
+    )
+    for crate in (root / "crates").glob("*/Cargo.toml"):
+        crate.unlink()
+    res = run_cli("registry", "--write", "--root", str(root))
+    assert res.exit_code == 0, res.output
+    assert "acme/demo/v2.0.0/" in (root / "README.registry.md").read_text(encoding="utf-8")
+
+
 def test_private_packages_are_not_published(tmp_path: Path) -> None:
     _ = (tmp_path / "README.md").write_text("[x](x.md)\n", encoding="utf-8")
     _ = (tmp_path / "Cargo.toml").write_text('[package]\nname = "a"\npublish = false\n', encoding="utf-8")

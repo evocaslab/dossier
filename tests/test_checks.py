@@ -197,8 +197,11 @@ def test_links_reads_a_long_line_of_open_tags_fast(tmp_path: Path, part: str) ->
     page = "# T\n\n[a](#x)\n\n" + part * 20_000 + "\n"
     _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
     start = time.monotonic()
-    _ = check_one("links", tmp_path)
+    status, msg, _ = check_one("links", tmp_path)
     assert time.monotonic() - start < limit_s
+    # The long line is read to its end and finds no anchor in it; giving up early is not a pass.
+    assert status == "fail", msg
+    assert "#x (heading not found)" in msg
 
 
 def test_links_refuse_a_file_outside_the_repo(tmp_path: Path) -> None:
