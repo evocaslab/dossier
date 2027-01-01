@@ -77,7 +77,8 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
     for path in files(root) {
         let content = pyfs::read_text(&path)?;
         let name = text::rel(root, &path);
-        for caps in REVIEWED.captures_iter(&content) {
+        let lines = text::strip_fences(&content);
+        for caps in REVIEWED.captures_iter(&lines.join("\n")) {
             if let Some(found) = caps.get(1).map(|m| m.as_str()) {
                 seen += 1;
                 if let Some(problem) =
@@ -88,7 +89,7 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
             }
         }
         if pyfs::name(&path) == "WHY.md" {
-            for found in checked_on_dates(&text::strip_fences(&content)) {
+            for found in checked_on_dates(&lines) {
                 seen += 1;
                 if let Some(problem) =
                     age_problem(&format!("{name} checked on"), &found, CHECKED_DAYS, now)

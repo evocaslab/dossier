@@ -199,3 +199,17 @@ def test_repo_root_relative_targets_are_rewritten_and_pass(tmp_path: Path) -> No
     copy = (root / "README.registry.md").read_text(encoding="utf-8")
     assert "https://github.com/acme/demo/blob/v1.0.0/docs/usage.md#install" in copy
     assert "https://raw.githubusercontent.com/acme/demo/v1.0.0/brand/logo.svg" in copy
+
+
+def test_inherited_readme_uses_workspace_root(tmp_path: Path) -> None:
+    member = tmp_path / "member"
+    member.mkdir()
+    _ = (tmp_path / "Cargo.toml").write_text(
+        '[workspace]\nmembers = ["member"]\n[workspace.package]\nreadme = "guide.md"\n', encoding="utf-8"
+    )
+    _ = (member / "Cargo.toml").write_text(
+        '[package]\nname = "demo"\nversion = "1.0.0"\nreadme.workspace = true\n', encoding="utf-8"
+    )
+    _ = (tmp_path / "guide.md").write_text("# Demo\n", encoding="utf-8")
+    status, msg, _ = check_one("registry", tmp_path)
+    assert status == "ok", msg

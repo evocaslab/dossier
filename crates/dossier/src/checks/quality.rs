@@ -45,7 +45,7 @@ static ITEM: LazyLock<Regex> = LazyLock::new(|| full(r"B-\d{6}-[a-z0-9-]+"));
 static DECISION: LazyLock<Regex> = LazyLock::new(|| full(r"D-\d{6}-[a-z0-9-]+"));
 static REQUEST: LazyLock<Regex> = LazyLock::new(|| full(r"R-\d{10}-[0-9a-f]+"));
 static RECIPE: LazyLock<Fancy> =
-    LazyLock::new(|| fancy(r"^@?([A-Za-z_][\w-]*)(?:\s+[^:=]*)?:(?!=)"));
+    LazyLock::new(|| fancy(r"^@?([A-Za-z_][\w-]*)(?:\s+[^:]*)?:(?!=)"));
 static HOOK: LazyLock<Regex> = LazyLock::new(|| re(r#"(?m)^\s*-\s+id:\s*['"]?([\w.-]+)"#));
 static CONFORMANCE: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?im)^\s*(?:[-*]\s*)?Conformance:\s*(.+)$"));
@@ -722,4 +722,15 @@ pub(crate) fn write(root: &Path) -> std::result::Result<bool, String> {
     }
     std::fs::write(&page, &updated).map_err(|e| e.to_string())?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recipe_accepts_defaults_but_not_assignments() {
+        assert!(RECIPE.is_match(r#"test target="all":"#).unwrap());
+        assert!(!RECIPE.is_match(r#"test := "all""#).unwrap());
+    }
 }

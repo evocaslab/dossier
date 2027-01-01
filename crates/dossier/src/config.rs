@@ -364,7 +364,10 @@ fn parse_masthead(raw: Option<&Value>) -> Result<Option<Masthead>, ConfigError> 
         }
     };
     let registry = string(map, "registry")?;
-    if !registry.is_empty() && !REGISTRIES.contains(&registry.split(':').next().unwrap_or_default())
+    if !registry.is_empty()
+        && !registry
+            .split_once(':')
+            .is_some_and(|(kind, name)| REGISTRIES.contains(&kind) && !name.trim().is_empty())
     {
         return bad(format!(
             "masthead `registry` must look like `pypi:<name>` ({})",
@@ -373,7 +376,7 @@ fn parse_masthead(raw: Option<&Value>) -> Result<Option<Masthead>, ConfigError> 
     }
     let repo = string(map, "repo")?;
     let has = |name: &str| badges.iter().any(|b| b == name);
-    if (has("ci") || has("license")) && !repo.contains('/') {
+    if (has("ci") || has("license")) && !REPO.is_match(&repo) {
         return bad("masthead badges ci and license need `repo: <owner>/<name>`");
     }
     if has("version") && registry.is_empty() {

@@ -137,7 +137,7 @@ fn repo_slug(url: Option<&Value>) -> String {
         .map_or_else(String::new, |m| m.as_str().to_owned())
 }
 
-fn cargo_package(manifest: &Path, workspace: &Table) -> Option<Package> {
+fn cargo_package(manifest: &Path, workspace: &Table, root: &Path) -> Option<Package> {
     let root_table = read_toml(manifest);
     let table = root_table.get("package").and_then(Value::as_table)?;
     let publish = inherited(table, "publish", workspace);
@@ -152,7 +152,11 @@ fn cargo_package(manifest: &Path, workspace: &Table) -> Option<Package> {
     }
     let parent = manifest.parent().unwrap_or_else(|| Path::new(""));
     let readme = if let Some(name) = declared.and_then(Value::as_str) {
-        parent.join(name)
+        if table.get("readme").is_some_and(Value::is_table) {
+            root.join(name)
+        } else {
+            parent.join(name)
+        }
     } else {
         let fallback = parent.join(SOURCE);
         if !fallback.is_file() {
@@ -173,7 +177,7 @@ fn cargo_package(manifest: &Path, workspace: &Table) -> Option<Package> {
     })
 }
 
-fn python_package(manifest: &Path, workspace: &Table) -> Option<Package> {
+fn python_package(manifest: &Path, workspace: &Table, root: &Path) -> Option<Package> {
     let root_table = read_toml(manifest);
     let project = root_table.get("project").and_then(Value::as_table)?;
     if project
@@ -195,7 +199,7 @@ fn python_package(manifest: &Path, workspace: &Table) -> Option<Package> {
     let cargo_path = parent.join("Cargo.toml");
     let cargo = cargo_path
         .is_file()
-        .then(|| cargo_package(&cargo_path, workspace))
+        .then(|| cargo_package(&cargo_path, workspace, root))
         .flatten();
     let mut urls: HashMap<String, &Value> = HashMap::new();
     if let Some(raw_urls) = project.get("urls").and_then(Value::as_table) {
@@ -239,9 +243,9 @@ pub fn packages(root: &Path) -> Vec<Package> {
     let mut out = Vec::new();
     for manifest in manifests(root) {
         let package = if pyfs::name(&manifest) == "Cargo.toml" {
-            cargo_package(&manifest, &workspace)
+            cargo_package(&manifest, &workspace, root)
         } else {
-            python_package(&manifest, &workspace)
+            python_package(&manifest, &workspace, root)
         };
         if let Some(mut pkg) = package {
             if pkg.repo.is_empty() && !masthead_repo.is_empty() {

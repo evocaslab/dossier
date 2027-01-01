@@ -34,6 +34,10 @@ goal: see which dossier parts fail
 why: so that a gap is fixed before it is merged
 status: built
 accept:
+  - gwt: Given a percent-encoded fragment, when links checks it, then it matches the decoded heading anchor.
+    test: test_encoded_heading_fragment
+  - gwt: Given a review date only inside a code example, when freshness runs, then the result is unknown.
+    test: test_fenced_review_date_is_ignored
   - gwt: Given a repo whose parts all pass, when dossier check runs, then it prints one line per check and a summary line, and exits 0.
     test: test_cli_pass_exit_0_one_line_per_check
   - gwt: Given a repo with a failing part, when dossier check runs, then it exits 1.
@@ -164,6 +168,8 @@ goal: keep the README masthead in step with dossier.yaml
 why: so that the logo, badges and links are written once and never drift
 status: built
 accept:
+  - gwt: Given a missing registry package name or malformed badge repository, when masthead runs, then it identifies the invalid setting.
+    test: test_bad_masthead_config_names_the_fix
   - gwt: Given a masthead with logo and logo_dark, when it is written, then the README has a picture with a dark source and the light img.
     test: test_dark_logo_is_a_picture_with_a_dark_source
   - gwt: Given a dark animated logo, when the block is written, then dark themes get it before the light one.
@@ -188,6 +194,8 @@ goal: publish a README with no dead link on a package registry
 why: so that the logo and links on crates.io and PyPI resolve
 status: built
 accept:
+  - gwt: Given a Cargo member inheriting a README, when registry runs, then it resolves the path from the workspace root.
+    test: test_inherited_readme_uses_workspace_root
   - gwt: Given a published README with a relative target, when the check runs, then it fails and names file and line.
     test: test_fail_names_file_and_line
   - gwt: Given a generated copy that differs from its source, when the check runs, then it fails and `--write` fixes it.
@@ -243,6 +251,10 @@ goal: check a private repo against a smaller set
 why: so that a private repo is asked only for what its maintainer and agents use
 status: built
 accept:
+  - gwt: Given a User guide with a code sample, when front-door runs, then it still requires a run section.
+    test: test_user_guide_is_not_a_run_section
+  - gwt: Given a recovery page with a space in its name, when front-door runs, then a percent-encoded link reaches it.
+    test: test_encoded_recovery_link
   - gwt: Given a private service with profile internal and a linked recovery page, when the dossier and front-door checks run, then both pass.
     test: test_internal_service_passes
   - gwt: Given that service without a recovery link, when dossier check front-door runs, then it fails and names the recovery part.

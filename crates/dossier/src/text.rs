@@ -11,7 +11,7 @@ use regex::Regex;
 use crate::pat::{fancy, re};
 use crate::{html_entities, pyfs};
 
-static FENCE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(```|~~~)"));
+static FENCE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(`{3,}|~{3,})"));
 static HEADING: LazyLock<Regex> = LazyLock::new(|| re(r"^(#{1,6})\s+(.*?)\s*#*\s*$"));
 /// A `YYYY-MM-DD` shaped word.
 pub static DATE: LazyLock<Regex> = LazyLock::new(|| re(r"\b(\d{4}-\d{2}-\d{2})\b"));
@@ -101,7 +101,39 @@ fn hex(byte: u8) -> Option<u8> {
 /// Whether a line opens or closes a code fence.
 #[must_use]
 pub fn is_fence(line: &str) -> bool {
-    FENCE.is_match(line)
+    fence_marker(line).is_some()
+}
+
+/// Track the opening marker and keep both delimiter lines inside the block.
+#[derive(Default)]
+pub(crate) struct Fence<'a> {
+    marker: Option<&'a str>,
+}
+
+impl<'a> Fence<'a> {
+    pub(crate) fn contains(&mut self, line: &'a str) -> bool {
+        if let Some(marker) = self.marker {
+            if closes_fence(line, marker) {
+                self.marker = None;
+            }
+            return true;
+        }
+        self.marker = fence_marker(line);
+        self.marker.is_some()
+    }
+}
+
+pub(crate) fn closes_fence(line: &str, marker: &str) -> bool {
+    let line = py::strip(line);
+    line.starts_with(marker) && line.bytes().all(|b| b == marker.as_bytes()[0])
+}
+
+pub(crate) fn fence_marker(line: &str) -> Option<&str> {
+    let mark = FENCE.captures(line)?.get(1)?;
+    if mark.as_str().starts_with('`') && line[mark.end()..].contains('`') {
+        return None;
+    }
+    Some(mark.as_str())
 }
 
 /// The level and title of a heading line.
@@ -191,11 +223,9 @@ pub fn parse_date(text: &str) -> Option<Date> {
 #[must_use]
 pub fn strip_fences(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let mut fenced = false;
+    let mut fence = Fence::default();
     for line in py::splitlines(text) {
-        if is_fence(line) {
-            fenced = !fenced;
-        } else if !fenced {
+        if !fence.contains(line) {
             out.push(line.to_owned());
         }
     }
@@ -242,13 +272,10 @@ pub fn headings(text: &str, level: usize) -> Vec<String> {
 #[must_use]
 pub fn sections(text: &str, level: usize) -> Vec<(String, String)> {
     let mut out: Vec<(String, Vec<&str>)> = Vec::new();
-    let mut fenced = false;
+    let mut fence = Fence::default();
     for line in py::splitlines(text) {
-        if is_fence(line) {
-            fenced = !fenced;
-        }
-        let found = if fenced { None } else { heading(line) };
-        if let Some((depth, title)) = found
+        if !fence.contains(line)
+            && let Some((depth, title)) = heading(line)
             && depth <= level
         {
             out.push((
@@ -473,6 +500,18 @@ pub fn span(lines: &[&str], name: &str) -> Option<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shorter_or_mixed_fences_do_not_end_examples() {
+        for inner in ["```", "~~~"] {
+            let md = format!("## A\n````md\n{inner}\n## Hidden\n`````\n## B");
+            assert_eq!(strip_fences(&md), ["## A", "## B"]);
+            let parts = sections(&md, 2);
+            assert_eq!(parts.len(), 2);
+            assert!(parts[0].1.contains("## Hidden"));
+            assert_eq!(parts[1].0, "B");
+        }
+    }
 
     #[test]
     fn finds_every_kind_of_link() {

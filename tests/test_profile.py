@@ -129,3 +129,18 @@ def test_recovery_is_unknown_without_the_profile_key(tmp_path: Path) -> None:
 def test_unknown_profile_is_refused(tmp_path: Path) -> None:
     _, msg, _ = check_one("dossier", _repo(tmp_path, profile="profile: private\n"))
     assert "profile must be one of public, internal" in msg
+
+
+def test_user_guide_is_not_a_run_section(tmp_path: Path) -> None:
+    root = _repo(tmp_path, readme=_README.replace("## Run", "## User guide"))
+    status, msg, _ = check_one("front-door", root)
+    assert status == "fail", msg
+    assert "no run section" in msg
+
+
+def test_encoded_recovery_link(tmp_path: Path) -> None:
+    parts = {**_PARTS, "recovery": "present: [docs/run book.md]"}
+    root = _repo(tmp_path, parts, _README.replace("runbook.md", "run%20book.md"))
+    _ = (root / "docs/runbook.md").rename(root / "docs/run book.md")
+    status, msg, _ = check_one("front-door", root)
+    assert status == "ok", msg
