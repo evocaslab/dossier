@@ -30,6 +30,15 @@ brandforge book .             # brand/generated/brand-book.html
 EvoCASLab ([brand/legal/all-rights-reserved.txt](brand/legal/all-rights-reserved.txt)). A fork uses another name and
 mark.
 
+**Reserved: masthead.** The name and kit of a possible separate README tool; there is no `masthead` program or package
+([decision](docs/decisions/D-261231-code-starts-in-dossier.md)). The kit is [brand/masthead/](brand/masthead/)
+(ink-red mark, same Inter fonts, all rights reserved); its generated files are not committed, so build them when needed:
+
+```bash
+brandforge check brand/masthead
+brandforge build brand/masthead
+```
+
 - [English](#english)
 - [Українською](#українською)
 
