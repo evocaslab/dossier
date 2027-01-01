@@ -4,6 +4,7 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- The agent skill covers the README commands, and WHY.md compares them with other tools and says what stays out.
 - Fixed: quality index markers, agent commands and rules, and YAML blocks respect the opening fence's
   character and length. `quality` rejects future dates for manual checks.
 - `registry` rejects combining `--write` and `--live` so a requested live check cannot be silently skipped.

@@ -13,13 +13,26 @@ SPDX-License-Identifier = "CC-BY-4.0"
 
 # Generated and binary files that cannot carry a header take the licence of the code.
 [[annotations]]
-path = ["brand/fonts/**", "brand/masthead/fonts/**"]
+path = "brand/fonts/**"
 SPDX-FileCopyrightText = "The Inter Project Authors"
 SPDX-License-Identifier = "OFL-1.1"
 
 # Name and logo: see TRADEMARKS.md. The kit's own snippet (brand/generated/REUSE.snippet.toml) covers the logos.
 [[annotations]]
-path = ["brand/favicon.svg", "brand/generated/**", "brand/logo-full-en.svg", "brand/logo-full.svg", "brand/logo-mark-mono.svg", "brand/logo-mark.svg", "brand/images/**", "brand/legal/**", "brand/masthead/*.svg", "brand/masthead/legal/**"]
+path = ["brand/favicon.svg", "brand/generated/**", "brand/logo-full-en.svg", "brand/logo-full.svg", "brand/logo-mark-mono.svg", "brand/logo-mark.svg", "brand/images/**", "brand/legal/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 EvoCASLab"
 SPDX-License-Identifier = "LicenseRef-All-Rights-Reserved"
+
+# The unused masthead logo, kept as sources: its own notice.
+[[annotations]]
+path = "docs/design/masthead-logo/*.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 EvoCASLab"
+SPDX-License-Identifier = "LicenseRef-Brand"
+
+[[annotations]]
+path = ["docs/design/masthead-logo/brand.yaml", "docs/design/masthead-logo/brand.config.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 EvoCASLab"
+SPDX-License-Identifier = "MIT OR Apache-2.0"

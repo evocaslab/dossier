@@ -37,15 +37,23 @@ away instead of letting the project's instructions quietly go stale.
 | [lychee](https://github.com/lycheeverse/lychee) | fast link checks, external URLs included | broken external links are the problem | 2026-12-31 |
 | [doing it by hand](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/about-community-profiles-for-public-repositories), with GitHub's community profile checklist | no new tool | one small repo, reviewed often | 2026-12-31 |
 
-For the README commands (`readme`, `masthead`, `registry`) alone:
+## The README commands, compared
+
+`dossier readme` writes README blocks from facts the repo already has, `dossier masthead` the header block, and
+`dossier registry` the copy a package registry shows with absolute links; `generated:` in `dossier.yaml` keeps a
+command's output inside a page. One of these single-purpose tools may be enough:
 
 | Alternative | Best at | Pick it instead when | Checked on |
 | --- | --- | --- | --- |
-| [Cog](https://cog.readthedocs.io/en/latest/running.html) | running Python snippets inside a file to generate its parts, with `--check` | you only need generated blocks and are happy to write Python | 2026-12-31 |
-| [markdown-magic](https://github.com/DavidWells/markdown-magic) | updating comment-marked blocks from local or remote sources, with plugins | you only need generated blocks | 2026-12-31 |
-| [cargo-readme](https://github.com/webern/cargo-readme) | generating a README from a crate's doc comments, with `--check` | your README mirrors one Rust crate's documentation | 2026-12-31 |
-| [hatch-fancy-pypi-readme](https://github.com/hynek/hatch-fancy-pypi-readme) | assembling a PyPI description from fragments at build time | you build with Hatch and only the PyPI copy matters | 2026-12-31 |
-| [readmeta](https://github.com/hahahahahahahahah6/readmeta) | checking built Python packages for links that break on PyPI, with `--fix` | you only publish to PyPI and want to check what was built | 2026-12-31 |
+| [Cog](https://cog.readthedocs.io/en/latest/running.html) | running Python snippets inside a file to generate its parts, with `--check` for CI | you only need generated blocks and are happy to write Python | 2026-12-31 |
+| [markdown-magic](https://github.com/DavidWells/markdown-magic) | updating comment-marked Markdown blocks from local or remote sources, with plugins | you only need generated blocks | 2026-12-31 |
+| [cargo-readme](https://github.com/webern/cargo-readme) | generating a README from a crate's documentation comments, with `--check` | your README mirrors the documentation of one Rust crate | 2026-12-31 |
+| [hatch-fancy-pypi-readme](https://github.com/hynek/hatch-fancy-pypi-readme) | assembling a PyPI description from fragments and rewriting it with substitutions, at build time | you build with Hatch and only the PyPI copy matters | 2026-12-31 |
+| [readmeta](https://github.com/hahahahahahahahah6/readmeta) | checking built Python packages for links that break on PyPI, and rewriting them with `--fix` | you only publish to PyPI and want to check what was built | 2026-12-31 |
+
+## What stays out
+
+Writing prose with an LLM, a general template language, and building or uploading packages.
 
 ## Decisions
 
@@ -58,7 +66,10 @@ See [docs/decisions/](docs/decisions/).
 - <https://github.com/todogroup/repolinter> (archived), read 2026-12-31; <https://codeberg.org/damian-buho/repolinter>,
   read 2026-11-26
 - <https://github.com/lycheeverse/lychee>, read 2026-12-31
+- [How to run Cog](https://cog.readthedocs.io/en/latest/running.html) and the READMEs of
+  [markdown-magic](https://github.com/DavidWells/markdown-magic),
+  [cargo-readme](https://github.com/webern/cargo-readme),
+  [hatch-fancy-pypi-readme](https://github.com/hynek/hatch-fancy-pypi-readme) and
+  [readmeta](https://github.com/hahahahahahahahah6/readmeta), read 2026-12-31
 - GitHub's page on community profiles, linked above, read 2026-12-31
-- The READMEs of markdown-magic, cargo-readme, hatch-fancy-pypi-readme and readmeta, and how to run Cog, linked above,
-  read 2026-12-31
 - HQ practices `repo-dossier.md`, `docs-checks-in-ci.md`, `tool-pins-and-toolsets.md` (the org's internal practice pages)

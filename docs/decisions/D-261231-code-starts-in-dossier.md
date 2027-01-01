@@ -22,7 +22,7 @@ brand were first kept in a repository of their own, with no code; on 2027-01-02 
 
 | Option | Fits the drivers | Cost | Hard to undo | Evidence |
 | --- | --- | --- | --- | --- |
-| **Build in dossier, keep the name and brand in `brand/masthead/`** (chosen) | yes | a later move of code | no | `dossier agent-help` of dossier 0.9.0, read 2026-12-31 |
+| **Build in dossier, keep the name and brand in `docs/design/masthead-logo/`** (chosen) | yes | a later move of code | no | `dossier agent-help` of dossier 0.9.0, read 2026-12-31 |
 | Build a masthead program now | no: two tools to maintain | a second gate and release | yes, once published | there was no code |
 
 ## Decision

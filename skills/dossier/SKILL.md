@@ -1,9 +1,9 @@
 ---
 name: dossier
-description: Check and fill a repo's dossier (README front door, WHY, decision records, architecture, user stories, changelog, security, contributing, agent files) with the deterministic `dossier` CLI. Use when a repo has dossier.yaml, when asked to check or add a repo's docs, or before making a repo public.
+description: Check and fill a repo's dossier (README front door, WHY, decision records, architecture, user stories, changelog, security, contributing, agent files) with the deterministic `dossier` CLI. Use when a repo has dossier.yaml, when asked to check or add a repo's docs, to check or render a README's generated blocks, or before making a repo public.
 license: MIT
 compatibility: dossier 0.1.0 or later
-allowed-tools: Bash(dossier check *) Bash(dossier index *) Bash(dossier trace *) Bash(dossier agent-help) Bash(dossier --version)
+allowed-tools: Bash(dossier check *) Bash(dossier index *) Bash(dossier trace *) Bash(dossier readme *) Bash(dossier masthead *) Bash(dossier registry *) Bash(dossier agent-help) Bash(dossier --version)
 ---
 
 # dossier
@@ -25,13 +25,20 @@ JSON shape; read it first.
    `dossier.yaml`). An exemption in `dossier.yaml` needs a real reason.
 5. Run `dossier check` again until it exits 0.
 
-For the README alone: `dossier readme` checks the blocks named in `dossier.yaml`, `dossier masthead` the header between
-its markers, `dossier registry` the copy a package registry shows; `--write` rewrites each. "masthead" is that
-subcommand, not a program or package to install.
-
 `dossier check agents` covers the agent files themselves: a dead path, `just` recipe or script they name. Fix the
 sentence (or restore the file). For something that lives in another repo, say where next to the name ("HQ's
 `just repos-ship`").
+
+## README checks
+
+Each command checks; `--write` rewrites only its own part. Edit `dossier.yaml`, not the lines between the markers.
+"masthead" is a subcommand here, not a program or package to install.
+
+- `dossier readme`: the blocks named under `readme:`.
+- `dossier masthead`: the header block between its markers, from `masthead:`. `dossier check` catches its drift only
+  when it has `uses` badges, so run this command too.
+- `dossier registry`: the `README.registry.md` copy a package registry shows, and no relative link in it (Cargo and
+  Python packages). `--live` asks the network whether the URLs resolve.
 
 ## Rules
 
