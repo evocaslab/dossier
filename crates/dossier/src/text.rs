@@ -130,7 +130,8 @@ pub(crate) fn closes_fence(line: &str, marker: &str) -> bool {
 
 pub(crate) fn fence_marker(line: &str) -> Option<&str> {
     let mark = FENCE.captures(line)?.get(1)?;
-    if mark.as_str().starts_with('`') && line[mark.end()..].contains('`') {
+    let after = line.get(mark.end()..).unwrap_or_default();
+    if mark.as_str().starts_with('`') && after.contains('`') {
         return None;
     }
     Some(mark.as_str())

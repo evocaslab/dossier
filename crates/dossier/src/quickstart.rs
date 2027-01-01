@@ -74,7 +74,7 @@ fn parse(text: &str) -> Result<Vec<Block>, String> {
             let marker = idx;
             let (open_at, mark) = fence_after(&lines, marker)?;
             let opener = py::strip(lines[open_at]);
-            let after = py::strip(&opener[mark.len()..]);
+            let after = py::strip(opener.strip_prefix(mark).unwrap_or(opener));
             let lang = after.split_whitespace().next().unwrap_or("");
             if !SHELLS.contains(&lang) {
                 return Err(format!(
