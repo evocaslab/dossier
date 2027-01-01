@@ -58,9 +58,12 @@ def test_dark_animation_is_matched_before_the_light_one(tmp_path: Path) -> None:
     assert "(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" in sources[0]
 
 
-def test_needs_block_lists_required_run_and_develop_tools_only() -> None:
-    text = (FIXTURES / "needs" / "README.md").read_text(encoding="utf-8")
-    assert "Needs: `git`, `uv`" in text
+def test_needs_block_lists_required_run_and_develop_tools_only(tmp_path: Path) -> None:
+    root = _copy("needs", tmp_path)
+    _ = (root / "README.md").write_text(f"# needs\n\n{START}\n{END}\n", encoding="utf-8")
+    assert run_cli("masthead", "--write", "--root", str(root)).exit_code == 0
+    text = (root / "README.md").read_text(encoding="utf-8")
+    assert "Needs: `git`, `uv` ·" in text
     assert "docker" not in text
 
 
