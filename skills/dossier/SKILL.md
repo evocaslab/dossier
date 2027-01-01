@@ -32,6 +32,7 @@ sentence (or restore the file). For something that lives in another repo, say wh
 ## README checks
 
 Each command checks; `--write` rewrites only its own part. Edit `dossier.yaml`, not the lines between the markers.
+"masthead" is a subcommand here, not a program or package to install.
 
 - `dossier readme`: the blocks named under `readme:`.
 - `dossier masthead`: the header block between its markers, from `masthead:`. `dossier check` catches its drift only

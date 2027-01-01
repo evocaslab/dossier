@@ -1,7 +1,8 @@
 # Name and logo
 
 "dossier" and the dossier logo are trademarks of EvoCASLab. The licences of this repository (MIT,
-Apache-2.0, CC BY 4.0) do not grant any right to use them.
+Apache-2.0, CC BY 4.0) do not grant any right to use them. The same terms hold for the reserved name "masthead" and its
+logo ([docs/design/masthead-logo/](docs/design/masthead-logo/README.md)).
 
 **You may, without asking:**
 
