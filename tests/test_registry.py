@@ -52,11 +52,8 @@ def test_maturin_inherits_from_a_cargo_package_that_crates_io_never_shows(
     tmp_path: Path, unpublished: str
 ) -> None:
     root = _repo(tmp_path, "fail")
-    _ = (root / "Cargo.toml").write_text(
-        '[package]\nname = "demo"\nversion = "2.0.0"\nrepository = "https://github.com/acme/demo"\n'
-        f"{unpublished}",
-        encoding="utf-8",
-    )
+    manifest = '[package]\nname = "demo"\nversion = "2.0.0"\nrepository = "https://github.com/acme/demo"\n'
+    _ = (root / "Cargo.toml").write_text(manifest + unpublished, encoding="utf-8")
     _ = (root / "pyproject.toml").write_text(
         '[project]\nname = "demo"\ndynamic = ["version"]\nreadme = "README.registry.md"\n', encoding="utf-8"
     )
