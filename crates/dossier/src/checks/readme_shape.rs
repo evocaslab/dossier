@@ -8,7 +8,7 @@ use std::time::Duration;
 use needs_core::py;
 use regex::Regex;
 
-use super::{links, reachable};
+use super::{links, reachable, readme_icons};
 use crate::config::{self, FILE_NAME, ReadmeShape};
 use crate::error::Result;
 use crate::model::{CheckResult, Finding, Status};
@@ -284,6 +284,10 @@ fn warnings(root: &Path, content: &str, lines: usize, limited: bool) -> Vec<Prob
         .collect();
     if !same.is_empty() {
         out.push(("repeat", format!("said twice: {}", listed(&same))));
+    }
+    let icons = readme_icons::problems(content, &prose);
+    if !icons.is_empty() {
+        out.push(("icon", format!("icons: {}", listed(&icons))));
     }
     let pages = unlinked(root);
     if !pages.is_empty() {

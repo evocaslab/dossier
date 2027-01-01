@@ -39,7 +39,8 @@ static TAG_END: LazyLock<Regex> = LazyLock::new(|| re(r"\A\s*/?>"));
 
 /// GitHub-style anchor for a heading.
 fn slug(heading: &str) -> String {
-    let lower = heading.to_lowercase();
+    // GitHub trims the heading, not the slug: `Install 📦` becomes `install-`.
+    let lower = py::strip(heading).to_lowercase();
     let stripped = EMPHASIS.replace_all(&lower, |caps: &fancy_regex::Captures<'_, str>| {
         caps.get(1)
             .or_else(|| caps.get(3))
@@ -47,7 +48,7 @@ fn slug(heading: &str) -> String {
             .to_owned()
     });
     let cleaned = NON_WORD.replace_all(&stripped, "");
-    py::strip(&cleaned).replace(' ', "-")
+    cleaned.replace(' ', "-")
 }
 
 /// Anchors written as HTML: any opening tag's `id`, and the older `<a name="x">`.

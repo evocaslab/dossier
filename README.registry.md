@@ -24,7 +24,7 @@ network, a few seconds in CI or a commit hook.
 
 Status: beta. Before 1.0 a minor release may make a check stricter ([changelog](https://github.com/evocaslab/dossier/blob/v0.10.0/CHANGELOG.md)).
 
-## Install
+## Install 📦
 
 ```bash
 uv tool install evocaslab-dossier                  # from PyPI
@@ -43,7 +43,7 @@ uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0
 
 As a commit hook, a GitHub Action, one file, or without installing: [docs/usage.md](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/usage.md).
 
-## Use
+## Use 🚀
 
 In the root of your repo:
 
@@ -70,7 +70,7 @@ uv run dossier --version
 uv run dossier check links
 ```
 
-## Read on
+## Read on 📚
 
 | To | Read |
 | --- | --- |
@@ -82,11 +82,11 @@ uv run dossier check links
 | change dossier | [CONTRIBUTING.md](https://github.com/evocaslab/dossier/blob/v0.10.0/CONTRIBUTING.md), [ARCHITECTURE.md](https://github.com/evocaslab/dossier/blob/v0.10.0/ARCHITECTURE.md), [user stories](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/user-stories.md), [decisions](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/decisions) |
 | report a vulnerability | [SECURITY.md](https://github.com/evocaslab/dossier/blob/v0.10.0/SECURITY.md) |
 
-## License
+## License 📄
 
 Code under [Apache-2.0](https://github.com/evocaslab/dossier/blob/v0.10.0/LICENSE-APACHE) or [MIT](https://github.com/evocaslab/dossier/blob/v0.10.0/LICENSE-MIT), your choice; documentation under CC BY 4.0. The name and
 the logo are reserved ([TRADEMARKS.md](https://github.com/evocaslab/dossier/blob/v0.10.0/TRADEMARKS.md), [BRAND.md](https://github.com/evocaslab/dossier/blob/v0.10.0/BRAND.md), [brand/brand.yaml](https://github.com/evocaslab/dossier/blob/v0.10.0/brand/brand.yaml)).
 
-## Needs
+## Needs 🧰
 
 What it takes to run and work on this repo: [docs/needs.md](https://github.com/evocaslab/dossier/blob/v0.10.0/docs/needs.md), generated from `needs.yaml`.

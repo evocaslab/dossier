@@ -17,6 +17,7 @@ mod placeholders;
 pub(crate) mod quality;
 mod reachable;
 pub(crate) mod readme_current;
+mod readme_icons;
 mod readme_shape;
 pub(crate) mod registry;
 mod stories;

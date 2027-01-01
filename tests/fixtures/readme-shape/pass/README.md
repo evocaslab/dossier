@@ -2,7 +2,7 @@
 
 hello prints a friendly greeting for every name you give it on the command line.
 
-## Use
+## Use 🚀
 
 ```bash
 hello Ada

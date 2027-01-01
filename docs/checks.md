@@ -12,9 +12,22 @@
 - `readme-shape`: README.md is a front page. It warns about more than 100 lines, one section longer than all the others
   together, more than 150 words before the first code block, a sentence that an earlier one already said (nearly the
   same words, more than three lines apart; code, tables and headings are not compared) and a page right under `docs/`
-  that is more than two links away. It cannot tell a clear sentence from a vague one. With
-  [`readme_shape:`](configuration.md#readme_shape-a-short-readme) in `dossier.yaml` the warnings fail, and the repo sets
-  its own line limit.
+  that is more than two links away. It also warns about icons: a `##` heading with one of the meanings below ends with
+  its sign, no heading has two, and no emoji stands in running text. It cannot tell a clear sentence from a
+  vague one. With [`readme_shape:`](configuration.md#readme_shape-a-short-readme) in `dossier.yaml` the warnings fail,
+  and the repo sets its own line limit.
+
+  | Heading | Sign | Heading | Sign |
+  | --- | --- | --- | --- |
+  | Install | 📦 | Needs, Requirements | 🧰 |
+  | Use, Usage, Quick start | 🚀 | Contributing, Development | 🤝 |
+  | Docs, Read on | 📚 | Security | 🔒 |
+  | Why | 💡 | Changelog | 📝 |
+  | Configuration, Settings | 🔧 | License | 📄 |
+
+  The sign comes after the word, so a screen reader says the word first. It changes the anchor: `## Install 📦` is
+  `#install-` on GitHub, and `links` checks for that.
+
 - `decisions`: records in `docs/decisions/` have the front matter, sections and an options table of 2+ rows.
 - `stories`: `docs/user-stories.md` has one keyed yaml block per entry (allowed keys: `schema` integer `1`, `id`, `actor`,
   `goal`, `why`, `status`, `accept` list of `{gwt, test}`, `proof` `{cmd, screen}`, with unknown keys or wrong types

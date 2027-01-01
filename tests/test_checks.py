@@ -226,13 +226,26 @@ def test_links_skips_gitignored_folders(tmp_path: Path) -> None:
     assert check_one("links", tmp_path)[0] == "ok"
 
 
+@pytest.mark.parametrize(("anchor", "status"), [("install-", "ok"), ("install", "fail")])
+def test_links_heading_with_an_icon_has_githubs_anchor(tmp_path: Path, anchor: str, status: str) -> None:
+    page = f"# T\n\n[install](#{anchor})\n\n## Install 📦\n"
+    _ = (tmp_path / "README.md").write_text(page, encoding="utf-8")
+    assert check_one("links", tmp_path)[0] == status
+
+
 def _shape_repo(root: Path, readme: str, config: str = "") -> Path:
     _ = (root / "dossier.yaml").write_text(f"schema: 1\nkind: cli\nparts: {{}}\n{config}", encoding="utf-8")
     _ = (root / "README.md").write_text(readme, encoding="utf-8")
     return root
 
 
-_SHAPE_RULES = ("lines", "words before the first code block", "line 7 repeats line 3", "docs/lost.md")
+_SHAPE_RULES = (
+    "lines",
+    "words before the first code block",
+    "line 7 repeats line 3",
+    "docs/lost.md",
+    "`Use`: end it with 🚀",
+)
 
 
 def test_readme_shape_strict_fails_with_each_rule() -> None:
