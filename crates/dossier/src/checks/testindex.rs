@@ -35,17 +35,52 @@ static JS_CASE: LazyLock<Fancy> =
 static SHELL_DEF: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?m)^[ \t]*(?:function[ \t]+([\w-]+)|([\w-]+)[ \t]*\(\))"));
 
+/// Opened minus closed brackets on a line, outside strings and trailing comments.
+/// `//` starts a comment in Rust only: in Python it divides.
+fn bracket_balance(line: &str, rust: bool) -> i32 {
+    let mut balance = 0;
+    let mut quote = None;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (quote, c) {
+            (Some(_), '\\') => {
+                chars.next();
+            }
+            (Some(q), _) if c == q => quote = None,
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '#') if !rust => break,
+            (None, '/') if rust && chars.peek() == Some(&'/') => break,
+            (None, '(' | '[' | '{') => balance += 1,
+            (None, ')' | ']' | '}') => balance -= 1,
+            _ => {}
+        }
+    }
+    balance
+}
+
 pub(super) fn scan_defs(text: &str, tests_only: bool) -> (HashSet<String>, HashSet<String>) {
     let mut live = HashSet::new();
     let mut skipped = HashSet::new();
     let mut attrs: Vec<&str> = Vec::new();
+    // Brackets still open in the last attribute: its continuation lines belong to it.
+    let mut depth = 0;
     for line in py::splitlines(text) {
         let stripped = py::strip(line);
-        if stripped.starts_with("#[") || stripped.starts_with('@') {
+        let def = DEF.captures(line);
+        // A definition ends an attribute whose brackets were miscounted.
+        if def.is_some() {
+            depth = 0;
+        }
+        let opens = depth == 0 && (stripped.starts_with("#[") || stripped.starts_with('@'));
+        if opens {
             attrs.push(stripped);
+        }
+        if opens || depth > 0 {
+            let rust = attrs.last().is_some_and(|a| a.starts_with('#'));
+            depth = (depth + bracket_balance(stripped, rust)).max(0);
             continue;
         }
-        if let Some(caps) = DEF.captures(line)
+        if let Some(caps) = def
             && let Some(name) = caps.get(1).map(|m| m.as_str().to_owned())
         {
             let marked = attrs.iter().any(|a| RUST_TEST_ATTR.is_match(a));
@@ -162,6 +197,20 @@ pub(super) fn names(root: &Path) -> (HashSet<String>, HashSet<String>) {
 #[cfg(test)]
 mod tests {
     use super::scan_defs;
+
+    #[test]
+    fn a_multi_line_attribute_stays_open_over_its_continuation_lines() {
+        let py = "@pytest.mark.skip(\n    reason=\"later :)\",  # ) too\n)\ndef test_later():\n";
+        let (live, skipped) = scan_defs(py, false);
+        assert!(skipped.contains("test_later") && !live.contains("test_later"));
+
+        let rs = "#[tokio::test(\n    flavor = \"multi_thread\"\n)]\nasync fn runs() {}\n";
+        assert!(scan_defs(rs, true).0.contains("runs"));
+
+        let halved =
+            "@pytest.mark.parametrize(\"x\", range(9 // 2))\n@pytest.mark.skip\ndef test_half():\n";
+        assert!(scan_defs(halved, false).1.contains("test_half"));
+    }
 
     #[test]
     fn a_go_test_is_a_definition() {

@@ -111,6 +111,10 @@ pub(crate) struct Fence<'a> {
 }
 
 impl<'a> Fence<'a> {
+    pub(crate) const fn is_open(&self) -> bool {
+        self.marker.is_some()
+    }
+
     pub(crate) fn contains(&mut self, line: &'a str) -> bool {
         if let Some(marker) = self.marker {
             if closes_fence(line, marker) {

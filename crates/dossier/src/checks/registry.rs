@@ -39,7 +39,7 @@ const PRIVATE_CLASSIFIER: &str = "Private :: Do Not Upload";
 static GITHUB: LazyLock<Regex> =
     LazyLock::new(|| re(r"github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?(?:#.*)?$"));
 static SCHEME: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//|#)"));
-static CODE_SPAN: LazyLock<Regex> = LazyLock::new(|| re(r"(`+[^`]*`+)"));
+static CODE_SPAN: LazyLock<Fancy> = LazyLock::new(|| fancy(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)"));
 static TARGET: LazyLock<Fancy> = LazyLock::new(|| {
     fancy(
         r#"(?P<md>\]\(\s*<?)(?P<md_url>[^)\s>]+)|(?P<ref>^ {0,3}\[[^\]^]+\]:\s*<?)(?P<ref_url>[^\s>]+)|(?P<attr>\b(?:src|href|srcset)\s*=\s*(?P<q>["']))(?P<value>.*?)(?P=q)"#,
@@ -279,13 +279,19 @@ fn rewrite_srcset(value: &str, change: &mut dyn FnMut(&str) -> String) -> String
     out.join(", ")
 }
 
-fn rewrite_outside_code(chunk: &str, change: &mut dyn FnMut(&str) -> String) -> String {
+fn rewrite_outside_code(
+    chunk: &str,
+    starts_line: bool,
+    change: &mut dyn FnMut(&str) -> String,
+) -> String {
     TARGET
         .replace_all(chunk, |caps: &fancy_regex::Captures<'_, str>| {
             if let (Some(md), Some(md_url)) = (caps.name("md"), caps.name("md_url")) {
                 return format!("{}{}", md.as_str(), change(md_url.as_str()));
             }
-            if let (Some(rf), Some(ref_url)) = (caps.name("ref"), caps.name("ref_url")) {
+            if starts_line
+                && let (Some(rf), Some(ref_url)) = (caps.name("ref"), caps.name("ref_url"))
+            {
                 return format!("{}{}", rf.as_str(), change(ref_url.as_str()));
             }
             if let (Some(attr), Some(q), Some(val)) =
@@ -312,14 +318,14 @@ fn walk_targets(content: &str, change: &mut dyn FnMut(&str) -> String) -> String
             out.push_str(line);
         } else {
             let mut last = 0;
-            for span in CODE_SPAN.find_iter(line) {
+            for span in CODE_SPAN.find_iter(line).flatten() {
                 let outside = line.get(last..span.start()).unwrap_or_default();
-                out.push_str(&rewrite_outside_code(outside, change));
+                out.push_str(&rewrite_outside_code(outside, last == 0, change));
                 out.push_str(span.as_str());
                 last = span.end();
             }
             let tail = line.get(last..).unwrap_or_default();
-            out.push_str(&rewrite_outside_code(tail, change));
+            out.push_str(&rewrite_outside_code(tail, last == 0, change));
         }
     }
     out
@@ -649,6 +655,21 @@ mod tests {
             found,
             vec!["a.svg", "ci.yml", "b.png", "c.md", "d.svg", "e.svg", "f.md"]
         );
+    }
+
+    #[test]
+    fn code_spans_close_on_an_equal_run_and_a_definition_starts_its_line() {
+        let text = "`` `[a](no.md)` `` [c](d.md)\nIn `Cargo.toml` [package]: name\n";
+        assert_eq!(targets(text), vec![(1, "d.md".to_owned())]);
+    }
+
+    #[test]
+    fn ask_status_answers_zero_when_nothing_listens() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        drop(listener);
+        let config = ureq::Agent::config_builder().proxy(None).build();
+        assert_eq!(ask_status(&ureq::Agent::new_with_config(config), &url), 0);
     }
 
     #[test]
