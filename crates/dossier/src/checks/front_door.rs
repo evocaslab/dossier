@@ -37,7 +37,7 @@ static USAGE: LazyLock<Fancy> = LazyLock::new(|| {
 // The internal profile asks for one copy-paste block that runs the thing; installing alone is not running.
 static RUN: LazyLock<Fancy> = LazyLock::new(|| {
     fancy(
-        r"(?i)^(?:quick ?start|run(?:ning)?\b|usage|use(?! with)|getting started|how to (?:use|run)|install and use)",
+        r"(?i)^(?:quick ?start|run(?:ning)?|usage|use(?! with)|getting started|how to (?:use|run)|install and use)\b",
     )
 });
 // A status line whose word MATURITY does not know, told apart from no line at all.
@@ -100,7 +100,7 @@ fn target_path(target: &str) -> &str {
 }
 
 fn links_to(target: &str, page: &str) -> bool {
-    let path = target_path(target).to_lowercase();
+    let path = text::unquote(target_path(target)).to_lowercase();
     let wanted = page.trim_end_matches('/');
     let wanted = wanted.strip_prefix("./").unwrap_or(wanted).to_lowercase();
     if page == "SECURITY.md" && path.ends_with("/security/policy") {

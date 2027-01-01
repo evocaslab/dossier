@@ -4,6 +4,12 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 
 ## Unreleased
 
+- `quality` recognizes Just recipes with default arguments. `registry` resolves inherited Cargo README paths
+  from the workspace root.
+- Markdown checks respect fence lengths and markers, ignore example review dates and resolve encoded heading
+  and recovery links. Inline backticks no longer hide marked quickstart blocks.
+- `front-door` no longer counts “User guide” as a run section. Masthead badges reject missing package names
+  and malformed repository names.
 - **New check `readme-shape`:** warns when README.md is no longer a front page: over 100 lines, one section longer than
   the rest, over 150 words before the first code block, a sentence said twice, a page under `docs/` that the README
   does not reach, or a heading without its icon (`## Install 📦`; the table is in docs/checks.md). `readme_shape: {max_lines: N, strict: true}` in `dossier.yaml` makes it fail; `max_lines` may only go
