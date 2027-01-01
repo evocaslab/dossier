@@ -418,13 +418,14 @@ fn check_problems(root: &Path, rid: &str, data: &Mapping) -> Vec<Finding> {
             .captures_iter(&last)
             .filter_map(|caps| caps.get(1).and_then(|m| text::parse_date(m.as_str())))
             .max();
-        let fresh = max_date
-            .is_some_and(|date| text::Date::today().days() - date.days() <= MANUAL_MAX_DAYS);
+        let fresh = max_date.is_some_and(|date| {
+            (0..=MANUAL_MAX_DAYS).contains(&(text::Date::today().days() - date.days()))
+        });
         if !fresh {
             problems.push(finding(
                 "manual-age",
                 rid,
-                format!("manual check needs `last:` within {MANUAL_MAX_DAYS} days"),
+                format!("manual check needs `last:` within the past {MANUAL_MAX_DAYS} days"),
             ));
         }
     }
@@ -541,13 +542,11 @@ fn entries(content: &str) -> Vec<(String, String, String)> {
 }
 
 fn markers(content: &str) -> Option<(usize, usize)> {
-    let mut fenced = false;
+    let mut fence = text::Fence::default();
     let mut offset = 0;
     let mut start: Option<usize> = None;
     for line in content.split_inclusive('\n') {
-        if text::is_fence(line) {
-            fenced = !fenced;
-        } else if !fenced {
+        if !fence.contains(line) {
             if start.is_none() && line.trim_start_matches(py::is_space).starts_with(START) {
                 start = Some(offset);
             } else if let Some(s) = start
@@ -727,6 +726,12 @@ pub(crate) fn write(root: &Path) -> std::result::Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn index_markers_ignore_nested_examples() {
+        let example = format!("````md\n```\n{START} -->\n{END}\n````\n");
+        assert_eq!(markers(&example), None);
+    }
 
     #[test]
     fn recipe_accepts_defaults_but_not_assignments() {

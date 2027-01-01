@@ -112,7 +112,9 @@ def test_quality_shell_function_with_its_file(tmp_path: Path, function: str, *, 
     assert (check_one("quality", _repo(tmp_path, entry))[0] == "ok") is passes
 
 
-@pytest.mark.parametrize(("days_ago", "passes"), [(30, True), (200, False), (None, False)])
+@pytest.mark.parametrize(
+    ("days_ago", "passes"), [(-1, False), (0, True), (30, True), (200, False), (None, False)]
+)
 def test_quality_manual_check_age(tmp_path: Path, days_ago: int | None, *, passes: bool) -> None:
     today = dt.datetime.now(dt.UTC).date()
     last = "never" if days_ago is None else (today - dt.timedelta(days=days_ago)).isoformat()

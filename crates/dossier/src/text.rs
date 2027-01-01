@@ -303,23 +303,22 @@ pub fn sections(text: &str, level: usize) -> Vec<(String, String)> {
 #[must_use]
 pub fn yaml_blocks(lines: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
-    let mut inside = false;
-    let mut is_yaml = false;
-    let mut current: Vec<&str> = Vec::new();
-    for &line in lines {
-        if is_fence(line) {
-            if !inside {
-                let lang = py::strip(py::strip(line).trim_start_matches(['`', '~']));
-                is_yaml = matches!(lang, "yaml" | "yml");
-                current.clear();
-            } else if is_yaml {
-                out.push(current.join("\n"));
-            }
-            inside = !inside;
+    let mut fence = Fence::default();
+    let mut start = None;
+    for (index, &line) in lines.iter().enumerate() {
+        let inside = fence.is_open();
+        if !fence.contains(line) {
             continue;
         }
-        if inside {
-            current.push(line);
+        if !inside {
+            let lang = py::strip(py::strip(line).trim_start_matches(['`', '~']));
+            if matches!(lang, "yaml" | "yml") {
+                start = Some(index + 1);
+            }
+        } else if !fence.is_open()
+            && let Some(first) = start.take()
+        {
+            out.push(lines[first..index].join("\n"));
         }
     }
     out
@@ -505,6 +504,12 @@ pub fn span(lines: &[&str], name: &str) -> Option<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn yaml_blocks_keep_inner_fence_lines() {
+        let lines = ["~~~~yaml", "key: |", "  ~~~", "  ```", "  ~~~~md", "~~~~~"];
+        assert_eq!(yaml_blocks(&lines), ["key: |\n  ~~~\n  ```\n  ~~~~md"]);
+    }
 
     #[test]
     fn shorter_or_mixed_fences_do_not_end_examples() {
