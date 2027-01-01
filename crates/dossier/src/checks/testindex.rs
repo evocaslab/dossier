@@ -164,6 +164,16 @@ mod tests {
     use super::scan_defs;
 
     #[test]
+    fn a_multi_line_attribute_stays_open_over_its_continuation_lines() {
+        let py = "@pytest.mark.skip(\n    reason=\"later :)\",  # ) too\n)\ndef test_later():\n";
+        let (live, skipped) = scan_defs(py, false);
+        assert!(skipped.contains("test_later") && !live.contains("test_later"));
+
+        let rs = "#[tokio::test(\n    flavor = \"multi_thread\"\n)]\nasync fn runs() {}\n";
+        assert!(scan_defs(rs, true).0.contains("runs"));
+    }
+
+    #[test]
     fn a_go_test_is_a_definition() {
         let (live, _) = scan_defs("func TestRun(t *testing.T) {}\n", false);
         assert!(live.contains("TestRun"));

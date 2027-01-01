@@ -976,6 +976,22 @@ mod tests {
     }
 
     #[test]
+    fn a_shorter_fence_inside_a_longer_one_does_not_end_the_block() {
+        let found = split("````\n```\n## AB-1: hidden\n````\n## AB-2: real\n");
+        let ids: Vec<&str> = found.entries.iter().map(|e| e.0.as_str()).collect();
+        assert_eq!(ids, vec!["AB-2"]);
+
+        let lines: Vec<(usize, &str)> = ["````", "```", "````", "```yaml", "id: x", "```"]
+            .into_iter()
+            .enumerate()
+            .collect();
+        assert_eq!(
+            yaml_blocks_with_lines(&lines),
+            vec![(4, "id: x".to_owned())]
+        );
+    }
+
+    #[test]
     fn unknown_key_reports_markdown_line_and_col() {
         let body = doc_with_block(
             "```yaml\nschema: 1\nid: US-1\nactor: user\ngoal: g\nstatus: planned\nextra: bad\naccept:\n  - gwt: Given a, when b, then c.\n```\n",

@@ -526,7 +526,7 @@ pub(crate) fn write(root: &Path) -> Result<(Vec<String>, Vec<String>)> {
 fn ask_status(agent: &ureq::Agent, url: &str) -> u16 {
     match agent.head(url).header("User-Agent", "dossier").call() {
         Ok(response) => response.status().as_u16(),
-        Err(_) => 0,
+        Err(_) => 404,
     }
 }
 
@@ -649,6 +649,21 @@ mod tests {
             found,
             vec!["a.svg", "ci.yml", "b.png", "c.md", "d.svg", "e.svg", "f.md"]
         );
+    }
+
+    #[test]
+    fn code_spans_close_on_an_equal_run_and_a_definition_starts_its_line() {
+        let text = "`` `[a](no.md)` `` [c](d.md)\nIn `Cargo.toml` [package]: name\n";
+        assert_eq!(targets(text), vec![(1, "d.md".to_owned())]);
+    }
+
+    #[test]
+    fn ask_status_answers_zero_when_nothing_listens() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        drop(listener);
+        let config = ureq::Agent::config_builder().proxy(None).build();
+        assert_eq!(ask_status(&ureq::Agent::new_with_config(config), &url), 0);
     }
 
     #[test]
