@@ -1325,6 +1325,26 @@ mod tests {
         assert_eq!(res_dtd.status, Status::Unknown);
     }
 
+    #[test]
+    fn results_non_junit_root_element_is_unknown() {
+        let dir = TempDir::new().unwrap();
+        write_built_repo(&dir, &["test_one"], None);
+        let report = dir.path().join("report.xml");
+        fs::write(
+            &report,
+            r#"<report><testcase classname="tests.test_suite" name="test_one"/></report>"#,
+        )
+        .unwrap();
+
+        let res = check_with_results(dir.path(), &[report]).unwrap();
+        assert_eq!(res.status, Status::Unknown, "{}", res.message);
+        assert!(
+            res.message.contains("not a JUnit XML report"),
+            "{}",
+            res.message
+        );
+    }
+
     /// Which stories are public comes from `features.yaml`; unread, it must not turn failures into warnings.
     #[test]
     fn results_with_a_broken_features_file_are_unknown() {
