@@ -43,6 +43,20 @@ Status: beta. Before 1.0 a minor release may make a check stricter (see [CHANGEL
 
 ## Install
 
+From [PyPI](https://pypi.org/project/evocaslab-dossier/), with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv tool install evocaslab-dossier
+```
+
+From [crates.io](https://crates.io/crates/evocaslab-dossier/):
+
+```bash
+cargo install evocaslab-dossier --locked
+```
+
+From the release tag with uv:
+
 <!-- dossier:readme-install:start -->
 
 ```bash
@@ -51,28 +65,41 @@ uv tool install "evocaslab-dossier @ git+https://github.com/evocaslab/dossier@v0
 
 <!-- dossier:readme-install:end -->
 
-The same binary is on [crates.io](https://crates.io/crates/evocaslab-dossier) and
-[PyPI](https://pypi.org/project/evocaslab-dossier/):
+Verify the installation:
 
 ```bash
-cargo install evocaslab-dossier --locked
-```
-
-```bash
-uv tool install evocaslab-dossier
+dossier --version                     # name, version, package and schemas
 ```
 
 ## Use
 
+Run it in the root of your repo. The first command writes a `dossier.yaml` in which every part except the README is
+exempt; replace an exemption when you write that part.
+
 ```bash
-uvx --from git+https://github.com/evocaslab/dossier@v0.10.0 dossier check   # from any repo
-uvx --from . dossier check            # in a clone: all checks, one line each: ok / fail / unknown
-uvx --from . dossier check links --json
-uvx --from . dossier check --format check-result
-dossier --version                     # name, version, package and schemas
+dossier new dossier                   # writes dossier.yaml
+dossier check                         # all checks, one line each: ok / fail / unknown / n-a
+dossier check links                   # one check
+dossier check links --json
+dossier check --format check-result
 ```
 
-In a clone, this block is run by the `quickstart` job in CI (`dossier quickstart`):
+Without installing, use PyPI or the release tag from any repo:
+
+```bash
+uvx --from evocaslab-dossier==0.10.0 dossier check
+uvx --from git+https://github.com/evocaslab/dossier@v0.10.0 dossier check
+```
+
+In a clone of dossier itself:
+
+```bash
+uvx --from . dossier check
+uvx --from . dossier check links --json
+uvx --from . dossier check --format check-result
+```
+
+In a clone of dossier itself, this block is run by the `quickstart` job in CI (`dossier quickstart`):
 
 <!-- dossier:run -->
 ```bash
