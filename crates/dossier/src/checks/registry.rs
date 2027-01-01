@@ -308,7 +308,9 @@ fn walk_targets(content: &str, change: &mut dyn FnMut(&str) -> String) -> String
     let mut out = String::with_capacity(content.len());
     let mut fence = text::Fence::default();
     for line in content.split_inclusive('\n') {
-        if !fence.contains(line) {
+        if fence.contains(line) {
+            out.push_str(line);
+        } else {
             let mut last = 0;
             for span in CODE_SPAN.find_iter(line) {
                 let outside = line.get(last..span.start()).unwrap_or_default();
@@ -318,8 +320,6 @@ fn walk_targets(content: &str, change: &mut dyn FnMut(&str) -> String) -> String
             }
             let tail = line.get(last..).unwrap_or_default();
             out.push_str(&rewrite_outside_code(tail, change));
-        } else {
-            out.push_str(line);
         }
     }
     out
