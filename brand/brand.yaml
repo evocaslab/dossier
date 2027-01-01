@@ -108,11 +108,11 @@ budgets:
 icons:
   background_role: paper
 
-# The code is MIT (LICENSE); the logo artwork and the name are not: all rights reserved, so a fork picks its own.
+# The code is MIT OR Apache-2.0 (LICENSE); the logo artwork and the name are not: all rights reserved, so a fork picks its own.
 legal:
   owner: EvoCASLab
   artwork_license: LicenseRef-All-Rights-Reserved
   license_file: legal/all-rights-reserved.txt
   trademark:
-    en: "dossier and the dossier mark are trademarks of EvoCASLab. The code is MIT; the name and the mark are not part of that licence. Do not use them in a way that suggests endorsement. A fork must use another name and mark."
-    uk: "dossier і знак dossier є торговельними марками EvoCASLab. Код поширюється за MIT; назва і знак не входять до цієї ліцензії. Не використовуйте їх так, ніби вони підтверджують схвалення. Форк має мати іншу назву і знак."
+    en: "dossier and the dossier mark are trademarks of EvoCASLab. The code is MIT or Apache-2.0; the name and the mark are not part of that licence. Do not use them in a way that suggests endorsement. A fork must use another name and mark."
+    uk: "dossier і знак dossier є торговельними марками EvoCASLab. Код поширюється за MIT або Apache-2.0; назва і знак не входять до цієї ліцензії. Не використовуйте їх так, ніби вони підтверджують схвалення. Форк має мати іншу назву і знак."

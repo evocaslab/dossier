@@ -306,12 +306,9 @@ fn rewrite_outside_code(chunk: &str, change: &mut dyn FnMut(&str) -> String) -> 
 
 fn walk_targets(content: &str, change: &mut dyn FnMut(&str) -> String) -> String {
     let mut out = String::with_capacity(content.len());
-    let mut fenced = false;
+    let mut fence = text::Fence::default();
     for line in content.split_inclusive('\n') {
-        if text::is_fence(line) {
-            fenced = !fenced;
-            out.push_str(line);
-        } else if !fenced {
+        if !fence.contains(line) {
             let mut last = 0;
             for span in CODE_SPAN.find_iter(line) {
                 let outside = line.get(last..span.start()).unwrap_or_default();
@@ -332,12 +329,10 @@ fn walk_targets(content: &str, change: &mut dyn FnMut(&str) -> String) -> String
 #[must_use]
 pub fn targets(content: &str) -> Vec<(usize, String)> {
     let mut out = Vec::new();
-    let mut fenced = false;
+    let mut fence = text::Fence::default();
     for (idx, line) in py::splitlines(content).into_iter().enumerate() {
         let number = idx + 1;
-        if text::is_fence(line) {
-            fenced = !fenced;
-        } else if !fenced {
+        if !fence.contains(line) {
             let mut found = Vec::new();
             let _ = walk_targets(line, &mut |target| {
                 found.push(target.to_owned());
