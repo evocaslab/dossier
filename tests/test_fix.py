@@ -202,6 +202,17 @@ def test_a_link_out_of_the_repo_is_not_written(tmp_path: Path) -> None:
     assert outside.read_text(encoding="utf-8") == README
 
 
+def test_a_link_into_git_is_not_written(tmp_path: Path) -> None:
+    root = _repo(tmp_path / "repo")
+    hidden = root / ".git" / "config"
+    hidden.parent.mkdir(exist_ok=True)
+    _ = hidden.write_text(README, encoding="utf-8")
+    (root / "README.md").unlink()
+    (root / "README.md").symlink_to(hidden)
+    _ = _fix(root, "contracts")
+    assert hidden.read_text(encoding="utf-8") == README
+
+
 def test_the_mode_stays(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     (root / "README.md").chmod(0o640)
