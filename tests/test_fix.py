@@ -181,7 +181,7 @@ def test_an_unearned_badge_is_never_written(tmp_path: Path) -> None:
     root = _repo(tmp_path, dossier__unused="")
     _ = (root / "dossier.yaml").write_text(DOSSIER.replace("[dossier]", "[ommascore]"), encoding="utf-8")
     _ = _fix(root, "claims")
-    assert "uses ommascore" not in (root / "README.md").read_text(encoding="utf-8")
+    assert (root / "README.md").read_text(encoding="utf-8") == README
 
 
 def test_files_with_cr_line_ends_are_left_alone(tmp_path: Path) -> None:

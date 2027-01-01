@@ -279,6 +279,14 @@ def test_readme_shape_limit_replaces_the_aim(tmp_path: Path) -> None:
     assert status == "fail", msg
 
 
+def test_readme_shape_check_result_names_each_rule_once(tmp_path: Path) -> None:
+    root = _shape_repo(tmp_path, "# T\n" * 15, "readme_shape: {max_lines: 10}\n")
+    result = run_cli("check", "readme-shape", "--root", str(root), "--format", "check-result")
+    assert result.exit_code == 1
+    records = [_obj(line) for line in result.stdout.splitlines()]
+    assert [record["check"] for record in records] == ["readme-shape.length"]
+
+
 @pytest.mark.parametrize(("limit", "status"), [(90, "ok"), (100, "ok"), (110, "fail")])
 def test_readme_shape_limit_may_only_go_down(tmp_path: Path, limit: int, status: str) -> None:
     git = shutil.which("git")

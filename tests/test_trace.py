@@ -326,3 +326,21 @@ def test_trace_invalid_items_json_exits_2(tmp_path: Path) -> None:
     res = run_cli("trace", "--items", str(items_file), "--root", str(tmp_path))
     assert res.exit_code == 2
     assert "unknown trace: invalid items JSON" in res.stdout
+
+
+def test_trace_diff_rejects_option_in_right_endpoint(tmp_path: Path) -> None:
+    _seed_repo(tmp_path)
+    items_file = tmp_path / "items.json"
+    _ = items_file.write_text("[]", encoding="utf-8")
+    for diff_range in ("HEAD..--exec=echo", "HEAD...--exec=echo"):
+        res = run_cli(
+            "trace",
+            "--items",
+            str(items_file),
+            "--root",
+            str(tmp_path),
+            "--diff",
+            diff_range,
+        )
+        assert res.exit_code == 2, res.output
+        assert "must not start with '-'" in res.stdout

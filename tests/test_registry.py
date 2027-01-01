@@ -186,3 +186,16 @@ def test_write_fails_when_copy_is_unwritable(tmp_path: Path) -> None:
     assert res.exit_code == 1
     assert "fail registry:" in res.stdout
     assert "README.registry.md" in res.stdout
+
+
+def test_repo_root_relative_targets_are_rewritten_and_pass(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "pass")
+    _ = (root / "README.md").write_text(
+        "# demo\n\n[docs](/docs/usage.md#install) ![logo](/brand/logo.svg)\n",
+        encoding="utf-8",
+    )
+    assert run_cli("registry", "--write", "--root", str(root)).exit_code == 0
+    assert check_one("registry", root)[0] == "ok"
+    copy = (root / "README.registry.md").read_text(encoding="utf-8")
+    assert "https://github.com/acme/demo/blob/v1.0.0/docs/usage.md#install" in copy
+    assert "https://raw.githubusercontent.com/acme/demo/v1.0.0/brand/logo.svg" in copy

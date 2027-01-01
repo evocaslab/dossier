@@ -18,7 +18,7 @@ const TIMEOUT_SECS: u64 = 300;
 const SHELLS: [&str; 6] = ["", "bash", "sh", "shell", "console", "zsh"];
 const TAIL_LINES: usize = 40;
 
-static FENCE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(```|~~~)"));
+static FENCE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(`{3,}|~{3,})"));
 
 struct Block {
     line: usize,
@@ -211,6 +211,31 @@ mod tests {
         assert_eq!(blocks.len(), 1);
         assert_eq!(blocks[0].line, 5);
         assert_eq!(blocks[0].commands, vec!["echo hi there"]);
+    }
+
+    #[test]
+    fn skips_marker_inside_four_backtick_fence() {
+        let md = concat!(
+            "````markdown\n",
+            "<!-- dossier:run -->\n",
+            "```bash\n",
+            "echo inner\n",
+            "```\n",
+            "<!-- dossier:run -->\n",
+            "```bash\n",
+            "echo still-inner\n",
+            "```\n",
+            "````\n",
+            "\n",
+            "<!-- dossier:run -->\n",
+            "```bash\n",
+            "echo outer\n",
+            "```\n",
+        );
+        let blocks = parse(md).unwrap();
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].line, 12);
+        assert_eq!(blocks[0].commands, vec!["echo outer"]);
     }
 
     #[test]

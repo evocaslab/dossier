@@ -334,7 +334,7 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
             findings: failures
                 .into_iter()
                 .map(|(rule, message)| Finding {
-                    rule: format!("{NAME}.{rule}"),
+                    rule: rule.to_owned(),
                     part: README.to_owned(),
                     message,
                 })

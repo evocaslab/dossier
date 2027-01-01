@@ -11,6 +11,9 @@ All notable changes. Versions follow semver; one tag `vX.Y.Z` publishes the pack
 - `front-door` says when the README has a status line whose word it does not know (it used to report no maturity line).
 - `links` computes the anchor of a heading that ends with an emoji as GitHub does: `## Install 📦` is `#install-`.
 - Fixed: the commands that write check where the target file is before they write it.
+- Fixed: `quickstart` handles fences longer than three backticks, `stories` checks tests when `status: built` is quoted
+  or has extra spaces, `readme-shape` check-result records no longer double the `readme-shape.` prefix, and `registry`
+  rewrites repo-root-relative links.
 
 ## 0.10.0 - 2026-12-29
 

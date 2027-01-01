@@ -835,7 +835,7 @@ pub(super) fn check_with_results(root: &Path, result_files: &[PathBuf]) -> Resul
     let built = parsed
         .entries
         .iter()
-        .any(|(_, _, lines)| lines.iter().any(|(_, line)| line.contains("status: built")));
+        .any(|(_, _, lines)| entry_status(lines) == "built");
     let tests = built.then(|| testindex::names(root));
     let mut blocks_by_id = Vec::with_capacity(parsed.entries.len());
     for (sid, _, lines) in &parsed.entries {
@@ -1131,6 +1131,19 @@ mod tests {
         let syntax_err = doc_with_block("```yaml\nid: [unclosed\n```\n");
         let (_dir2, res2) = write_stories(&syntax_err);
         assert_eq!(res2.findings[0].rule, "yaml-parse");
+    }
+
+    #[test]
+    fn quoted_or_spaced_built_status_checks_tests() {
+        for status_line in ["status: \"built\"", "status: 'built'", "status:  built"] {
+            let body = doc_with_block(&format!(
+                "```yaml\nschema: 1\nid: US-1\nactor: user\ngoal: g\n{status_line}\naccept:\n  - gwt: Given a, when b, then c.\n    test: does_not_exist\n```\n"
+            ));
+            let (_dir, res) = write_stories(&body);
+            assert_eq!(res.status, Status::Fail, "for {status_line}");
+            assert_eq!(res.findings.len(), 1, "for {status_line}");
+            assert_eq!(res.findings[0].rule, "test-not-found", "for {status_line}");
+        }
     }
 
     #[test]

@@ -370,7 +370,9 @@ fn render(
             Some((p, f)) => (p, "#", f),
             None => (target, "", ""),
         };
-        let joined = if base.as_os_str().is_empty() {
+        let joined = if let Some(rest) = path_part.strip_prefix('/') {
+            PathBuf::from(rest.trim_start_matches('/'))
+        } else if base.as_os_str().is_empty() {
             PathBuf::from(path_part)
         } else {
             base.join(path_part)

@@ -82,6 +82,15 @@ def test_new_refuses_to_write_into_the_git_folder(root: Path) -> None:
     assert not (root / ".git" / "config").exists()
 
 
+def test_new_refuses_a_symlink_loop(root: Path) -> None:
+    (root / "dossier.yaml").symlink_to("dossier.yaml")
+
+    result = run_cli("new", "dossier", "--root", str(root))
+
+    assert result.exit_code == 2, result.output
+    assert "leads out of the repo or into .git; not written" in result.output
+
+
 def test_new_still_writes_through_a_link_inside_the_repo(root: Path) -> None:
     (root / "dossier.yaml").symlink_to("real.yaml")
 
