@@ -238,13 +238,17 @@ fn elsewhere(before: &str, line: &str, byte_start: usize, byte_end: usize) -> bo
 
 fn tokens(content: &str) -> Vec<Token> {
     let mut out = Vec::new();
-    let mut fenced = false;
+    let mut fence = text::Fence::default();
     let mut before = "";
     for (idx, line) in py::splitlines(content).into_iter().enumerate() {
         let number = idx + 1;
-        if text::is_fence(line) {
-            fenced = !fenced;
-        } else if fenced {
+        let was_open = fence.is_open();
+        let fenced = fence.contains(line);
+        if was_open != fence.is_open() {
+            before = line;
+            continue;
+        }
+        if fenced {
             out.push(Token {
                 line: number,
                 text: py::strip(line).to_owned(),
@@ -466,11 +470,12 @@ fn rules(path: &Path) -> Result<Vec<(String, usize, String)>> {
     let content = pyfs::read_lossy(path)?;
     let mut out: Vec<(String, usize, String)> = Vec::new();
     let mut section = String::new();
-    let mut fenced = false;
+    let mut fence = text::Fence::default();
     for (idx, line) in py::splitlines(&content).into_iter().enumerate() {
         let number = idx + 1;
-        if text::is_fence(line) {
-            fenced = !fenced;
+        let was_open = fence.is_open();
+        let fenced = fence.contains(line);
+        if was_open != fence.is_open() {
             continue;
         }
         let heading = if fenced { None } else { text::heading(line) };

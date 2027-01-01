@@ -113,7 +113,7 @@ struct RegistryArgs {
     #[arg(long)]
     write: bool,
     /// Also ask this repo's URLs on GitHub (uses the network).
-    #[arg(long)]
+    #[arg(long, conflicts_with = "write")]
     live: bool,
 }
 
@@ -840,7 +840,7 @@ COMMANDS
       line in README.md. Opt-in, for a CI job in a clean checkout, never a commit hook. Unmarked blocks are
       never run; a marked block must be safe to run (no sudo, no secrets). The first failing line fails
       the run (exit 1) and is printed; no marked block is exit 2.
-  dossier registry [--root DIR] [--write] [--live]
+  dossier registry [--root DIR] [--write | --live]
       Check that no README a package registry shows (the `readme` of a publishable Cargo.toml or
       pyproject.toml) has a relative link or image, and that each README.registry.md matches the README.md
       beside it; --write generates the copies with URLs of the tag v<version>. --live also asks this repo's

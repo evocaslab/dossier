@@ -40,6 +40,24 @@ def test_names_of_another_repo_and_examples_are_not_findings(tmp_path: Path) -> 
     assert status == "ok", msg
 
 
+def test_agents_keep_commands_inside_long_fences(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, **{"AGENTS.md": "````sh\n~~~\njust missing\n````\n", "justfile": "build:\n"})
+    assert "AGENTS.md:3: no recipe `just missing`" in check_one("agents", repo)[1]
+
+
+def test_agents_ignore_example_rules_inside_long_fences(tmp_path: Path) -> None:
+    repo = _repo(
+        tmp_path,
+        **{
+            "AGENTS.md": "Test layers: unit\n",
+            "web__AGENTS.md": "````md\n```\nTest layers: fake\n````\nTest layers: unit\n",
+        },
+    )
+    status, msg, _ = check_one("agents", repo)
+    assert status == "ok", msg
+    assert "warning" not in msg
+
+
 def test_another_gate_command_in_a_nested_file_is_a_warning(tmp_path: Path) -> None:
     repo = _repo(
         tmp_path,
