@@ -24,6 +24,7 @@
   | Docs, Read on | 📚 | Security | 🔒 |
   | Why | 💡 | Changelog | 📝 |
   | Configuration, Settings | 🔧 | License | 📄 |
+  | Use with AI agents | 🤖 | | |
 
   The sign comes after the word, so a screen reader says the word first. It changes the anchor: `## Install 📦` is
   `#install-` on GitHub, and `links` checks for that.
