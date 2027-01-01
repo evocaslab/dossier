@@ -1324,4 +1324,25 @@ mod tests {
         let res_dtd = check_with_results(dir.path(), &[dtd_xml]).unwrap();
         assert_eq!(res_dtd.status, Status::Unknown);
     }
+
+    /// Which stories are public comes from `features.yaml`; unread, it must not turn failures into warnings.
+    #[test]
+    fn results_with_a_broken_features_file_are_unknown() {
+        let dir = TempDir::new().unwrap();
+        write_built_repo(&dir, &["test_one"], Some("schema: 2\nfeatures: []\n"));
+        let junit = dir.path().join("junit.xml");
+        fs::write(
+            &junit,
+            r#"<testsuite name="s"><testcase classname="tests.test_suite" name="test_one"/></testsuite>"#,
+        )
+        .unwrap();
+
+        let res = check_with_results(dir.path(), &[junit]).unwrap();
+        assert_eq!(res.status, Status::Unknown, "{}", res.message);
+        assert!(
+            res.message.contains("docs/features.yaml"),
+            "{}",
+            res.message
+        );
+    }
 }

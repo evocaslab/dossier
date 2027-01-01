@@ -130,5 +130,7 @@ def test_registry_write_leaves_a_copy_outside_alone(root: Path, outside: Path) -
 
     result = run_cli("registry", "--root", str(root), "--write")
 
-    assert result.exit_code != 0, result.output
+    # A missing README beside the copy would refuse too, so the reason is named.
+    assert result.exit_code == 1, result.output
+    assert "leads out of the repo" in result.output
     assert (outside / "page.md").read_text(encoding="utf-8") == "mine\n"
