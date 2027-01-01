@@ -26,7 +26,7 @@ const SKIP_DIRS: [&str; 7] = [
 static TEST_FILE: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?:^test_.*\.py$|_test\.(?:py|go|rs)$|\.(?:test|spec)\.[cm]?[jt]sx?$)"));
 static DEF: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:def|fn)\s+(\w+)"));
+    LazyLock::new(|| re(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:def|fn|func)\s+(\w+)"));
 static RUST_TEST_ATTR: LazyLock<Regex> = LazyLock::new(|| re(r"^#\[\s*(?:\w+::)*test\b"));
 static SKIP_ATTR: LazyLock<Regex> =
     LazyLock::new(|| re(r"^(?:#\[\s*ignore\b|@pytest\.mark\.skip)"));
@@ -157,4 +157,15 @@ pub(super) fn names(root: &Path) -> (HashSet<String>, HashSet<String>) {
     walk_dir(root, root, &mut live, &mut skipped);
     skipped.retain(|name| !live.contains(name));
     (live, skipped)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scan_defs;
+
+    #[test]
+    fn a_go_test_is_a_definition() {
+        let (live, _) = scan_defs("func TestRun(t *testing.T) {}\n", false);
+        assert!(live.contains("TestRun"));
+    }
 }
