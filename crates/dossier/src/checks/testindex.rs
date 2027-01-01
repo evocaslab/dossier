@@ -36,7 +36,8 @@ static SHELL_DEF: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?m)^[ \t]*(?:function[ \t]+([\w-]+)|([\w-]+)[ \t]*\(\))"));
 
 /// Opened minus closed brackets on a line, outside strings and trailing comments.
-fn bracket_balance(line: &str) -> i32 {
+/// `//` starts a comment in Rust only: in Python it divides.
+fn bracket_balance(line: &str, rust: bool) -> i32 {
     let mut balance = 0;
     let mut quote = None;
     let mut chars = line.chars().peekable();
@@ -48,8 +49,8 @@ fn bracket_balance(line: &str) -> i32 {
             (Some(q), _) if c == q => quote = None,
             (Some(_), _) => {}
             (None, '"' | '\'') => quote = Some(c),
-            (None, '#') if chars.peek() != Some(&'[') => break,
-            (None, '/') if chars.peek() == Some(&'/') => break,
+            (None, '#') if !rust => break,
+            (None, '/') if rust && chars.peek() == Some(&'/') => break,
             (None, '(' | '[' | '{') => balance += 1,
             (None, ')' | ']' | '}') => balance -= 1,
             (None, _) => {}
@@ -76,7 +77,8 @@ pub(super) fn scan_defs(text: &str, tests_only: bool) -> (HashSet<String>, HashS
             attrs.push(stripped);
         }
         if opens || depth > 0 {
-            depth = (depth + bracket_balance(stripped)).max(0);
+            let rust = attrs.last().is_some_and(|a| a.starts_with('#'));
+            depth = (depth + bracket_balance(stripped, rust)).max(0);
             continue;
         }
         if let Some(caps) = def
@@ -205,6 +207,10 @@ mod tests {
 
         let rs = "#[tokio::test(\n    flavor = \"multi_thread\"\n)]\nasync fn runs() {}\n";
         assert!(scan_defs(rs, true).0.contains("runs"));
+
+        let halved =
+            "@pytest.mark.parametrize(\"x\", range(9 // 2))\n@pytest.mark.skip\ndef test_half():\n";
+        assert!(scan_defs(halved, false).1.contains("test_half"));
     }
 
     #[test]
