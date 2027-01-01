@@ -137,6 +137,18 @@ fn repo_slug(url: Option<&Value>) -> String {
         .map_or_else(String::new, |m| m.as_str().to_owned())
 }
 
+/// Version and GitHub slug of a `[package]` table, whether or not crates.io ever shows it.
+fn cargo_metadata(table: &Table, workspace: &Table) -> (String, String) {
+    let version = inherited(table, "version", workspace)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    (
+        version,
+        repo_slug(inherited(table, "repository", workspace)),
+    )
+}
+
 fn cargo_package(manifest: &Path, workspace: &Table, root: &Path) -> Option<Package> {
     let root_table = read_toml(manifest);
     let table = root_table.get("package").and_then(Value::as_table)?;
@@ -164,11 +176,7 @@ fn cargo_package(manifest: &Path, workspace: &Table, root: &Path) -> Option<Pack
         }
         fallback
     };
-    let version = inherited(table, "version", workspace)
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    let repo = repo_slug(inherited(table, "repository", workspace));
+    let (version, repo) = cargo_metadata(table, workspace);
     Some(Package {
         manifest: manifest.to_path_buf(),
         readme,
@@ -177,7 +185,7 @@ fn cargo_package(manifest: &Path, workspace: &Table, root: &Path) -> Option<Pack
     })
 }
 
-fn python_package(manifest: &Path, workspace: &Table, root: &Path) -> Option<Package> {
+fn python_package(manifest: &Path, workspace: &Table) -> Option<Package> {
     let root_table = read_toml(manifest);
     let project = root_table.get("project").and_then(Value::as_table)?;
     if project
@@ -196,11 +204,11 @@ fn python_package(manifest: &Path, workspace: &Table, root: &Path) -> Option<Pac
         other => other.and_then(Value::as_str),
     }?;
     let parent = manifest.parent().unwrap_or_else(|| Path::new(""));
-    let cargo_path = parent.join("Cargo.toml");
-    let cargo = cargo_path
-        .is_file()
-        .then(|| cargo_package(&cargo_path, workspace, root))
-        .flatten();
+    // What maturin takes from Cargo.toml counts also for a crate with `publish = false` or no readme.
+    let cargo = read_toml(&parent.join("Cargo.toml"))
+        .get("package")
+        .and_then(Value::as_table)
+        .map(|table| cargo_metadata(table, workspace));
     let mut urls: HashMap<String, &Value> = HashMap::new();
     if let Some(raw_urls) = project.get("urls").and_then(Value::as_table) {
         for (key, value) in raw_urls {
@@ -212,7 +220,7 @@ fn python_package(manifest: &Path, workspace: &Table, root: &Path) -> Option<Pac
         .and_then(Value::as_str)
         .filter(|v| !v.is_empty())
         .map(str::to_owned)
-        .or_else(|| cargo.as_ref().map(|c| c.version.clone()))
+        .or_else(|| cargo.as_ref().map(|(version, _)| version.clone()))
         .unwrap_or_default();
     let mut repo = repo_slug(
         urls.get("repository")
@@ -220,9 +228,9 @@ fn python_package(manifest: &Path, workspace: &Table, root: &Path) -> Option<Pac
             .or_else(|| urls.get("source").copied()),
     );
     if repo.is_empty()
-        && let Some(c) = cargo
+        && let Some((_, cargo_repo)) = cargo
     {
-        repo = c.repo;
+        repo = cargo_repo;
     }
     Some(Package {
         manifest: manifest.to_path_buf(),
@@ -245,7 +253,7 @@ pub fn packages(root: &Path) -> Vec<Package> {
         let package = if pyfs::name(&manifest) == "Cargo.toml" {
             cargo_package(&manifest, &workspace, root)
         } else {
-            python_package(&manifest, &workspace, root)
+            python_package(&manifest, &workspace)
         };
         if let Some(mut pkg) = package {
             if pkg.repo.is_empty() && !masthead_repo.is_empty() {

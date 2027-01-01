@@ -2,7 +2,35 @@
 
 from pathlib import Path
 
+import pytest
+
 from cli_helper import check_one
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## 1.0.0",
+        "## [1.0.0] - 2027-01-01",
+        "## v1.0.0",
+        "## [v1.0.0](https://example.org)",
+        "## demo-1.0.0.",
+    ],
+)
+def test_a_heading_that_names_the_version_counts(tmp_path: Path, heading: str) -> None:
+    _ = (tmp_path / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
+    _ = (tmp_path / "CHANGELOG.md").write_text(f"{heading}\n", encoding="utf-8")
+    assert "CHANGELOG" not in check_one("contracts", tmp_path)[1]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    ["## 1.0.0-rc.1", "## 1.0.0rc1", "## 1.0.0+build", "## 1.0.0.1", "## 11.0.0", "```\n## 1.0.0\n```"],
+)
+def test_a_heading_for_another_version_does_not_count(tmp_path: Path, heading: str) -> None:
+    _ = (tmp_path / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
+    _ = (tmp_path / "CHANGELOG.md").write_text(f"{heading}\n", encoding="utf-8")
+    assert "no '## ' heading for 1.0.0" in check_one("contracts", tmp_path)[1]
 
 
 def test_version_is_read_from_a_sub_folder_manifest(tmp_path: Path) -> None:

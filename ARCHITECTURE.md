@@ -21,8 +21,7 @@ One Rust crate, `crates/dossier/` (packaged for PyPI with `maturin` `bindings = 
 | entry | `main.rs`, `bin/evocaslab-dossier.rs`, `cli.rs` | `clap` commands `check`, `new`, `masthead`, `readme`, `quality`, `quickstart`, `registry`, `index`, `trace`, `agent-help`, text and `--json` output, exit codes |
 | registry | `checks/mod.rs`, `fix.rs`, `scaffold.rs` | `CHECKS` maps a name to a check; `fix` plans and writes safe fixes; `scaffold` writes templates embedded from `templates/` |
 | checks | `checks/*.rs` | one check each, `check(root) -> Result<CheckResult>` |
-| base | `config.rs`, `text.rs`, `pyfs.rs`, `proc.rs`, `yv.rs`, `pat.rs`, `diff.rs`, `error.rs` | `dossier.yaml` reader; result helpers, fences, headings, front matter, dates, subprocess runner |
-| wiring | `wiring.rs` | which ecosystem checkers the repo's hooks, workflows and recipes run (the `uses` badges) |
+| base | `config.rs`, `text.rs`, `pyfs.rs`, `proc.rs`, `yv.rs`, `pat.rs`, `diff.rs`, `error.rs`, `wiring.rs` | `dossier.yaml` reader; result helpers, fences, headings, front matter, dates, subprocess runner; which ecosystem checkers the repo's hooks, workflows and recipes run (the `uses` badges, `wiring.rs`) |
 | model | `model.rs` | `CheckResult`, `Status`, the exit code rule |
 
 A lower layer never names a module of a higher one: `tests/test_layers.py` holds it, in the gate and as this
