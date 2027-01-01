@@ -50,6 +50,15 @@ def test_non_utf8_readme_is_unknown(tmp_path: Path) -> None:
     assert "cannot read README.md" in res.output
 
 
+def test_missing_bash_is_unknown(tmp_path: Path) -> None:
+    root = _readme(tmp_path, f"{MARK}\n```bash\ntrue\n```\n")
+    empty = tmp_path / "bin"
+    empty.mkdir()
+    res = run_cli("quickstart", "--root", str(root), env={"PATH": str(empty)})
+    assert res.exit_code == 2, res.output
+    assert "unknown quickstart:" in res.output
+
+
 def test_cli_exit_codes(tmp_path: Path) -> None:
     root = _readme(tmp_path, f"{MARK}\n```bash\nexit 1\n```\n")
     out = run_cli("quickstart", "--root", str(root))
