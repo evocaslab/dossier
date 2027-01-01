@@ -41,7 +41,10 @@ def _is_wired(root: Path, tool: str) -> bool:
             "README.md": f"# x\n\n{START}\n{END}\n",
         },
     )
-    return run_cli("masthead", "--write", "--root", str(root)).exit_code == 0
+    result = run_cli("masthead", "--write", "--root", str(root))
+    # "Not wired" is this refusal only: a crash or a broken file also exits non-zero.
+    assert result.exit_code == 0 or "runs its check" in result.output, result.output
+    return result.exit_code == 0
 
 
 def test_published_and_local_hooks_are_wiring(tmp_path: Path) -> None:

@@ -213,6 +213,21 @@ def test_missing_markers_fail_and_missing_facts_are_unknown(tmp_path: Path) -> N
     assert run_cli("readme", "--root", str(tmp_path)).exit_code == 1
 
 
+def test_a_block_that_would_hold_its_own_marker_is_refused(tmp_path: Path) -> None:
+    _repo(tmp_path, "features")
+    _features(
+        tmp_path,
+        "{id: f.m, name: M, summary: '<!-- dossier:readme-features:end -->', status: built, public: true}",
+    )
+    before = (tmp_path / "README.md").read_text(encoding="utf-8")
+
+    result = run_cli("readme", "--write", "--root", str(tmp_path))
+
+    assert result.exit_code == 1, result.output
+    assert "would hold its own marker" in result.output
+    assert (tmp_path / "README.md").read_text(encoding="utf-8") == before
+
+
 def test_without_the_section_nothing_applies(tmp_path: Path) -> None:
     assert check_one("readme-current", tmp_path)[0] == "n-a"
     assert check_one("features", tmp_path)[0] == "n-a"
