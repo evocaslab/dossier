@@ -47,13 +47,12 @@ fn bracket_balance(line: &str, rust: bool) -> i32 {
                 chars.next();
             }
             (Some(q), _) if c == q => quote = None,
-            (Some(_), _) => {}
             (None, '"' | '\'') => quote = Some(c),
             (None, '#') if !rust => break,
             (None, '/') if rust && chars.peek() == Some(&'/') => break,
             (None, '(' | '[' | '{') => balance += 1,
             (None, ')' | ']' | '}') => balance -= 1,
-            (None, _) => {}
+            _ => {}
         }
     }
     balance
