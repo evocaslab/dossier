@@ -40,7 +40,8 @@ def test_without_dossier_only_the_opening_is_checked(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("old", "new", "says"),
     [
-        ("Status: beta", "", "maturity line"),
+        ("Status: beta", "", "no maturity line"),
+        ("Status: beta", "**Status: early.**", "the maturity line has no known word"),
         ("## Install", "## Other", "install section"),
         ("## Usage", "## Use with AI agents", "usage section"),
         ("```bash\nget demo\n```", "text", "install section"),

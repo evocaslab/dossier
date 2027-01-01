@@ -40,6 +40,9 @@ static RUN: LazyLock<Fancy> = LazyLock::new(|| {
         r"(?i)^(?:quick ?start|run(?:ning)?\b|usage|use(?! with)|getting started|how to (?:use|run)|install and use)",
     )
 });
+// A status line whose word MATURITY does not know, told apart from no line at all.
+static STATUS_LINE: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^\W*(?:status|maturity|stability)\W*:"));
 static MATURITY: LazyLock<Regex> = LazyLock::new(|| {
     re(concat!(
         r"(?i)^\W*(?:status|maturity|stability)\b.*\b(?:",
@@ -223,12 +226,16 @@ pub(super) fn check(root: &Path) -> Result<CheckResult> {
         ));
     };
     let mut problems = missing_sections(&content, &doc);
-    if !text::strip_fences(&content)
-        .iter()
-        .any(|line| MATURITY.is_match(line))
-    {
-        problems
-            .push("no maturity line (`Status: stable`, `beta`, `experimental`, ...)".to_owned());
+    let lines = text::strip_fences(&content);
+    if !lines.iter().any(|line| MATURITY.is_match(line)) {
+        problems.push(
+            if lines.iter().any(|line| STATUS_LINE.is_match(line)) {
+                "the maturity line has no known word (`stable`, `beta`, `experimental`, `in development`, ...)"
+            } else {
+                "no maturity line (`Status: stable`, `beta`, `experimental`, ...)"
+            }
+            .to_owned(),
+        );
     }
     problems.extend(missing_links(root, &content, &doc));
     if !problems.is_empty() {
