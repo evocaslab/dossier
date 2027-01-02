@@ -40,7 +40,8 @@ ignore = ["D203", "D213", "COM812", "ISC001", "CPY001", "D100", "D104"]
 "tests/fixtures/**" = ["INP001"]
 
 [tool.basedpyright]
-typeCheckingMode = "recommended"
+typeCheckingMode = "all"
+failOnWarnings = true
 # pytest puts tests/ on the path: its helper modules are imported by name
 extraPaths = ["tests"]
 
